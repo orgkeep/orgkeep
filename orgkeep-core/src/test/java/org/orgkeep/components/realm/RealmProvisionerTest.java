@@ -12,13 +12,16 @@ import org.orgkeep.api.model.DashboardClientSettings;
 import org.orgkeep.api.OrgService;
 import org.orgkeep.api.model.CreateOrgRequest;
 import org.orgkeep.api.model.CreateCatalogRequest;
+import org.orgkeep.api.model.LoginSecuritySettings;
 import org.orgkeep.api.model.OrgkeepApiClient;
 import org.orgkeep.api.model.RealmRole;
 import org.orgkeep.api.model.SmtpSettings;
+import org.orgkeep.repository.keycloak.KeycloakRealms;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import io.quarkus.test.junit.QuarkusTest;
+import io.quarkus.test.junit.mockito.InjectSpy;
 import io.restassured.RestAssured;
 import io.vertx.core.eventbus.EventBus;
 import io.vertx.core.eventbus.MessageConsumer;
@@ -53,6 +56,12 @@ import java.util.concurrent.TimeUnit;
 import java.util.stream.Collectors;
 
 import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.clearInvocations;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 
 @QuarkusTest
 class RealmProvisionerTest {
@@ -71,6 +80,9 @@ class RealmProvisionerTest {
 
     @Inject
     EventBus eventBus;
+
+    @InjectSpy
+    KeycloakRealms realmsSpy;
 
     @ConfigProperty(name = "quarkus.keycloak.admin-client.server-url")
     String keycloakUrl;
@@ -356,6 +368,100 @@ class RealmProvisionerTest {
         Map<String, String> smtp = keycloak.realm(realmName).toRepresentation().getSmtpServer();
         assertEquals("support@acme.test", smtp.get("replyTo"));
         assertEquals("465", smtp.get("port"));
+    }
+
+    // ---- Login security (#36) ----
+
+    // the test profile sets orgkeep.login.password-min-length=0: no policy expected here (see LoginPasswordPolicyTest
+    // for the real minimum of 12)
+    @Test
+    void createsRealmWithTheLoginSecurityDefaults() {
+        service.create(new CreateRealmRequest(realmName, "owner@acme.test", "s3cret"));
+
+        RealmRepresentation realm = keycloak.realm(realmName).toRepresentation();
+        assertTrue(realm.isResetPasswordAllowed());
+        assertTrue(realm.isBruteForceProtected());
+        assertFalse(realm.isPermanentLockout());
+        assertEquals(0, realm.getMaxTemporaryLockouts());
+        assertEquals(10, realm.getFailureFactor());
+        assertEquals(60, realm.getWaitIncrementSeconds());
+        assertEquals(900, realm.getMaxFailureWaitSeconds());
+        assertEquals(43200, realm.getMaxDeltaTimeSeconds());
+        // orgkeep.login.password-min-length=0 in the test profile: no policy. Keycloak reads an empty policy
+        // back as null (measured against the real Keycloak of Dev Services)
+        assertNull(realm.getPasswordPolicy());
+    }
+
+    @Test
+    void configureLoginSecurityWithAllNullSettingsMakesNoKeycloakCall() {
+        service.create(new CreateRealmRequest(realmName, "owner@acme.test", "s3cret"));
+        clearInvocations(realmsSpy);
+
+        service.configureLoginSecurity(realmName, new LoginSecuritySettings(null, null, null, null, null, null, null));
+
+        verifyNoInteractions(realmsSpy);
+    }
+
+    @Test
+    void configureLoginSecurityWritesOnlyTheDifferingValuesAndKeepsOtherRealmFields() {
+        service.create(new CreateRealmRequest(realmName, "owner@acme.test", "s3cret"));
+        // the field most at risk from a full-representation PUT: it must survive a login security update untouched
+        service.configureSmtp(realmName, new SmtpSettings("smtp.acme.test", 587, "no-reply@acme.test", "Acme",
+                null, null, false, false));
+
+        service.configureLoginSecurity(realmName,
+                new LoginSecuritySettings(14, null, null, null, null, 1200, null));
+
+        RealmRepresentation realm = keycloak.realm(realmName).toRepresentation();
+        assertEquals("length(14) and notUsername and notEmail", realm.getPasswordPolicy());
+        assertEquals(1200, realm.getMaxFailureWaitSeconds());
+        // untouched
+        assertEquals(60, realm.getWaitIncrementSeconds());
+        assertTrue(realm.isOrganizationsEnabled());
+        assertTrue(realm.isLoginWithEmailAllowed());
+        assertEquals("smtp.acme.test", realm.getSmtpServer().get("host"));
+    }
+
+    // a term added in the console (not owned by Orgkeep) survives configureLoginSecurity
+    @Test
+    void aConsoleAddedPasswordHistoryTermSurvivesConfigureLoginSecurity() {
+        service.create(new CreateRealmRequest(realmName, "owner@acme.test", "s3cret"));
+        RealmRepresentation withHistory = new RealmRepresentation();
+        withHistory.setPasswordPolicy("passwordHistory(3)");
+        keycloak.realm(realmName).update(withHistory);
+
+        service.configureLoginSecurity(realmName, new LoginSecuritySettings(14, null, null, null, null, null, null));
+
+        String policy = keycloak.realm(realmName).toRepresentation().getPasswordPolicy();
+        assertEquals("length(14) and notUsername and notEmail and passwordHistory(3)", policy);
+    }
+
+    @Test
+    void sameValuesTwiceWritesNothingTheSecondTime() {
+        service.create(new CreateRealmRequest(realmName, "owner@acme.test", "s3cret"));
+        LoginSecuritySettings settings = new LoginSecuritySettings(14, true, true, 5, 30, 600, 7200);
+        service.configureLoginSecurity(realmName, settings);
+        clearInvocations(realmsSpy);
+
+        // the second call must not write anything: verified on the spy, not just on the realm's final values
+        service.configureLoginSecurity(realmName, settings);
+
+        verify(realmsSpy, never()).update(anyString(), any());
+        RealmRepresentation realm = keycloak.realm(realmName).toRepresentation();
+        assertEquals(5, realm.getFailureFactor());
+        assertEquals("length(14) and notUsername and notEmail", realm.getPasswordPolicy());
+    }
+
+    @Test
+    void permanentLockoutSetOnTheRealmBeforehandIsNeverTouched() {
+        service.create(new CreateRealmRequest(realmName, "owner@acme.test", "s3cret"));
+        RealmRepresentation permanent = new RealmRepresentation();
+        permanent.setPermanentLockout(true);
+        keycloak.realm(realmName).update(permanent);
+
+        service.configureLoginSecurity(realmName, new LoginSecuritySettings(14, null, null, null, null, null, null));
+
+        assertTrue(keycloak.realm(realmName).toRepresentation().isPermanentLockout());
     }
 
     @Test

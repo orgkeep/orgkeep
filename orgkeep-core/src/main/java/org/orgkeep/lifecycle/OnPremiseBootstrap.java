@@ -3,11 +3,13 @@ package org.orgkeep.lifecycle;
 import org.orgkeep.api.RealmProvisioner;
 import org.orgkeep.api.model.CreateRealmRequest;
 import org.orgkeep.api.model.DashboardClientSettings;
+import org.orgkeep.api.model.LoginSecuritySettings;
 import org.orgkeep.api.model.UpdateLoginClientRequest;
 import org.orgkeep.api.model.SmtpSettings;
 import org.orgkeep.components.realm.AdminClient;
 import org.orgkeep.components.realm.BootstrapCredentials;
 import org.orgkeep.components.realm.RealmBootstrap;
+import org.orgkeep.components.realm.loginsecurity.ConfiguredLoginSecurity;
 import org.orgkeep.config.OrgkeepConfig;
 import org.orgkeep.repository.keycloak.KeycloakAdminAccess;
 import org.orgkeep.repository.keycloak.KeycloakAdminAccess.Probe;
@@ -38,6 +40,9 @@ public class OnPremiseBootstrap {
     @Inject
     BootstrapCredentialsSource bootstrapCredentials;
 
+    @Inject
+    ConfiguredLoginSecurity configuredLoginSecurity;
+
     void onStart(@Observes StartupEvent ev) {
         if (config.mode() != OrgkeepConfig.Mode.ON_PREM) {
             log.info("Mode {}: no bootstrap", config.mode());
@@ -52,6 +57,7 @@ public class OnPremiseBootstrap {
         // checked before any call to Keycloak, like the settings above
         Optional<String> dashboardUrl = config.dashboard().url().map(OnPremiseBootstrap::checkedDashboardUrl);
         Optional<SmtpSettings> smtpSettings = smtpSettings(config.smtp());
+        LoginSecuritySettings loginSecurity = configuredLoginSecurity.configured();
         Optional<BootstrapCredentials> bootstrap = bootstrapCredentials.read();
 
         try {
@@ -66,6 +72,7 @@ public class OnPremiseBootstrap {
                 BootstrapCredentials credentials = bootstrap.orElseThrow(() -> realmMissing(realmName, clientId));
                 // only checked when the owner is created: Keycloak asks for them at login otherwise
                 String ownerPassword = required(config.owner().password(), "orgkeep.owner.password", "ORGKEEP_OWNER_PASSWORD");
+                checkOwnerPassword(ownerPassword, ownerEmail, config.owner().username().orElse(null));
                 String firstName = required(config.owner().firstName(), "orgkeep.owner.first-name", "ORGKEEP_OWNER_FIRST_NAME");
                 String lastName = required(config.owner().lastName(), "orgkeep.owner.last-name", "ORGKEEP_OWNER_LAST_NAME");
                 CreateRealmRequest request = new CreateRealmRequest(realmName, ownerEmail, ownerPassword,
@@ -96,7 +103,9 @@ public class OnPremiseBootstrap {
             // at each startup: also repairs a realm created by an older version
             realmService.grantConsoleAccess(realmName);
 
-            // the configuration wins at each startup, a change made in the Keycloak console is overwritten
+            // the configuration wins at each startup, a change made in the Keycloak console is overwritten (on a
+            // new realm nothing differs yet: no write, no WARN)
+            realmService.configureLoginSecurity(realmName, loginSecurity);
             smtpSettings.ifPresent(settings -> realmService.configureSmtp(realmName, settings));
             dashboardUrl.ifPresentOrElse(
                     url -> realmService.ensureDashboardClient(realmName, new DashboardClientSettings(
@@ -160,6 +169,21 @@ public class OnPremiseBootstrap {
             return new SmtpSettings(host, smtp.port(), from, smtp.fromDisplayName().orElse(null),
                     smtp.username().orElse(null), smtp.password().orElse(null), smtp.starttls(), smtp.ssl());
         });
+    }
+
+    /**
+     * Refuses an owner password the effective password policy would refuse, before the realm is created: the same
+     * rule as {@code RealmProvisionerImpl.checkOwnerPassword}, checked here too since this path never calls
+     * {@code RealmProvisioner.create}. Not checked on an existing realm (the password is only used at creation).
+     */
+    private void checkOwnerPassword(String ownerPassword, String ownerEmail, String ownerUsername) {
+        String username = ownerUsername != null ? ownerUsername : ownerEmail;
+        if (configuredLoginSecurity.ownerPasswordRefused(ownerPassword, username, ownerEmail)) {
+            throw new IllegalStateException(("orgkeep.owner.password (ORGKEEP_OWNER_PASSWORD) must have at least %d "
+                    + "characters and differ from the owner's username and email: the password policy of the realm "
+                    + "(orgkeep.login.password-min-length, ORGKEEP_LOGIN_PASSWORD_MIN_LENGTH) refuses it otherwise")
+                    .formatted(configuredLoginSecurity.effectiveMinLength()));
+        }
     }
 
     private static String required(Optional<String> value, String property, String envVar) {

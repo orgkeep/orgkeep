@@ -3,6 +3,7 @@ package org.orgkeep.api;
 import org.orgkeep.api.model.CreateRealmRequest;
 import org.orgkeep.api.model.CreateRealmResponse;
 import org.orgkeep.api.model.DashboardClientSettings;
+import org.orgkeep.api.model.LoginSecuritySettings;
 import org.orgkeep.api.model.SmtpSettings;
 
 import java.util.Optional;
@@ -20,6 +21,14 @@ public interface RealmProvisioner {
      * from... set in the Keycloak console). Without it, users created without password receive no invitation.
      */
     void configureSmtp(String name, SmtpSettings smtp);
+
+    /**
+     * Writes on the realm the login security values that are set (non-null): reset password link, brute force
+     * protection (always temporary), and the password policy terms Orgkeep owns (length, notUsername, notEmail; the
+     * other terms are kept). Values not set are left alone. A value that differs on the realm (changed in the
+     * Keycloak console) is overwritten, with a warning. Nothing is written when the realm matches. Idempotent.
+     */
+    void configureLoginSecurity(String name, LoginSecuritySettings settings);
 
     /**
      * Sets the theme of the login pages of one client: they replace the theme of the realm when the login comes from

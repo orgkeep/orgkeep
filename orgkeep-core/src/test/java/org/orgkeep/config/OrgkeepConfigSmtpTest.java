@@ -16,8 +16,10 @@ class OrgkeepConfigSmtpTest {
 
     private static OrgkeepConfig bind(String... properties) {
         SmallRyeConfigBuilder builder = new SmallRyeConfigBuilder().withMapping(OrgkeepConfig.class)
-                // Quarkus registers the Duration converter, plain SmallRye does not
-                .withConverter(Duration.class, 100, value -> Duration.parse("PT" + value));
+                // Quarkus registers the Duration converter, plain SmallRye does not. Blank is handled explicitly:
+                // building the mapping probes every Optional<Duration> without a value (orgkeep.login.brute-force.*,
+                // #36) with an empty string, even though none of these tests set one
+                .withConverter(Duration.class, 100, value -> value.isBlank() ? null : Duration.parse("PT" + value));
         for (int i = 0; i < properties.length; i += 2) {
             builder.withDefaultValue(properties[i], properties[i + 1]);
         }

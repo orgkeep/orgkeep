@@ -86,8 +86,9 @@ the owner) is only required when the realm is created. The owner of the configur
 only one, at every startup: to take over a realm, point `ORGKEEP_OWNER_USERNAME` / `ORGKEEP_OWNER_EMAIL` at an existing,
 enabled user who is not a member of an organisation, then restart. The Keycloak admin account, the SMTP server
 (`ORGKEEP_SMTP_HOST` also locks `PUT`/`DELETE /api/admin/smtp` with a `409` while it is set; without it, or in SAAS,
-the realm owner manages the SMTP server through the API), the dashboard client, Swagger UI and the demo data have
-their own settings.
+the realm owner manages the SMTP server through the API), login security (`ORGKEEP_LOGIN_*`: the "Forgot password?"
+link, brute force protection and the minimum password length, which the owner's password must satisfy at creation),
+the dashboard client, Swagger UI and the demo data have their own settings.
 
 The complete reference, with every variable and its default, is in the documentation:
 https://orgkeep.org/docs/latest/reference/configuration/ (its source is [`documentation/`](../documentation)).

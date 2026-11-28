@@ -5,12 +5,16 @@ import org.orgkeep.api.events.UserCreated;
 import org.orgkeep.api.exceptions.RealmAlreadyExistsException;
 import org.orgkeep.api.model.CreateRealmRequest;
 import org.orgkeep.api.model.CreateRealmResponse;
+import org.orgkeep.api.exceptions.InvalidRequestException;
 import org.orgkeep.api.model.DashboardClientSettings;
+import org.orgkeep.api.model.LoginSecuritySettings;
 import org.orgkeep.api.model.OrgClients;
 import org.orgkeep.api.model.OrgkeepApiClient;
 import org.orgkeep.api.model.RealmRole;
 import org.orgkeep.api.model.SmtpSettings;
 import org.orgkeep.api.model.Suspensions;
+import org.orgkeep.components.realm.loginsecurity.ConfiguredLoginSecurity;
+import org.orgkeep.components.realm.loginsecurity.LoginSecurityMapper;
 import org.orgkeep.components.realm.smtp.SmtpMapper;
 import org.orgkeep.repository.keycloak.KeycloakClients;
 import org.orgkeep.repository.keycloak.KeycloakOrgs;
@@ -55,6 +59,8 @@ public class RealmProvisionerImpl implements RealmProvisioner {
     private final CatalogSetup catalogSetup;
     private final RealmMapper realmMapper;
     private final SmtpMapper smtpMapper;
+    private final ConfiguredLoginSecurity configuredLoginSecurity;
+    private final LoginSecurityMapper loginSecurityMapper;
     private final PasswordGenerator passwordGenerator;
     private final EventBus eventBus;
 
@@ -72,10 +78,14 @@ public class RealmProvisionerImpl implements RealmProvisioner {
      * none). Sent by {@link #create}, or by {@link RealmBootstrap} with more in it.
      */
     RealmRepresentation toCreateRepresentation(CreateRealmRequest request) {
+        if (request.adminPassword() != null) {
+            checkOwnerPassword(request);
+        }
         String password = request.adminPassword() != null ? request.adminPassword() : passwordGenerator.generate();
 
         RealmRepresentation realm = realmMapper.toRealmRepresentation(request);
         realm.setRoles(realmRoles());
+        loginSecurityMapper.applyAtCreation(realm, configuredLoginSecurity.forCreation());
 
         UserRepresentation owner = realmMapper.toUserRepresentation(request, password);
         owner.setRealmRoles(Arrays.stream(RealmRole.values())
@@ -114,6 +124,59 @@ public class RealmProvisionerImpl implements RealmProvisioner {
     public void configureSmtp(String name, SmtpSettings smtp) {
         realms.setSmtpServer(name, smtpMapper.merge(realms.smtpServer(name), smtp));
         log.info("SMTP server {}:{} set on realm '{}'", smtp.host(), smtp.port(), name);
+    }
+
+    /**
+     * Refuses a password the password policy would refuse, before the realm is created in Keycloak: the owner's
+     * password must have at least the effective minimum length and differ, ignoring case, from the username (or
+     * email when there is none) and the email. So that Keycloak never rejects the realm creation halfway through.
+     */
+    private void checkOwnerPassword(CreateRealmRequest request) {
+        String password = request.adminPassword();
+        String username = request.adminUsername() != null ? request.adminUsername() : request.adminEmail();
+        if (configuredLoginSecurity.ownerPasswordRefused(password, username, request.adminEmail())) {
+            throw new InvalidRequestException(("The password of the owner of realm '%s' must have at least %d "
+                    + "characters and differ from the username and the email")
+                    .formatted(request.realmName(), configuredLoginSecurity.effectiveMinLength()));
+        }
+    }
+
+    @Override
+    public void configureLoginSecurity(String name, LoginSecuritySettings settings) {
+        if (settings.isEmpty()) {
+            return;
+        }
+        RealmRepresentation current = realms.representation(name);
+        RealmRepresentation update = loginSecurityMapper.toUpdate(current, settings);
+        if (update == null) {
+            return;
+        }
+        logLoginSecurityDrift(name, current, update);
+        realms.update(name, update);
+    }
+
+    private void logLoginSecurityDrift(String name, RealmRepresentation current, RealmRepresentation update) {
+        warnIfChanged(name, "resetPasswordAllowed", current.isResetPasswordAllowed(), update.isResetPasswordAllowed(),
+                "orgkeep.login.reset-password", "ORGKEEP_LOGIN_RESET_PASSWORD");
+        warnIfChanged(name, "bruteForceProtected", current.isBruteForceProtected(), update.isBruteForceProtected(),
+                "orgkeep.login.brute-force.enabled", "ORGKEEP_LOGIN_BRUTE_FORCE_ENABLED");
+        warnIfChanged(name, "failureFactor", current.getFailureFactor(), update.getFailureFactor(),
+                "orgkeep.login.brute-force.max-failures", "ORGKEEP_LOGIN_BRUTE_FORCE_MAX_FAILURES");
+        warnIfChanged(name, "waitIncrementSeconds", current.getWaitIncrementSeconds(), update.getWaitIncrementSeconds(),
+                "orgkeep.login.brute-force.wait-increment", "ORGKEEP_LOGIN_BRUTE_FORCE_WAIT_INCREMENT");
+        warnIfChanged(name, "maxFailureWaitSeconds", current.getMaxFailureWaitSeconds(), update.getMaxFailureWaitSeconds(),
+                "orgkeep.login.brute-force.max-wait", "ORGKEEP_LOGIN_BRUTE_FORCE_MAX_WAIT");
+        warnIfChanged(name, "maxDeltaTimeSeconds", current.getMaxDeltaTimeSeconds(), update.getMaxDeltaTimeSeconds(),
+                "orgkeep.login.brute-force.failure-reset", "ORGKEEP_LOGIN_BRUTE_FORCE_FAILURE_RESET");
+        warnIfChanged(name, "passwordPolicy", current.getPasswordPolicy(), update.getPasswordPolicy(),
+                "orgkeep.login.password-min-length", "ORGKEEP_LOGIN_PASSWORD_MIN_LENGTH");
+    }
+
+    private void warnIfChanged(String name, String field, Object current, Object replacement, String property, String variable) {
+        if (replacement != null) {
+            log.warn("Realm '{}': {} is {} on the realm, replaced by {} ({}) = {}",
+                    name, field, current, property, variable, replacement);
+        }
     }
 
     @Override

@@ -155,6 +155,20 @@ public class KeycloakUsers {
     }
 
     /**
+     * Keycloak's brute force status of the user, as it returns it ("disabled", "numFailures", "lastFailure",
+     * "lastIPFailure"...). A lockout, temporary or permanent, never touches the user representation (measured,
+     * see the spike of #36): this is the only way to read it, one call per user.
+     */
+    public Map<String, Object> lockout(String realm, String userId) {
+        return keycloak.realm(realm).attackDetection().bruteForceUserStatus(userId);
+    }
+
+    /** Clears the login failures of the user: they can try again at once. Idempotent. */
+    public void clearLockout(String realm, String userId) {
+        keycloak.realm(realm).attackDetection().clearBruteForceForUser(userId);
+    }
+
+    /**
      * Keycloak emails the user a link to perform the required actions (e.g. UPDATE_PASSWORD), through the SMTP server
      * of the realm. No redirect URI is ever sent. With a client (clientId nullable), Keycloak's last page shows a
      * "Back to Application" link to that client's baseUrl, if it has one, and the pages use its login theme; without

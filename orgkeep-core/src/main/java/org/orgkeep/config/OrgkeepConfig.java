@@ -36,6 +36,9 @@ public interface OrgkeepConfig {
 
     Dashboard dashboard();
 
+    /** Login security of the realm. Unset values: Orgkeep's defaults at the creation of the realm, untouched afterwards. */
+    Login login();
+
     Invitation invitation();
 
     Locks locks();
@@ -115,6 +118,34 @@ public interface OrgkeepConfig {
          * login page of the users of the orgs does not reveal Orgkeep). Absent: the client keeps its own.
          */
         Optional<String> loginTheme();
+    }
+
+    interface Login {
+        /** Minimum password length; 0 = no password policy. Default at creation: 12. */
+        Optional<Integer> passwordMinLength();
+
+        /** "Forgot password?" on the login page. Default at creation: true. */
+        Optional<Boolean> resetPassword();
+
+        BruteForce bruteForce();
+
+        /** Not an Optional group, same reason as Smtp above. */
+        interface BruteForce {
+            /** Default at creation: true. Always temporary: a locked account is free again after a wait. */
+            Optional<Boolean> enabled();
+
+            /** Failed logins before a lock. Default at creation: 10. */
+            Optional<Integer> maxFailures();
+
+            /** Added to the wait at each lock. Default at creation: 60s. */
+            Optional<Duration> waitIncrement();
+
+            /** Longest wait. Default at creation: 15m. */
+            Optional<Duration> maxWait();
+
+            /** Failures are forgotten after this time without a failure. Default at creation: 12h. */
+            Optional<Duration> failureReset();
+        }
     }
 
     interface Invitation {

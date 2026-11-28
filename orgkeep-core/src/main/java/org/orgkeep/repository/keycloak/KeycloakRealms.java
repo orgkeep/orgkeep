@@ -52,6 +52,19 @@ public class KeycloakRealms {
         return keycloak.realm(realm).toRepresentation().getId();
     }
 
+    /** The realm as Keycloak returns it. */
+    public RealmRepresentation representation(String realm) {
+        return keycloak.realm(realm).toRepresentation();
+    }
+
+    /**
+     * Partial realm update: only the non-null fields of partial are changed, the rest of the realm is untouched
+     * (measured, see realm-bootstrap.md); an empty string ("") clears a string field (e.g. passwordPolicy).
+     */
+    public void update(String realm, RealmRepresentation partial) {
+        keycloak.realm(realm).update(partial);
+    }
+
     /** The composite realm role every user of the realm gets ("default-roles-{realm}"). */
     public String defaultRoleName(String realm) {
         return keycloak.realm(realm).toRepresentation().getDefaultRole().getName();

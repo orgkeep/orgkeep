@@ -6,13 +6,16 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
+import org.mockito.InOrder;
 import org.orgkeep.api.RealmProvisioner;
 import org.orgkeep.api.model.CreateRealmRequest;
 import org.orgkeep.api.model.DashboardClientSettings;
+import org.orgkeep.api.model.LoginSecuritySettings;
 import org.orgkeep.api.model.SmtpSettings;
 import org.orgkeep.components.realm.AdminClient;
 import org.orgkeep.components.realm.BootstrapCredentials;
 import org.orgkeep.components.realm.RealmBootstrap;
+import org.orgkeep.components.realm.loginsecurity.ConfiguredLoginSecurity;
 import org.orgkeep.config.OrgkeepConfig;
 import org.orgkeep.repository.keycloak.KeycloakAdminAccess;
 import org.orgkeep.repository.keycloak.KeycloakAdminAccess.Probe;
@@ -25,6 +28,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -38,6 +42,8 @@ import static org.mockito.Mockito.when;
  */
 class OnPremiseBootstrapTest {
     private static final BootstrapCredentials MASTER = new BootstrapCredentials("admin", "admin");
+    private static final LoginSecuritySettings EMPTY_LOGIN_SECURITY =
+            new LoginSecuritySettings(null, null, null, null, null, null, null);
 
     private final OrgkeepConfig config = mock(OrgkeepConfig.class);
     private final OrgkeepConfig.Owner owner = mock(OrgkeepConfig.Owner.class);
@@ -48,6 +54,7 @@ class OnPremiseBootstrapTest {
     private final RealmBootstrap realmBootstrap = mock(RealmBootstrap.class);
     private final KeycloakAdminAccess adminAccess = mock(KeycloakAdminAccess.class);
     private final BootstrapCredentialsSource credentialsSource = mock(BootstrapCredentialsSource.class);
+    private final ConfiguredLoginSecurity configuredLoginSecurity = mock(ConfiguredLoginSecurity.class);
 
     private final OnPremiseBootstrap bootstrap = new OnPremiseBootstrap();
 
@@ -77,12 +84,18 @@ class OnPremiseBootstrapTest {
         when(dashboard.url()).thenReturn(Optional.empty());
         when(adminAccess.serverUrl()).thenReturn("http://keycloak:8080");
         when(credentialsSource.read()).thenReturn(Optional.empty());
+        // no login security configured: the owner password check and configureLoginSecurity are no-ops by default
+        when(configuredLoginSecurity.configured()).thenReturn(EMPTY_LOGIN_SECURITY);
+        when(configuredLoginSecurity.effectiveMinLength()).thenReturn(0);
+        // the real rule, kept behind the mock's own effectiveMinLength() stub (see the tests that override it)
+        when(configuredLoginSecurity.ownerPasswordRefused(any(), any(), any())).thenCallRealMethod();
 
         bootstrap.config = config;
         bootstrap.realmService = realmService;
         bootstrap.realmBootstrap = realmBootstrap;
         bootstrap.adminAccess = adminAccess;
         bootstrap.bootstrapCredentials = credentialsSource;
+        bootstrap.configuredLoginSecurity = configuredLoginSecurity;
     }
 
     @Test
@@ -374,5 +387,72 @@ class OnPremiseBootstrapTest {
 
         assertTrue(e.getMessage().contains("ORGKEEP_DASHBOARD_URL"), e.getMessage());
         verifyNoInteractions(adminAccess, realmService, realmBootstrap);
+    }
+
+    // ---- Login security (#36) ----
+
+    @Test
+    void aWrongLoginSecurityValueFailsBeforeAnyCall() {
+        when(configuredLoginSecurity.configured())
+                .thenThrow(new IllegalStateException("orgkeep.login.brute-force.max-failures (ORGKEEP_LOGIN_BRUTE_FORCE_MAX_FAILURES) must be at least 1, got 0"));
+
+        IllegalStateException e = assertThrows(IllegalStateException.class, () -> bootstrap.onStart(null));
+
+        assertTrue(e.getMessage().contains("ORGKEEP_LOGIN_BRUTE_FORCE_MAX_FAILURES"), e.getMessage());
+        verifyNoInteractions(adminAccess, realmService, realmBootstrap);
+    }
+
+    @Test
+    void existingRealmAppliesTheConfiguredLoginSecurityAfterGrantingConsoleAccess() {
+        existingRealm();
+        LoginSecuritySettings settings = new LoginSecuritySettings(0, null, null, null, null, null, null);
+        when(configuredLoginSecurity.configured()).thenReturn(settings);
+
+        bootstrap.onStart(null);
+
+        InOrder order = inOrder(realmService);
+        order.verify(realmService).grantConsoleAccess("acme");
+        order.verify(realmService).configureLoginSecurity("acme", settings);
+    }
+
+    @Test
+    void newRealmWithAnOwnerPasswordTooShortFailsAndCreatesNothing() {
+        when(credentialsSource.read()).thenReturn(Optional.of(MASTER));
+        when(adminAccess.probe()).thenReturn(Probe.REALM_NOT_FOUND);
+        when(owner.password()).thenReturn(Optional.of("short"));
+        when(configuredLoginSecurity.effectiveMinLength()).thenReturn(12);
+
+        IllegalStateException e = assertThrows(IllegalStateException.class, () -> bootstrap.onStart(null));
+
+        assertTrue(e.getMessage().contains("ORGKEEP_OWNER_PASSWORD"), e.getMessage());
+        assertTrue(e.getMessage().contains("ORGKEEP_LOGIN_PASSWORD_MIN_LENGTH"), e.getMessage());
+        verifyNoInteractions(realmBootstrap);
+    }
+
+    // owner@acme.test is the email set in setUp()
+    @Test
+    void newRealmWithAnOwnerPasswordEqualToTheEmailFailsIgnoringCase() {
+        when(credentialsSource.read()).thenReturn(Optional.of(MASTER));
+        when(adminAccess.probe()).thenReturn(Probe.REALM_NOT_FOUND);
+        when(owner.password()).thenReturn(Optional.of("OWNER@ACME.TEST"));
+        when(configuredLoginSecurity.effectiveMinLength()).thenReturn(12);
+
+        IllegalStateException e = assertThrows(IllegalStateException.class, () -> bootstrap.onStart(null));
+
+        assertTrue(e.getMessage().contains("ORGKEEP_OWNER_PASSWORD"), e.getMessage());
+        verifyNoInteractions(realmBootstrap);
+    }
+
+    @Test
+    void newRealmWithAStrongEnoughOwnerPasswordIsCreated() {
+        when(credentialsSource.read()).thenReturn(Optional.of(MASTER));
+        when(adminAccess.probe()).thenReturn(Probe.REALM_NOT_FOUND, Probe.OK);
+        when(owner.password()).thenReturn(Optional.of("a-strong-enough-password"));
+        when(configuredLoginSecurity.effectiveMinLength()).thenReturn(12);
+
+        bootstrap.onStart(null);
+
+        verify(realmBootstrap).createWithBootstrapAdmin(any(CreateRealmRequest.class),
+                eq(new AdminClient("orgkeep-admin", "the-secret")), eq(MASTER));
     }
 }

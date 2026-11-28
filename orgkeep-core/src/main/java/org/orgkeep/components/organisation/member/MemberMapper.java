@@ -1,6 +1,7 @@
 package org.orgkeep.components.organisation.member;
 
 import org.orgkeep.api.model.AddMemberRequest;
+import org.orgkeep.api.model.MemberLockout;
 import org.orgkeep.api.model.OrgMember;
 import org.orgkeep.api.model.OrgRole;
 import org.orgkeep.components.organisation.member.invitation.InvitationMailer;
@@ -13,7 +14,9 @@ import org.mapstruct.Mapping;
 import org.mapstruct.MappingTarget;
 import org.mapstruct.ReportingPolicy;
 
+import java.time.Instant;
 import java.util.List;
+import java.util.Map;
 
 @Mapper(componentModel = "cdi", unmappedTargetPolicy = ReportingPolicy.WARN, imports = SuspensionAttributes.class)
 public interface MemberMapper {
@@ -47,4 +50,21 @@ public interface MemberMapper {
     @Mapping(target = "invitationPending", ignore = true)
     @Mapping(target = "suspension", expression = "java(SuspensionAttributes.toSuspension(user))")
     OrgMember toOrgMember(UserRepresentation user, OrgRole role);
+
+    /**
+     * From Keycloak's brute force status (see KeycloakUsers.lockout): locked is its "disabled" (true for a
+     * temporary or a permanent lockout); lastFailure is its "lastFailure" (epoch milliseconds), null when absent
+     * or 0 (no failure recorded yet). No failure count, no IP (see MemberLockout).
+     */
+    default MemberLockout toMemberLockout(Map<String, Object> status) {
+        boolean locked = Boolean.TRUE.equals(status.get("disabled"));
+        Long lastFailureMillis = asLong(status.get("lastFailure"));
+        Instant lastFailure = lastFailureMillis == null || lastFailureMillis == 0
+                ? null : Instant.ofEpochMilli(lastFailureMillis);
+        return new MemberLockout(locked, lastFailure);
+    }
+
+    private static Long asLong(Object value) {
+        return value instanceof Number number ? number.longValue() : null;
+    }
 }

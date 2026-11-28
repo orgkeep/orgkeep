@@ -156,8 +156,8 @@ public class KeycloakUsers {
 
     /**
      * Keycloak's brute force status of the user, as it returns it ("disabled", "numFailures", "lastFailure",
-     * "lastIPFailure"...). A lockout, temporary or permanent, never touches the user representation (measured,
-     * see the spike of #36): this is the only way to read it, one call per user.
+     * "lastIPFailure"...). A lockout, temporary or permanent, never touches the user representation (measured
+     * against Keycloak 26): this is the only way to read it, one call per user.
      */
     public Map<String, Object> lockout(String realm, String userId) {
         return keycloak.realm(realm).attackDetection().bruteForceUserStatus(userId);

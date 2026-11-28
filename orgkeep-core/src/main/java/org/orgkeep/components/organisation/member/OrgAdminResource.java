@@ -3,6 +3,7 @@ package org.orgkeep.components.organisation.member;
 import org.orgkeep.api.OrgMemberService;
 import org.orgkeep.api.model.Slug;
 import org.orgkeep.api.model.AddMemberRequest;
+import org.orgkeep.api.model.MemberLockout;
 import org.orgkeep.api.model.OrgMember;
 import org.orgkeep.api.model.Page;
 import org.orgkeep.api.model.UpdateMemberStatusRequest;
@@ -150,5 +151,30 @@ public class OrgAdminResource {
     @APIResponse(responseCode = "409", description = "The member already has a password, or the realm has no SMTP server")
     public void resendInvitation(@PathParam("org") @Slug String org, @PathParam("userId") String userId){
         memberService.resendInvitation(currentRealm.name(), org, userId);
+    }
+
+    @GET
+    @Path("/{userId}/lockout")
+    @Operation(summary = "Whether the member is locked out",
+            description = "Whether Keycloak currently refuses the member's logins after repeated failed attempts "
+                    + "(temporary or permanent lockout). The account itself (enabled) is not changed by a lock. "
+                    + "The member can also unlock themselves with \"Forgot password?\" on the login page.")
+    @APIResponseSchema(value = MemberLockout.class, responseCode = "200", responseDescription = "Lockout status")
+    @APIResponse(responseCode = "404", description = "Unknown organisation, not a member of this organisation, or a service account")
+    public MemberLockout lockout(@PathParam("org") @Slug String org, @PathParam("userId") String userId){
+        return memberService.lockout(currentRealm.name(), org, userId);
+    }
+
+    @DELETE
+    @Path("/{userId}/lockout")
+    @Operation(summary = "Unlock a member",
+            description = "Lets the member try to log in again at once, by clearing the login failures Keycloak "
+                    + "recorded. Never enables a disabled or suspended account: unlocking only gives back the "
+                    + "right to try a password. Idempotent: a member who is not locked out answers 204 too.")
+    @APIResponse(responseCode = "204", description = "Unlocked")
+    @APIResponse(responseCode = "404", description = "Unknown organisation, not a member of this organisation, or a service account")
+    @APIResponse(responseCode = "409", description = "A change is in progress on the organisation or the member (try again later)")
+    public void unlock(@PathParam("org") @Slug String org, @PathParam("userId") String userId){
+        memberService.unlock(currentRealm.name(), org, userId);
     }
 }

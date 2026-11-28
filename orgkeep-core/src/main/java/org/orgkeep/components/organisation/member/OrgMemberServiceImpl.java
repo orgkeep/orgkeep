@@ -8,6 +8,7 @@ import org.orgkeep.api.exceptions.MemberNotFoundException;
 import org.orgkeep.api.exceptions.OperationNotAllowedException;
 import org.orgkeep.api.exceptions.UserGroupNotFoundException;
 import org.orgkeep.api.model.AddMemberRequest;
+import org.orgkeep.api.model.MemberLockout;
 import org.orgkeep.api.model.OrgClients;
 import org.orgkeep.api.model.OrgGroups;
 import org.orgkeep.api.model.OrgMember;
@@ -516,6 +517,40 @@ public class OrgMemberServiceImpl implements OrgMemberService {
                     + "enabled: disable the organisation again", userId, org.getName(), realm, e);
         }
         return refusal;
+    }
+
+    /** A read, no lock: Keycloak's brute force status lives in its own login failure records, not on the user. */
+    @Override
+    public MemberLockout lockout(String realm, String orgName, String userId) {
+        OrganizationRepresentation org = orgs.getByName(realm, orgName);
+        if (!isPerson(realm, org, userId)) {
+            throw new MemberNotFoundException(orgName, userId);
+        }
+        return memberMapper.toMemberLockout(users.lockout(realm, userId));
+    }
+
+    /**
+     * ORG S + USER(id) X, after the lock-free refusal (not a member of this organisation): the org and the
+     * membership are re-checked under the locks (a remove may have passed between the two reads). Never writes
+     * the organisation nor the user: clearing the login failures only touches Keycloak's own records. Idempotent;
+     * never enables a disabled or suspended account, unlike setEnabled: unlocking only gives back the right to try
+     * a password, it never changes the account itself, so it is allowed for self, an owner or a suspended member.
+     */
+    @Override
+    public void unlock(String realm, String orgName, String userId) {
+        OrganizationRepresentation org = orgs.getByName(realm, orgName);
+        if (!isPerson(realm, org, userId)) {
+            throw new MemberNotFoundException(orgName, userId);
+        }
+        try (HeldLocks ignored = locks.acquire(LockRequest.org(realm, orgName, LockMode.SHARED),
+                LockRequest.userById(realm, userId, LockMode.EXCLUSIVE))) {
+            OrganizationRepresentation current = orgs.getByName(realm, orgName);
+            if (!isPerson(realm, current, userId)) {
+                throw new MemberNotFoundException(orgName, userId);
+            }
+            users.clearLockout(realm, userId);
+        }
+        log.info("Lockout cleared for user {} of organisation '{}' in realm '{}'", userId, orgName, realm);
     }
 
     private String createUser(String realm, String orgName, AddMemberRequest request) {

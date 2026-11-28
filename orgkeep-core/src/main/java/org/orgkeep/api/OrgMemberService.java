@@ -1,6 +1,7 @@
 package org.orgkeep.api;
 
 import org.orgkeep.api.model.AddMemberRequest;
+import org.orgkeep.api.model.MemberLockout;
 import org.orgkeep.api.model.OrgMember;
 import org.orgkeep.api.model.Page;
 
@@ -90,4 +91,27 @@ public interface OrgMemberService {
      *         or the realm has no SMTP server
      */
     void resendInvitation(String realm, String orgName, String userId);
+
+    /**
+     * Whether Keycloak currently refuses the member's logins after repeated failed attempts (temporary or
+     * permanent lockout). The account itself (enabled) is not changed by a lock. A read: takes no lock.
+     *
+     * @throws org.orgkeep.api.exceptions.OrgNotFoundException if no organisation has this name
+     * @throws org.orgkeep.api.exceptions.MemberNotFoundException if the user is not a member of this organisation
+     *         (also for a service account)
+     */
+    MemberLockout lockout(String realm, String orgName, String userId);
+
+    /**
+     * Lets the member try to log in again at once, by clearing the login failures Keycloak recorded. Leaves the
+     * account as it is: never enables a disabled or suspended account. Idempotent: a member who is not locked out
+     * is a no-op.
+     *
+     * @throws org.orgkeep.api.exceptions.OrgNotFoundException if no organisation has this name
+     * @throws org.orgkeep.api.exceptions.MemberNotFoundException if the user is not a member of this organisation
+     *         (also for a service account)
+     * @throws org.orgkeep.api.exceptions.ResourceBusyException if a change is in progress on the organisation or on
+     *         the user, after a short wait
+     */
+    void unlock(String realm, String orgName, String userId);
 }

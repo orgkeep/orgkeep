@@ -194,6 +194,34 @@ public class TestRealm implements AutoCloseable {
         }
     }
 
+    /**
+     * Declares the account-id attribute (see AccountIds), like RealmProvisionerImpl.completeCreation does at realm
+     * creation: this fixture builds its realm through ensureDefaults only, so tests of the account id feature call
+     * this once their org is set up. Idempotent.
+     */
+    public void declareAccountIdAttribute() {
+        UserProfileResource userProfile = realm.users().userProfile();
+        UPConfig config = userProfile.getConfiguration();
+        if (config.getAttribute("account-id") != null) {
+            return;
+        }
+        UPAttribute attribute = new UPAttribute("account-id", new UPAttributePermissions(Set.of("admin"), Set.of("admin")));
+        Map<String, Object> maxLength = new HashMap<>();
+        maxLength.put("max", 255);
+        attribute.addValidation("length", maxLength);
+        config.addOrReplaceAttribute(attribute);
+        userProfile.update(config);
+    }
+
+    /** Removes the account-id attribute: simulates a realm created before the feature existed. */
+    public void removeAccountIdAttribute() {
+        UserProfileResource userProfile = realm.users().userProfile();
+        UPConfig config = userProfile.getConfiguration();
+        if (config.removeAttribute("account-id")) {
+            userProfile.update(config);
+        }
+    }
+
     public Set<String> groupPaths(String userId) {
         return realm.users().get(userId).groups().stream()
                 .map(GroupRepresentation::getPath)

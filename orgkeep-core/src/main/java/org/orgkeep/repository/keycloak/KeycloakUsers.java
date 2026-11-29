@@ -36,6 +36,14 @@ public class KeycloakUsers {
         return keycloak.realm(realm).users().search(username, true).stream().findFirst();
     }
 
+    /**
+     * Every user whose attribute has exactly this value ({@code users?q=<name>:<value>&exact=true}), full
+     * representations. The value is passed unquoted: safe only for a charset without spaces (the account id's).
+     */
+    public List<UserRepresentation> findByAttribute(String realm, String name, String value) {
+        return keycloak.realm(realm).users().searchByAttributes(name + ":" + value, true);
+    }
+
     /** @return the id of the new user */
     public String create(String realm, UserRepresentation user) {
         try(Response response = keycloak.realm(realm).users().create(user)){

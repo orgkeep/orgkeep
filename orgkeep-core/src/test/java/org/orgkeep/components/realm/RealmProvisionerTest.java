@@ -277,6 +277,33 @@ class RealmProvisionerTest {
         assertEquals("true", nativeMapper.getConfig().get("lightweight.claim"));
     }
 
+    // #40: the account id, when set, is the user's identity, access token, introspection and lightweight tokens alike
+    @Test
+    void declaresAccountIdAndItsMapper() {
+        service.create(new CreateRealmRequest(realmName, "owner@acme.test", "s3cret"));
+
+        var profile = keycloak.realm(realmName).users().userProfile().getConfiguration();
+        var accountId = profile.getAttribute("account-id");
+        assertNotNull(accountId);
+        assertEquals(Set.of("admin"), accountId.getPermissions().getView());
+        assertEquals(Set.of("admin"), accountId.getPermissions().getEdit());
+        assertEquals(255, accountId.getValidations().get("length").get("max"));
+
+        ClientScopeRepresentation organizationScope = keycloak.realm(realmName).clientScopes().findAll().stream()
+                .filter(scope -> "organization".equals(scope.getName())).findFirst().orElseThrow();
+        ProtocolMapperRepresentation mapper = keycloak.realm(realmName).clientScopes().get(organizationScope.getId())
+                .getProtocolMappers().getMappers().stream()
+                .filter(m -> "account_id".equals(m.getName())).findFirst().orElseThrow();
+        assertEquals("oidc-usermodel-attribute-mapper", mapper.getProtocolMapper());
+        assertEquals("account-id", mapper.getConfig().get("user.attribute"));
+        assertEquals("account_id", mapper.getConfig().get("claim.name"));
+        assertEquals("true", mapper.getConfig().get("access.token.claim"));
+        assertEquals("true", mapper.getConfig().get("introspection.token.claim"));
+        assertEquals("true", mapper.getConfig().get("lightweight.claim"));
+        assertEquals("false", mapper.getConfig().get("userinfo.token.claim"));
+        assertEquals("false", mapper.getConfig().get("id.token.claim"));
+    }
+
     // the client of the API of Orgkeep: public with PKCE, the roles Orgkeep reads (realm and orgs), and no catalog,
     // neither the default one nor one created afterwards
     @Test

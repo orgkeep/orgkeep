@@ -2,17 +2,22 @@ package org.orgkeep.components.organisation.attribute;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import org.orgkeep.api.AccountIdService;
 import org.orgkeep.api.CatalogRoleService;
 import org.orgkeep.api.CatalogService;
 import org.orgkeep.api.ExposedAttributeService;
+import org.orgkeep.api.LoginClientService;
 import org.orgkeep.api.OrgAttributeService;
 import org.orgkeep.api.OrgMemberService;
 import org.orgkeep.api.OrgOwnerService;
 import org.orgkeep.api.OrgService;
 import org.orgkeep.api.RealmProvisioner;
 import org.orgkeep.api.ServiceAccountService;
+import org.orgkeep.api.ServiceAccountSettingsService;
 import org.orgkeep.api.UserGroupService;
 import org.orgkeep.api.model.AddMemberRequest;
+import org.orgkeep.api.model.UpdateLoginClientRequest;
+import org.orgkeep.api.model.UpdateServiceAccountSettingsRequest;
 import org.orgkeep.api.model.CatalogCredentials;
 import org.orgkeep.api.model.CreateCatalogRequest;
 import org.orgkeep.api.model.CreateCatalogRoleRequest;
@@ -81,6 +86,9 @@ class OrgAttributeTokenTest {
     @Inject ServiceAccountService serviceAccountService;
     @Inject OrgAttributeService attributeService;
     @Inject ExposedAttributeService exposedAttributeService;
+    @Inject AccountIdService accountIdService;
+    @Inject LoginClientService loginClientService;
+    @Inject ServiceAccountSettingsService serviceAccountSettingsService;
     @Inject KeycloakClients clients;
     @Inject Keycloak keycloak;
 
@@ -90,6 +98,7 @@ class OrgAttributeTokenTest {
     private final ObjectMapper json = new ObjectMapper();
     private String realm;
     private String ownerId;
+    private String memberId;
     private CatalogCredentials prod;
 
     @BeforeAll
@@ -107,7 +116,7 @@ class OrgAttributeTokenTest {
         setPassword(ownerId);
         orgService.create(realm, new CreateOrgRequest("globex", Set.of(), null, null));
 
-        String memberId = member("acme", "paul");
+        memberId = member("acme", "paul");
         String teamMemberId = member("acme", "emma");
         userGroupService.create(realm, "acme", new CreateUserGroupRequest("ops"));
         userGroupService.addMember(realm, "acme", "ops", teamMemberId);
@@ -129,6 +138,8 @@ class OrgAttributeTokenTest {
         for (String userId : List.of(ownerId, memberId, teamMemberId, serviceAccountUserId("batch"))) {
             catalogRoleService.grant(realm, "prod", "widget", userId);
         }
+
+        accountIdService.setMemberAccountId(realm, "acme", memberId, "ACC-1");
     }
 
     @AfterAll
@@ -236,14 +247,68 @@ class OrgAttributeTokenTest {
         assertTrue(claims.path("organization").isMissingNode(), claims.toString());
     }
 
-    // decision 11: neither claim is in userinfo
+    // decision 11: neither claim is in userinfo. Paul has an exposed key and an account id (set in setUp)
     @Test
-    void userinfoHasNoOrgClaim() throws Exception {
+    void userinfoHasNeitherOrgNorAccountId() throws Exception {
         // the native "organization" claim was already in userinfo before #40 (unrelated to this ticket, decision
-        // 11 only concerns the new claims): only "org.<key>" is checked here
+        // 11 only concerns the new claims): only "org.<key>" and "account_id" are checked here
         String token = logIn("paul@acme.test", "openid");
         JsonNode userinfo = userinfo(token);
         assertTrue(userinfo.path("org").isMissingNode(), userinfo.toString());
+        assertTrue(userinfo.path("account_id").isMissingNode(), userinfo.toString());
+    }
+
+    // decision 6/7: the org's identity and the account id, when set, survive in a lightweight token; the per-key
+    // attributes do not (decision 2), an API introspects for those. "sub" is not asserted here: measured absent from
+    // a lightweight token of this realm regardless of #40 (LightweightTokenTest logs it rather than asserting it),
+    // so it is not something this ticket's realm-creation changes add
+    @Test
+    void lightweightTokenCarriesOrganizationAndAccountIdNotOrg() throws Exception {
+        setLightweightTokens(true);
+        try {
+            String token = logIn("paul@acme.test", "openid prod");
+            JsonNode claims = claims(token);
+            log.info("Lightweight token of paul with organization and account_id ({} bytes): {}",
+                    token.length(), claims.toPrettyString());
+            assertTrue(claims.path("lightweight").asBoolean(), claims.toString());
+            assertEquals("[\"acme\"]", claims.path("organization").toString());
+            assertEquals("ACC-1", claims.path("account_id").asText());
+            assertTrue(claims.path("org").isMissingNode(), claims.toString());
+
+            JsonNode introspection = introspect(token);
+            assertEquals("ACC-1", introspection.path("account_id").asText());
+            assertEquals("C-42", introspection.at("/org/customer_id").asText());
+        } finally {
+            setLightweightTokens(false);
+        }
+    }
+
+    // a service account's lightweight token carries "organization" and "account_id" the same way (its own
+    // lightweight toggle, not the login client's: ServiceAccountSettingsService)
+    @Test
+    void lightweightServiceAccountTokenCarriesOrganizationAndAccountIdNotOrg() throws Exception {
+        accountIdService.setServiceAccountAccountId(realm, "acme", "batch", "ACC-SA");
+        serviceAccountSettingsService.update(realm, "acme", "batch", new UpdateServiceAccountSettingsRequest(true));
+        try {
+            String clientUuid = clients.findUuid(realm, OrgClients.serviceAccountClientId("acme", "batch")).orElseThrow();
+            ClientRepresentation client = keycloak.realm(realm).clients().get(clientUuid).toRepresentation();
+            String token = tokenResponse(Map.of("grant_type", "client_credentials",
+                    "client_id", client.getClientId(), "client_secret", client.getSecret()))
+                    .path("access_token").asText();
+
+            JsonNode claims = claims(token);
+            assertTrue(claims.path("lightweight").asBoolean(), claims.toString());
+            assertEquals("[\"acme\"]", claims.path("organization").toString());
+            assertEquals("ACC-SA", claims.path("account_id").asText());
+            assertTrue(claims.path("org").isMissingNode(), claims.toString());
+        } finally {
+            serviceAccountSettingsService.update(realm, "acme", "batch", new UpdateServiceAccountSettingsRequest(false));
+            accountIdService.removeServiceAccountAccountId(realm, "acme", "batch");
+        }
+    }
+
+    private void setLightweightTokens(boolean on) {
+        loginClientService.update(realm, new UpdateLoginClientRequest(List.of(), List.of(), List.of(), null, on));
     }
 
     // headless password grant succeeding at once is the proxy used here for "no extra login page" (spike Q4,

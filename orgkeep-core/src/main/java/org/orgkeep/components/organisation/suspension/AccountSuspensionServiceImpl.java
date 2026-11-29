@@ -9,8 +9,6 @@ import org.keycloak.representations.idm.UserRepresentation;
 import org.orgkeep.api.AccountSuspensionService;
 import org.orgkeep.api.exceptions.MemberNotFoundException;
 import org.orgkeep.api.exceptions.OperationNotAllowedException;
-import org.orgkeep.api.model.OrgClients;
-import org.orgkeep.api.model.OrgGroups;
 import org.orgkeep.api.model.OrgMember;
 import org.orgkeep.api.model.OrgRole;
 import org.orgkeep.api.model.ServiceAccount;
@@ -23,6 +21,7 @@ import org.orgkeep.components.lock.ResourceLocks;
 import org.orgkeep.components.organisation.member.DisabledMembers;
 import org.orgkeep.components.organisation.member.MemberEligibility;
 import org.orgkeep.components.organisation.member.MemberMapper;
+import org.orgkeep.components.organisation.member.Members;
 import org.orgkeep.components.organisation.member.invitation.InvitationMailer;
 import org.orgkeep.components.organisation.serviceaccount.ServiceAccountMapper;
 import org.orgkeep.components.organisation.serviceaccount.ServiceAccounts;
@@ -38,7 +37,7 @@ import java.util.Set;
 
 /**
  * Suspensions set and lifted by the realm owner. Reuses the checks of the members and service accounts services
- * (a service account user is never a person, see {@link #isPerson}; {@link MemberEligibility#privilegedAmong}),
+ * (a service account user is never a person, see {@link Members#isPerson}; {@link MemberEligibility#privilegedAmong}),
  * and builds its own OrgMember / ServiceAccount, the way setEnabled / the service accounts service do: this
  * service never reads the caller's token (the resource passes suspenderId in).
  */
@@ -63,7 +62,7 @@ public class AccountSuspensionServiceImpl implements AccountSuspensionService {
     @Override
     public OrgMember suspendMember(String realm, String orgName, String userId, String reason, String suspenderId) {
         OrganizationRepresentation org = orgs.getByName(realm, orgName);
-        if (!isPerson(realm, org, userId)) {
+        if (!Members.isPerson(orgs, serviceAccounts, realm, org, userId)) {
             throw new MemberNotFoundException(orgName, userId);
         }
         // a neutral message: it does not say which role of the realm the user holds (same rule as add / setEnabled)
@@ -74,7 +73,7 @@ public class AccountSuspensionServiceImpl implements AccountSuspensionService {
         try (HeldLocks ignored = locks.acquire(LockRequest.org(realm, orgName, LockMode.SHARED),
                 LockRequest.userById(realm, userId, LockMode.EXCLUSIVE))) {
             OrganizationRepresentation current = orgs.getByName(realm, orgName);
-            if (!isPerson(realm, current, userId)) {
+            if (!Members.isPerson(orgs, serviceAccounts, realm, current, userId)) {
                 throw new MemberNotFoundException(orgName, userId);
             }
             suspend(realm, current, userId, reason, suspenderId);
@@ -85,14 +84,14 @@ public class AccountSuspensionServiceImpl implements AccountSuspensionService {
     @Override
     public OrgMember liftMember(String realm, String orgName, String userId) {
         OrganizationRepresentation org = orgs.getByName(realm, orgName);
-        if (!isPerson(realm, org, userId)) {
+        if (!Members.isPerson(orgs, serviceAccounts, realm, org, userId)) {
             throw new MemberNotFoundException(orgName, userId);
         }
 
         try (HeldLocks ignored = locks.acquire(LockRequest.org(realm, orgName, LockMode.SHARED),
                 LockRequest.userById(realm, userId, LockMode.EXCLUSIVE))) {
             OrganizationRepresentation current = orgs.getByName(realm, orgName);
-            if (!isPerson(realm, current, userId)) {
+            if (!Members.isPerson(orgs, serviceAccounts, realm, current, userId)) {
                 throw new MemberNotFoundException(orgName, userId);
             }
             lift(realm, current, userId);
@@ -100,34 +99,11 @@ public class AccountSuspensionServiceImpl implements AccountSuspensionService {
         return memberOf(realm, orgName, userId);
     }
 
-    /**
-     * A member of the org who is a person: a service account is a member of the Keycloak organisation too, and
-     * every member endpoint answers as if it were not (404). Duplicated from Members.isPerson (package-private,
-     * in organisation.member): the same two calls, since this service lives in a different package.
-     */
-    private boolean isPerson(String realm, OrganizationRepresentation org, String userId) {
-        return orgs.isMember(realm, org.getId(), userId) && !serviceAccounts.isServiceAccountUser(realm, org.getName(), userId);
-    }
-
     /** One member, built like OrgMemberServiceImpl.setEnabled builds it: role, invitationPending, suspension. */
     private OrgMember memberOf(String realm, String orgName, String userId) {
         UserRepresentation user = users.get(realm, userId);
-        OrgRole role = roleOf(realm, orgName, userId);
+        OrgRole role = Members.roleOf(clients, groups, realm, orgName, userId);
         return memberMapper.toOrgMember(user, role, invitations.isPending(user, role));
-    }
-
-    /** The highest role Orgkeep grants this single user: owner (direct role), admin (in the admin group), or user. */
-    private OrgRole roleOf(String realm, String orgName, String userId) {
-        boolean owner = clients.findUuid(realm, OrgClients.clientId(orgName))
-                .map(clientUuid -> clients.directRolesOf(realm, clientUuid, userId).contains(OrgRole.ORG_OWNER.getRoleName()))
-                .orElse(false);
-        if (owner) {
-            return OrgRole.ORG_OWNER;
-        }
-        boolean admin = groups.findId(realm, OrgGroups.admin(orgName))
-                .map(adminGroupId -> groups.memberIds(realm, adminGroupId).contains(userId))
-                .orElse(false);
-        return admin ? OrgRole.ORG_ADMIN : OrgRole.ORG_USER;
     }
 
     // ---- service accounts

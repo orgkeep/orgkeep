@@ -4,6 +4,7 @@ import org.orgkeep.api.OrgService;
 import org.orgkeep.api.events.UserCreated;
 import org.orgkeep.api.exceptions.ClientAlreadyExistsException;
 import org.orgkeep.api.exceptions.OrgAlreadyExistsException;
+import org.orgkeep.api.model.AccountIds;
 import org.orgkeep.api.model.CreateOrgRequest;
 import org.orgkeep.api.model.CreateOrgResponse;
 import org.orgkeep.api.model.OrgClients;
@@ -438,6 +439,11 @@ public class OrgServiceImpl implements OrgService {
             log.info("{} service account(s) of organisation '{}' deleted from realm '{}'",
                     serviceAccountsDeleted, orgName, realm);
 
+            // the account id dies with the org link (#40): cleared on every person member still holding one,
+            // while the members can still be found, before the organisation itself goes
+            int accountIdsCleared = clearAccountIds(realm, org);
+            log.info("{} account id(s) of organisation '{}' cleared from realm '{}'", accountIdsCleared, orgName, realm);
+
             orgs.delete(realm, org.getId());
             String orgClientId = OrgClients.clientId(orgName);
             clients.findUuid(realm, orgClientId)
@@ -449,6 +455,23 @@ public class OrgServiceImpl implements OrgService {
 
             log.info("Organisation '{}' deleted from realm '{}'", orgName, realm);
         }
+    }
+
+    /**
+     * Clears account-id on every person member of the organisation that holds one: no write for the others. Service
+     * accounts are already gone at this point (deleteAll ran first), so every remaining member is a person.
+     *
+     * @return the number of account ids cleared
+     */
+    private int clearAccountIds(String realm, OrganizationRepresentation org) {
+        int cleared = 0;
+        for (MemberRepresentation member : orgs.members(realm, org.getId())) {
+            if (member.firstAttribute(AccountIds.ATTRIBUTE) != null) {
+                users.removeAttributes(realm, member.getId(), Set.of(AccountIds.ATTRIBUTE));
+                cleared++;
+            }
+        }
+        return cleared;
     }
 
     /** Creates the org client and its roles, returns the client internal id (not the clientId). */

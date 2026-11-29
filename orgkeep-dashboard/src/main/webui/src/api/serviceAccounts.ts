@@ -24,6 +24,9 @@ export interface ServiceAccount {
   teams: string[];
   // null when not suspended. Set and lifted by the realm owner only
   suspension: Suspension | null;
+  // set by the realm owner only, null when none is set. Blanked (null) for any other caller by the core, including
+  // this organisation's own admins and owners
+  accountId: string | null;
 }
 
 // What the application needs to get a token. The secret is only in the answers of the creation and of a rotation:

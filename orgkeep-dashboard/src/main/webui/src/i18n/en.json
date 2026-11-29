@@ -34,7 +34,10 @@
     "welcome": "Welcome {{name}}",
     "realmRoles": "Realm roles",
     "organisations": "Organisations",
-    "none": "None"
+    "none": "None",
+    "attributes": {
+      "title": "Attributes of {{org}}"
+    }
   },
   "notFound": {
     "title": "Page not found",
@@ -68,6 +71,17 @@
     "status": {
       "active": "Active",
       "disabled": "Disabled"
+    },
+    "attributeFilter": {
+      "keyLabel": "Filter by attribute key",
+      "keyPlaceholder": "Attribute key",
+      "valueLabel": "Filter by attribute value",
+      "valuePlaceholder": "Attribute value"
+    },
+    "lookup": {
+      "label": "Find by account id",
+      "placeholder": "Account id",
+      "button": "Find"
     },
     "create": {
       "title": "New organisation",
@@ -103,7 +117,8 @@
       "members": "Members",
       "products": "Products",
       "teams": "Teams",
-      "serviceAccounts": "Service accounts"
+      "serviceAccounts": "Service accounts",
+      "attributes": "Attributes"
     },
     "seats": {
       "title": "Seats",
@@ -229,6 +244,27 @@
       "submit": "Assign",
       "save": "Save",
       "failed": "Product not assigned"
+    },
+    "attributes": {
+      "loadError": "Could not load the attributes",
+      "hint": "Free key/value pairs for your own use (a CRM id, a billing reference...). Expose a key realm-wide on the login client page to put it in the tokens of this organisation's members and service accounts.",
+      "add": "Add attribute",
+      "empty": "No attribute yet.",
+      "inToken": "In token",
+      "removeTitle": "Remove the attribute {{key}}?",
+      "removeMessage": "It is removed from the organisation. If it was exposed, its members and service accounts lose that claim at their next token.",
+      "columns": {
+        "key": "Key",
+        "value": "Value",
+        "exposed": "In token"
+      },
+      "modal": {
+        "addTitle": "Add an attribute to {{org}}",
+        "editTitle": "Attribute {{key}}",
+        "key": "Key",
+        "keyDescription": "Lowercase letters, digits and underscores, starting with a letter (snake_case). Cannot be changed afterwards.",
+        "value": "Value"
+      }
     }
   },
   "catalogs": {
@@ -498,6 +534,7 @@
     },
     "removeTitle": "Remove {{member}}?",
     "removeMessage": "The member leaves the organisation {{org}} and its teams, and loses their products. The account is kept.",
+    "accountIdClearedOnRemoval": "Its account id is cleared with it.",
     "form": {
       "title": "Add a member to {{org}}",
       "email": "Email",
@@ -759,6 +796,21 @@
       "switch": "Lightweight tokens for new service accounts",
       "description": "The service accounts created afterwards, by an org admin or by you, take this mode. The existing ones do not change: switch each one on its own page (organisation, Service accounts tab, then its name).",
       "loadError": "Could not load the default of the service accounts"
+    },
+    "attributes": {
+      "title": "Token attributes",
+      "description": "Exposes an integrator attribute of every organisation in the access tokens and the introspection of their members and service accounts, as the claim org.<key>. Not carried by lightweight tokens: an API introspects for it. Applies to every organisation of the realm; an organisation gets the claim only where it has set the attribute.",
+      "loadError": "Could not load the exposed attributes",
+      "empty": "No attribute exposed yet.",
+      "remove": "Stop exposing {{key}}",
+      "addLabel": "Expose a key",
+      "addPlaceholder": "e.g. customer_id",
+      "addButton": "Add",
+      "confirm": {
+        "title": "Stop exposing {{key}}?",
+        "message": "Every organisation's members and service accounts lose this claim at their next token, realm-wide, with one click. You can expose the key again later if needed.",
+        "button": "Stop exposing"
+      }
     }
   },
   "smtp": {
@@ -789,6 +841,21 @@
         "message": "Keycloak will send no email of this realm any more: invitations are not sent.",
         "button": "Remove"
       }
+    }
+  },
+  "accountId": {
+    "label": "Account id",
+    "notSet": "Not set",
+    "set": "Set account id",
+    "edit": "Edit account id",
+    "remove": "Remove account id",
+    "removeTitle": "Remove the account id of {{target}}?",
+    "removeMessage": "The value is freed: another member or service account can take it.",
+    "modal": {
+      "setTitle": "Set the account id of {{target}}",
+      "editTitle": "Edit the account id of {{target}}",
+      "description": "Your own reference for this account, unique in the realm. No space, no slash, no quote.",
+      "fieldLabel": "Account id"
     }
   }
 }

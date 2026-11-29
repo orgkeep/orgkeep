@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import {
   Alert,
   Anchor,
@@ -20,6 +21,7 @@ import { useForm } from '@mantine/form';
 import { useDisclosure } from '@mantine/hooks';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
+import { useExposedAttributes, useUpdateExposedAttributes } from '../api/attributes';
 import { useCatalogs } from '../api/catalogs';
 import {
   type LoginClient,
@@ -66,6 +68,7 @@ export default function LoginClientPage() {
       <ConnectionDetails client={client} />
       <SettingsForm client={client} />
       <LightweightTokensSection client={client} />
+      <AttributesSection />
       <ServiceAccountDefaultsSection />
       <OrgkeepApiClientSection />
     </Stack>
@@ -283,6 +286,114 @@ function LightweightTokensSection({ client }: { client: LoginClient }) {
         pending={update.isPending}
         error={update.error}
         onConfirm={() => save(true, closeConfirm)}
+        onClose={closeConfirmModal}
+      />
+    </Paper>
+  );
+}
+
+// The integrator attribute keys exposed, realm-wide, in the tokens of every organisation's members and service
+// accounts (claim "org.<key>"). Each switch removes its key at once (no per-key endpoint: the core replaces the
+// whole set); adding a key sends the current set plus the new one. Up to 10 keys, checked by the core.
+function AttributesSection() {
+  const { t } = useTranslation();
+  const { data: exposed, error } = useExposedAttributes();
+  const update = useUpdateExposedAttributes();
+  const [newKey, setNewKey] = useState('');
+  // the key waiting for confirmation before it stops being exposed, null = no confirmation open
+  const [keyToRemove, setKeyToRemove] = useState<string | null>(null);
+
+  const keys = exposed?.keys ?? [];
+
+  function removeKey(key: string) {
+    update.mutate(keys.filter((k) => k !== key), { onSuccess: () => setKeyToRemove(null) });
+  }
+
+  function closeConfirmModal() {
+    update.reset();
+    setKeyToRemove(null);
+  }
+
+  function addKey() {
+    const key = newKey.trim();
+    if (key === '' || keys.includes(key)) {
+      return;
+    }
+    update.mutate([...keys, key], { onSuccess: () => setNewKey('') });
+  }
+
+  return (
+    <Paper withBorder p="md">
+      <Stack gap="xs">
+        <Text fw={600}>{t('loginClient.attributes.title')}</Text>
+        <Text size="sm" c="dimmed">
+          {t('loginClient.attributes.description')}
+        </Text>
+
+        {error && (
+          <Alert color="red" title={t('loginClient.attributes.loadError')}>
+            {error.message}
+          </Alert>
+        )}
+
+        {exposed && keys.length === 0 && <Text c="dimmed">{t('loginClient.attributes.empty')}</Text>}
+
+        {exposed && keys.length > 0 && (
+          <Table>
+            <Table.Tbody>
+              {keys.map((key) => (
+                <Table.Tr key={key}>
+                  <Table.Td ff="monospace">{key}</Table.Td>
+                  <Table.Td c="dimmed">
+                    <Code>org.{key}</Code>
+                  </Table.Td>
+                  <Table.Td>
+                    <Group justify="flex-end">
+                      <Switch
+                        checked
+                        disabled={update.isPending}
+                        aria-label={t('loginClient.attributes.remove', { key })}
+                        // removing a key changes every organisation's tokens at once, and cannot be undone here:
+                        // confirm first. Adding a key stays immediate (nothing to lose)
+                        onChange={() => setKeyToRemove(key)}
+                      />
+                    </Group>
+                  </Table.Td>
+                </Table.Tr>
+              ))}
+            </Table.Tbody>
+          </Table>
+        )}
+
+        <Group align="flex-end">
+          <TextInput
+            label={t('loginClient.attributes.addLabel')}
+            placeholder={t('loginClient.attributes.addPlaceholder')}
+            value={newKey}
+            onChange={(event) => setNewKey(event.currentTarget.value)}
+            w={240}
+          />
+          <Button variant="default" disabled={update.isPending || newKey.trim() === ''} onClick={addKey}>
+            {t('loginClient.attributes.addButton')}
+          </Button>
+        </Group>
+
+        {update.error && !keyToRemove && (
+          <Alert color="red" title={t('common.failed')}>
+            {update.error.message}
+          </Alert>
+        )}
+      </Stack>
+
+      <ConfirmModal
+        opened={keyToRemove !== null}
+        title={t('loginClient.attributes.confirm.title', { key: keyToRemove ?? '' })}
+        message={t('loginClient.attributes.confirm.message')}
+        confirmLabel={t('loginClient.attributes.confirm.button')}
+        confirmColor="red"
+        pending={update.isPending}
+        error={update.error}
+        onConfirm={() => keyToRemove && removeKey(keyToRemove)}
         onClose={closeConfirmModal}
       />
     </Paper>

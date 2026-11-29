@@ -67,15 +67,22 @@ export const ORGANISATIONS_KEY = 'organisations';
 // The organisations as the realm owner manages them
 const ORGANISATIONS_URL = '/api/admin/organisations';
 
-// Every filter is optional: '' means no filter
+// Every filter is optional: '' means no filter. attributeKey and attributeValue go together: the core refuses
+// "attribute" combined with "search" (400), so the front only sends it when search is empty (see OrganisationsPage)
 export interface OrganisationFilters {
   search: string;
   // catalog and product: keeps the organisations this product of this catalog is assigned to
   catalog: string;
   product: string;
+  // keeps the organisations with this integrator attribute set to this value
+  attributeKey: string;
+  attributeValue: string;
 }
 
-function fetchOrganisations({ search, catalog, product }: OrganisationFilters, page: number): Promise<Page<OrgSummary>> {
+function fetchOrganisations(
+  { search, catalog, product, attributeKey, attributeValue }: OrganisationFilters,
+  page: number,
+): Promise<Page<OrgSummary>> {
   // URLSearchParams escapes the values, like @QueryParam on the Java side. Empty filters are left out.
   const params = new URLSearchParams();
   if (search) {
@@ -87,6 +94,9 @@ function fetchOrganisations({ search, catalog, product }: OrganisationFilters, p
   if (product) {
     params.set('product', product);
   }
+  if (attributeKey && attributeValue) {
+    params.set('attribute', `${attributeKey}:${attributeValue}`);
+  }
   params.set('first', String((page - 1) * PAGE_SIZE));
   params.set('max', String(PAGE_SIZE));
   return getJson(`${ORGANISATIONS_URL}?${params}`);
@@ -96,7 +106,16 @@ export function useOrganisations(filters: OrganisationFilters, page: number) {
   return useQuery({
     // one cache entry per combination of filters and page: going back to a previous one shows its result at once
     // 'list' keeps these keys apart from those of one organisation below (['organisations', 'detail', org])
-    queryKey: [ORGANISATIONS_KEY, 'list', filters.search, filters.catalog, filters.product, page],
+    queryKey: [
+      ORGANISATIONS_KEY,
+      'list',
+      filters.search,
+      filters.catalog,
+      filters.product,
+      filters.attributeKey,
+      filters.attributeValue,
+      page,
+    ],
     queryFn: () => fetchOrganisations(filters, page),
     // while the result of a new search or page loads, keep showing the previous one instead of an empty table
     placeholderData: keepPreviousData,
@@ -172,6 +191,9 @@ export interface OrgMember {
   invitationPending: boolean | null;
   // null when not suspended
   suspension: Suspension | null;
+  // set by the realm owner only, null when none is set. Blanked (null) for any other caller by the core, including
+  // this member's own org admins and owners
+  accountId: string | null;
 }
 
 // Values of the QuotaCycle enum of the core

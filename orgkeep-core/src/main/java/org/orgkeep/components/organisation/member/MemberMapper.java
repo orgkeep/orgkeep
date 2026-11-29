@@ -1,5 +1,6 @@
 package org.orgkeep.components.organisation.member;
 
+import org.orgkeep.api.model.AccountIds;
 import org.orgkeep.api.model.AddMemberRequest;
 import org.orgkeep.api.model.MemberLockout;
 import org.orgkeep.api.model.OrgMember;
@@ -18,7 +19,8 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 
-@Mapper(componentModel = "cdi", unmappedTargetPolicy = ReportingPolicy.WARN, imports = SuspensionAttributes.class)
+@Mapper(componentModel = "cdi", unmappedTargetPolicy = ReportingPolicy.WARN,
+        imports = {SuspensionAttributes.class, AccountIds.class})
 public interface MemberMapper {
 
     /**
@@ -44,11 +46,13 @@ public interface MemberMapper {
 
     // several sources: the user properties come from user, the other parameters fill the properties of the same name
     @Mapping(target = "suspension", expression = "java(SuspensionAttributes.toSuspension(user))")
+    @Mapping(target = "accountId", expression = "java(user.firstAttribute(AccountIds.ATTRIBUTE))")
     OrgMember toOrgMember(UserRepresentation user, OrgRole role, Boolean invitationPending);
 
     /** Without the invitation status: for the owners of the organisation lists and details, where it is not shown. */
     @Mapping(target = "invitationPending", ignore = true)
     @Mapping(target = "suspension", expression = "java(SuspensionAttributes.toSuspension(user))")
+    @Mapping(target = "accountId", expression = "java(user.firstAttribute(AccountIds.ATTRIBUTE))")
     OrgMember toOrgMember(UserRepresentation user, OrgRole role);
 
     /**

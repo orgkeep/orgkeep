@@ -6,6 +6,7 @@ import org.mapstruct.BeanMapping;
 import org.mapstruct.Mapper;
 import org.mapstruct.Mapping;
 import org.mapstruct.ReportingPolicy;
+import org.orgkeep.api.model.AccountIds;
 import org.orgkeep.api.model.CreateServiceAccountRequest;
 import org.orgkeep.api.model.OrgClients;
 import org.orgkeep.api.model.ServiceAccount;
@@ -16,7 +17,7 @@ import java.util.Map;
 
 // imports: the classes the expressions below may use without their package
 @Mapper(componentModel = "cdi", unmappedTargetPolicy = ReportingPolicy.WARN,
-        imports = {OrgClients.class, SuspensionAttributes.class})
+        imports = {OrgClients.class, SuspensionAttributes.class, AccountIds.class})
 public interface ServiceAccountMapper {
     /**
      * The client of a service account: confidential, client credentials only, no browser flow, never the whole scope
@@ -57,6 +58,7 @@ public interface ServiceAccountMapper {
     @Mapping(target = "defaultCatalogs", source = "defaultCatalogs")
     @Mapping(target = "teams", source = "teams")
     @Mapping(target = "suspension", expression = "java(SuspensionAttributes.toSuspension(user))")
+    @Mapping(target = "accountId", expression = "java(user.firstAttribute(AccountIds.ATTRIBUTE))")
     ServiceAccount toServiceAccount(String name, ClientRepresentation client, UserRepresentation user,
                                     List<String> defaultCatalogs, List<String> teams);
 }

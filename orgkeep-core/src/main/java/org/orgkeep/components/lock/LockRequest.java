@@ -50,6 +50,15 @@ public record LockRequest(ResourceType type, String key, LockMode mode, boolean 
         return new LockRequest(ResourceType.EXPOSED_KEYS, realm, LockMode.EXCLUSIVE, false);
     }
 
+    /**
+     * Always exclusive: serialises two writes of the same account id on two users (two organisations included).
+     * Lower-cased (like {@link #userByEmail}): Keycloak's users search matches account ids case-insensitively, so
+     * "C-42" and "c-42" must serialise against each other too, or both could pass the uniqueness check at once.
+     */
+    public static LockRequest accountId(String realm, String accountId) {
+        return new LockRequest(ResourceType.ACCOUNT_ID, realm + "/" + accountId.toLowerCase(Locale.ROOT), LockMode.EXCLUSIVE, false);
+    }
+
     /** The registry key: the type is part of it, an org and a team can never share an entry. */
     String registryKey() {
         return type + ":" + key;

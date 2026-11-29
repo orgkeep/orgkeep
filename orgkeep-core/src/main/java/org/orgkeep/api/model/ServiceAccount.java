@@ -14,6 +14,8 @@ import java.util.List;
  * @param teams           names of the teams (user groups of the org) it is a member of, sorted: what gives it its products
  * @param suspension      set by the realm owner only, null when the account is not suspended. suspendedBy is
  *                        null for an org admin (see SuspensionViews)
+ * @param accountId       set by the realm owner only, null when none is set. Blanked for any other caller
+ *                        (see SuspensionViews): the realm owner's reference for its customer's account
  */
 public record ServiceAccount(
     String name,
@@ -23,4 +25,5 @@ public record ServiceAccount(
     boolean enabled,
     List<String> defaultCatalogs,
     List<String> teams,
-    Suspension suspension){ }
+    Suspension suspension,
+    String accountId){ }

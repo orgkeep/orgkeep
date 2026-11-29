@@ -227,6 +227,25 @@ class InMemoryResourceLocksTest {
         assertEquals(0, locks.size());
     }
 
+    // ACCOUNT_ID ranks after USER (AccountIdServiceImpl.set* takes ORG, USER, then ACCOUNT_ID) and before
+    // EXPOSED_KEYS (no call ever takes both): a call holding USER can add it, not the reverse
+    @Test
+    void accountIdRanksAfterUserAndBeforeExposedKeys() {
+        try (HeldLocks held = locks.acquire(LockRequest.userById(REALM, "u1", EXCLUSIVE))) {
+            held.add(LockRequest.accountId(REALM, "C-42"));
+            assertEquals(2, locks.size());
+        }
+        assertEquals(0, locks.size());
+
+        try (HeldLocks held = locks.acquire(LockRequest.accountId(REALM, "C-42"))) {
+            assertThrows(IllegalStateException.class, () -> held.add(LockRequest.userById(REALM, "u1", EXCLUSIVE)),
+                    "USER ranks before ACCOUNT_ID");
+            held.add(LockRequest.exposedKeys(REALM));
+            assertEquals(2, locks.size());
+        }
+        assertEquals(0, locks.size());
+    }
+
     // the rank of a user lock comes from the factory used, never from the key: an email may contain "/id:"
     @Test
     void userRankDoesNotDependOnTheContentOfTheKey() {

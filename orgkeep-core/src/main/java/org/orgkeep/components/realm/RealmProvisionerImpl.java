@@ -3,6 +3,7 @@ package org.orgkeep.components.realm;
 import org.orgkeep.api.RealmProvisioner;
 import org.orgkeep.api.events.UserCreated;
 import org.orgkeep.api.exceptions.RealmAlreadyExistsException;
+import org.orgkeep.api.model.AccountIds;
 import org.orgkeep.api.model.CreateRealmRequest;
 import org.orgkeep.api.model.CreateRealmResponse;
 import org.orgkeep.api.exceptions.InvalidRequestException;
@@ -110,7 +111,7 @@ public class RealmProvisionerImpl implements RealmProvisioner {
         ensureDefaults(realmName);
         // only with a new realm, not in ensureDefaults (which runs on existing realms too): a realm created before
         // this feature existed has no declarations and is never caught up (no migration in 0.x)
-        realms.declareUserAttributes(realmName, suspensionAttributes());
+        realms.declareUserAttributes(realmName, declaredUserAttributes());
         // only with a new realm, not in ensureDefaults: the realm owner may delete it.
         // After the login client, which gets its scope as a default scope
         catalogSetup.ensureDefault(realmName);
@@ -414,6 +415,8 @@ public class RealmProvisionerImpl implements RealmProvisioner {
      * realms are not caught up, 0.x), so a member's token carries the same "organization" claim as a service
      * account's, and sets lightweight.claim=true on its native mapper, so that claim survives in a lightweight
      * token too (it is the org's identity; the per-key org.<key> attributes do not, see ExposedAttributeMappers).
+     * Also creates the account_id mapper on that scope (#40): the account id, when set, is the user's identity the
+     * same way, access token, introspection and lightweight tokens alike.
      */
     private void makeOrganizationScopeDefault(String realmName) {
         String scopeId = scopes.findId(realmName, ORGANIZATION_SCOPE).orElseThrow(() -> new IllegalStateException(
@@ -426,6 +429,35 @@ public class RealmProvisionerImpl implements RealmProvisioner {
                 scopes.updateMapper(realmName, scopeId, mapper);
             }
         }
+        scopes.addMapper(realmName, scopeId, accountIdMapper());
+    }
+
+    /** The mapper that puts the account id, when set, at the top level of the token (see AccountIds). */
+    private static ProtocolMapperRepresentation accountIdMapper() {
+        Map<String, String> config = new HashMap<>();
+        config.put("user.attribute", AccountIds.ATTRIBUTE);
+        config.put("claim.name", AccountIds.CLAIM);
+        config.put("jsonType.label", "String");
+        config.put("multivalued", "false");
+        config.put("access.token.claim", "true");
+        config.put("introspection.token.claim", "true");
+        config.put("id.token.claim", "false");
+        config.put("userinfo.token.claim", "false");
+        config.put("lightweight.claim", "true");
+
+        ProtocolMapperRepresentation mapper = new ProtocolMapperRepresentation();
+        mapper.setName(AccountIds.CLAIM);
+        mapper.setProtocol("openid-connect");
+        mapper.setProtocolMapper("oidc-usermodel-attribute-mapper");
+        mapper.setConfig(config);
+        return mapper;
+    }
+
+    /** The suspension attributes (#38) and the account id (#40), declared together at realm creation. */
+    private static List<UPAttribute> declaredUserAttributes() {
+        List<UPAttribute> attributes = new ArrayList<>(suspensionAttributes());
+        attributes.add(accountIdAttribute());
+        return attributes;
     }
 
     /**
@@ -442,6 +474,18 @@ public class RealmProvisionerImpl implements RealmProvisioner {
                 new UPAttribute(Suspensions.SUSPENDED_AT, adminOnly()),
                 new UPAttribute(Suspensions.SUSPENDED_BY, adminOnly()),
                 new UPAttribute(Suspensions.ORG_CHOICE, adminOnly()));
+    }
+
+    /**
+     * The account id (see AccountIds), admin-only (view and edit), not required, no group: set by the realm
+     * owner's calls only, never through a profile form. Validator "length", 255 characters at most.
+     */
+    private static UPAttribute accountIdAttribute() {
+        UPAttribute attribute = new UPAttribute(AccountIds.ATTRIBUTE, adminOnly());
+        Map<String, Object> maxLength = new HashMap<>();
+        maxLength.put("max", AccountIds.MAX_LENGTH);
+        attribute.addValidation("length", maxLength);
+        return attribute;
     }
 
     private static UPAttributePermissions adminOnly() {

@@ -7,6 +7,7 @@ import org.orgkeep.api.exceptions.MemberAlreadyExistsException;
 import org.orgkeep.api.exceptions.MemberNotFoundException;
 import org.orgkeep.api.exceptions.OperationNotAllowedException;
 import org.orgkeep.api.exceptions.UserGroupNotFoundException;
+import org.orgkeep.api.model.AccountIds;
 import org.orgkeep.api.model.AddMemberRequest;
 import org.orgkeep.api.model.MemberLockout;
 import org.orgkeep.api.model.OrgClients;
@@ -426,6 +427,10 @@ public class OrgMemberServiceImpl implements OrgMemberService {
             // direct roles of the org client, if any were granted outside of the groups
             clients.revokeAllFromUser(realm, clientUuid, userId);
         });
+
+        // the account id dies with the org link (#40): cleared here, before the membership goes (the step after
+        // which a retry answers 404), so a failure later in the flow is repaired by the same call again
+        users.removeAttributes(realm, userId, Set.of(AccountIds.ATTRIBUTE));
 
         // Keycloak only removes the organisation membership: the org groups (and the roles and products
         // they grant) must be left explicitly, otherwise the user would keep their access

@@ -178,6 +178,23 @@ public class OrgServiceTest {
         assertOwner(users.get(0).getId());
     }
 
+    // the owner holds org-owner directly, in no subgroup of /{org}: without /owners it would get none of the
+    // org's attributes in its token (see docs/design/organisations.md)
+    @Test
+    public void ownersGroupIsCreatedWithTheOrgAndHoldsNoRole(){
+        orgService.create(testRealm.name(), request("changeme"));
+
+        String ownerId = realm().users().searchByEmail(OWNER_EMAIL, true).getFirst().getId();
+        String groupId = realm().getGroupByPath("/" + ORG + "/owners").getId();
+        Set<String> memberIds = realm().groups().group(groupId).members().stream()
+                .map(UserRepresentation::getId).collect(Collectors.toSet());
+        assertEquals(Set.of(ownerId), memberIds);
+        var representation = realm().groups().group(groupId).toRepresentation();
+        assertTrue(representation.getAttributes() == null || representation.getAttributes().isEmpty());
+        var clientMappings = realm().groups().group(groupId).roles().getAll().getClientMappings();
+        assertTrue(clientMappings == null || clientMappings.isEmpty());
+    }
+
     // the owner flag drives the choice of client for the invitation (InvitationMailer): true for a new owner,
     // read before the org-owner role is granted (the event is published right after users.create)
     @Test
@@ -262,9 +279,9 @@ public class OrgServiceTest {
         CreateOrgResponse acme = orgService.create(testRealm.name(), request(null));
         orgService.create(testRealm.name(), new CreateOrgRequest("other-org", Set.of("other-org.test"), null, null));
 
-        List<OrgSummary> all = orgService.list(testRealm.name(), null, null, null, 0, 100).items();
+        List<OrgSummary> all = orgService.list(testRealm.name(), null, null, null, null, 0, 100).items();
         assertEquals(Set.of(ORG, "other-org"), all.stream().map(OrgSummary::name).collect(Collectors.toSet()));
-        assertEquals(2, orgService.list(testRealm.name(), null, null, null, 0, 100).total());
+        assertEquals(2, orgService.list(testRealm.name(), null, null, null, null, 0, 100).total());
 
         OrgSummary summary = all.stream().filter(org -> org.id().equals(acme.id())).findFirst().orElseThrow();
         assertEquals(Set.of("it-demo-org.test"), summary.emailDomains());
@@ -288,7 +305,7 @@ public class OrgServiceTest {
         // without owner: empty lists and a count of zero, not nulls
         orgService.create(testRealm.name(), new CreateOrgRequest("other-org", Set.of(), null, null));
 
-        List<OrgSummary> all = orgService.list(testRealm.name(), null, null, null, 0, 100).items();
+        List<OrgSummary> all = orgService.list(testRealm.name(), null, null, null, null, 0, 100).items();
         OrgSummary acme = all.stream().filter(org -> org.name().equals(ORG)).findFirst().orElseThrow();
         OrgSummary other = all.stream().filter(org -> org.name().equals("other-org")).findFirst().orElseThrow();
 
@@ -308,7 +325,7 @@ public class OrgServiceTest {
         orgService.create(testRealm.name(), request(null));
         orgService.create(testRealm.name(), new CreateOrgRequest("other-org", Set.of("other-org.test"), null, null));
 
-        Page<OrgSummary> found = orgService.list(testRealm.name(), "other", null, null, 0, 100);
+        Page<OrgSummary> found = orgService.list(testRealm.name(), "other", null, null, null, 0, 100);
         assertEquals(List.of("other-org"), found.items().stream().map(OrgSummary::name).toList());
         assertEquals(1, found.total());
     }
@@ -331,15 +348,15 @@ public class OrgServiceTest {
         productService.assign(testRealm.name(), "other-org", "sandbox", "billing", quota);
 
         // sorted by name, like the list without filter
-        assertEquals(List.of(ORG, "third-org"), names(orgService.list(testRealm.name(), null, "prod", "billing", 0, 100)));
-        assertEquals(List.of("third-org"), names(orgService.list(testRealm.name(), "third", "prod", "billing", 0, 100)));
-        assertEquals(List.of("third-org"), names(orgService.list(testRealm.name(), null, "prod", "billing", 1, 100)));
+        assertEquals(List.of(ORG, "third-org"), names(orgService.list(testRealm.name(), null, "prod", "billing", null, 0, 100)));
+        assertEquals(List.of("third-org"), names(orgService.list(testRealm.name(), "third", "prod", "billing", null, 0, 100)));
+        assertEquals(List.of("third-org"), names(orgService.list(testRealm.name(), null, "prod", "billing", null, 1, 100)));
         // a catalog alone: any of its products. A product alone: in any catalog
-        assertEquals(List.of("other-org"), names(orgService.list(testRealm.name(), null, "sandbox", null, 0, 100)));
-        assertEquals(List.of(ORG, "other-org", "third-org"), names(orgService.list(testRealm.name(), null, null, "billing", 0, 100)));
-        assertEquals(List.of(), names(orgService.list(testRealm.name(), null, "prod", "storage", 0, 100)));
-        assertEquals(List.of(), names(orgService.list(testRealm.name(), null, "prod", "unknown", 0, 100)));
-        assertEquals(List.of(), names(orgService.list(testRealm.name(), null, "unknown", null, 0, 100)));
+        assertEquals(List.of("other-org"), names(orgService.list(testRealm.name(), null, "sandbox", null, null, 0, 100)));
+        assertEquals(List.of(ORG, "other-org", "third-org"), names(orgService.list(testRealm.name(), null, null, "billing", null, 0, 100)));
+        assertEquals(List.of(), names(orgService.list(testRealm.name(), null, "prod", "storage", null, 0, 100)));
+        assertEquals(List.of(), names(orgService.list(testRealm.name(), null, "prod", "unknown", null, 0, 100)));
+        assertEquals(List.of(), names(orgService.list(testRealm.name(), null, "unknown", null, null, 0, 100)));
     }
 
     private static List<String> names(Page<OrgSummary> orgs) {
@@ -388,7 +405,7 @@ public class OrgServiceTest {
         groupIdCache.invalidateAll().await().indefinitely();
         Mockito.clearInvocations(orgsRepo, clientsRepo, groupsRepo);
 
-        Page<OrgSummary> page = orgService.list(testRealm.name(), orgName, null, null, 0, 100);
+        Page<OrgSummary> page = orgService.list(testRealm.name(), orgName, null, null, null, 0, 100);
         assertEquals(1, page.items().size());
         assertEquals(orgName, page.items().get(0).name());
 
@@ -421,7 +438,7 @@ public class OrgServiceTest {
         orgService.create(testRealm.name(), new CreateOrgRequest(ORG, Set.of(), null, null));
 
         assertEquals(Set.of(), orgService.get(testRealm.name(), ORG).emailDomains());
-        assertEquals(Set.of(), orgService.list(testRealm.name(), null, null, null, 0, 100).items().get(0).emailDomains());
+        assertEquals(Set.of(), orgService.list(testRealm.name(), null, null, null, null, 0, 100).items().get(0).emailDomains());
     }
 
     @Test

@@ -1,11 +1,22 @@
 package org.orgkeep.components.organisation;
 
+import org.orgkeep.api.CatalogService;
+import org.orgkeep.api.OrgAttributeService;
 import org.orgkeep.api.OrgMemberService;
 import org.orgkeep.api.OrgService;
+import org.orgkeep.api.ProductService;
+import org.orgkeep.api.SeatService;
+import org.orgkeep.api.exceptions.CatalogNotFoundException;
 import org.orgkeep.api.exceptions.OrgNotFoundException;
+import org.orgkeep.api.exceptions.ProductNotFoundException;
 import org.orgkeep.api.model.AddMemberRequest;
+import org.orgkeep.api.model.AssignProductRequest;
+import org.orgkeep.api.model.CreateCatalogRequest;
 import org.orgkeep.api.model.CreateOrgRequest;
+import org.orgkeep.api.model.CreateProductRequest;
+import org.orgkeep.api.model.QuotaCycle;
 import org.orgkeep.api.model.UpdateOrgStatusRequest;
+import org.orgkeep.api.model.UpdateSeatsRequest;
 import org.orgkeep.components.lock.HeldLocks;
 import org.orgkeep.components.lock.LockMode;
 import org.orgkeep.components.lock.LockRequest;
@@ -37,6 +48,7 @@ import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.empty;
 import static org.hamcrest.Matchers.equalTo;
 import static org.hamcrest.Matchers.hasItem;
+import static org.hamcrest.Matchers.hasSize;
 import static org.hamcrest.Matchers.notNullValue;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -64,6 +76,10 @@ class OrganisationsResourceTest {
 
     @Inject OrgService orgService;
     @Inject OrgMemberService memberService;
+    @Inject OrgAttributeService attributeService;
+    @Inject SeatService seatService;
+    @Inject CatalogService catalogService;
+    @Inject ProductService productService;
     // a spy on the real bean for this test class: calls go through, and a test can check that nothing was locked
     @InjectSpy InMemoryResourceLocks locks;
     @InjectMock CurrentRealm currentRealm;
@@ -87,12 +103,23 @@ class OrganisationsResourceTest {
     // clean as it would with a fresh realm per test.
     @AfterEach
     void cleanUp() {
-        for (String org : List.of(ORG, "first-org", "other-org")) {
+        for (String org : List.of(ORG, "first-org", "other-org", "third-org")) {
             try {
                 orgService.delete(testRealm.name(), org);
             } catch (OrgNotFoundException ignored) {
                 // not created by this test
             }
+        }
+        // the orgs above are already gone, so the product is no longer assigned anywhere
+        try {
+            productService.delete(testRealm.name(), "it-rest-catalog", "widget");
+        } catch (CatalogNotFoundException | ProductNotFoundException ignored) {
+            // not created by this test
+        }
+        try {
+            catalogService.delete(testRealm.name(), "it-rest-catalog");
+        } catch (CatalogNotFoundException ignored) {
+            // not created by this test
         }
         testRealm.resource().users().list(0, 1000)
                 .forEach(user -> testRealm.resource().users().get(user.getId()).remove());
@@ -283,6 +310,170 @@ class OrganisationsResourceTest {
                 .then().statusCode(200)
                 .body("items", empty())
                 .body("total", equalTo(0));
+    }
+
+    // ---- attribute search (#40)
+
+    @Test
+    @TestSecurity(user = "owner", roles = "realm-owner")
+    void oneAttributePairFiltersOnTheValue() {
+        create();
+        attributeService.set(testRealm.name(), ORG, "customer_id", "C-42");
+        orgService.create(testRealm.name(), new CreateOrgRequest("other-org", Set.of(), null, null));
+        attributeService.set(testRealm.name(), "other-org", "customer_id", "C-420");
+
+        given().when().get(BASE + "?attribute=customer_id:C-42")
+                .then().statusCode(200)
+                .body("items.name", contains(ORG))
+                .body("total", equalTo(1));
+    }
+
+    @Test
+    @TestSecurity(user = "owner", roles = "realm-owner")
+    void twoAttributePairsAreCombinedWithAnd() {
+        create();
+        attributeService.set(testRealm.name(), ORG, "customer_id", "C-42");
+        attributeService.set(testRealm.name(), ORG, "contract_ref", "REF-1");
+        orgService.create(testRealm.name(), new CreateOrgRequest("other-org", Set.of(), null, null));
+        attributeService.set(testRealm.name(), "other-org", "customer_id", "C-42");
+        attributeService.set(testRealm.name(), "other-org", "contract_ref", "REF-2");
+
+        given().when().get(BASE + "?attribute=customer_id:C-42&attribute=contract_ref:REF-1")
+                .then().statusCode(200)
+                .body("items.name", contains(ORG))
+                .body("total", equalTo(1));
+    }
+
+    // a value with a space or a colon: the "attribute" parameter is quoted internally against Keycloak's q=
+    @Test
+    @TestSecurity(user = "owner", roles = "realm-owner")
+    void aValueWithASpaceOrAColonIsFound() {
+        create();
+        attributeService.set(testRealm.name(), ORG, "contract_ref", "has a space");
+        orgService.create(testRealm.name(), new CreateOrgRequest("other-org", Set.of(), null, null));
+        attributeService.set(testRealm.name(), "other-org", "contract_ref", "acct:42");
+
+        given().queryParam("attribute", "contract_ref:has a space").when().get(BASE)
+                .then().statusCode(200)
+                .body("items.name", contains(ORG));
+        given().queryParam("attribute", "contract_ref:acct:42").when().get(BASE)
+                .then().statusCode(200)
+                .body("items.name", contains("other-org"));
+    }
+
+    @Test
+    @TestSecurity(user = "owner", roles = "realm-owner")
+    void totalWithAttributeFilterIsExactEvenWithASmallPage() {
+        create();
+        attributeService.set(testRealm.name(), ORG, "customer_id", "C-42");
+        orgService.create(testRealm.name(), new CreateOrgRequest("other-org", Set.of(), null, null));
+        attributeService.set(testRealm.name(), "other-org", "customer_id", "C-42");
+        orgService.create(testRealm.name(), new CreateOrgRequest("third-org", Set.of(), null, null));
+        attributeService.set(testRealm.name(), "third-org", "customer_id", "C-42");
+
+        given().when().get(BASE + "?attribute=customer_id:C-42&max=1")
+                .then().statusCode(200)
+                .body("items", hasSize(1))
+                .body("total", equalTo(3));
+    }
+
+    // the attribute-search path (q=) must bring back the same representation as the plain path: an org found this
+    // way keeps its products and its seat limits (KeycloakOrgs.search read brief representations on this path,
+    // which left them empty)
+    @Test
+    @TestSecurity(user = "owner", roles = "realm-owner")
+    void attributeSearchKeepsProductsAndSeatLimits() {
+        create();
+        attributeService.set(testRealm.name(), ORG, "customer_id", "C-42");
+        seatService.update(testRealm.name(), ORG, new UpdateSeatsRequest(5, null));
+        catalogService.create(testRealm.name(), new CreateCatalogRequest("it-rest-catalog", "Catalog", null));
+        productService.create(testRealm.name(), "it-rest-catalog", new CreateProductRequest("widget", "Widget", null));
+        productService.assign(testRealm.name(), ORG, "it-rest-catalog", "widget",
+                new AssignProductRequest(100L, QuotaCycle.MONTHLY));
+
+        given().when().get(BASE + "?attribute=customer_id:C-42")
+                .then().statusCode(200)
+                .body("items[0].name", equalTo(ORG))
+                .body("items[0].maxMembers", equalTo(5))
+                .body("items[0].products", contains("it-rest-catalog/widget"));
+    }
+
+    // organisations.md claims the q= match is case-sensitive: pinned here against the real server
+    @Test
+    @TestSecurity(user = "owner", roles = "realm-owner")
+    void attributeSearchIsCaseSensitiveOnTheValue() {
+        create();
+        attributeService.set(testRealm.name(), ORG, "customer_id", "C-42");
+
+        given().when().get(BASE + "?attribute=customer_id:c-42")
+                .then().statusCode(200)
+                .body("items", empty())
+                .body("total", equalTo(0));
+        given().when().get(BASE + "?attribute=customer_id:C-42")
+                .then().statusCode(200)
+                .body("items.name", contains(ORG));
+    }
+
+    // two orgs hold the same product, only one matches the attribute: exercises the in-memory intersection (and its
+    // total) for real, instead of an always-empty unknown catalog
+    @Test
+    @TestSecurity(user = "owner", roles = "realm-owner")
+    void attributeCombinedWithProductFiltersTheAssignedSet() {
+        create();
+        attributeService.set(testRealm.name(), ORG, "customer_id", "C-42");
+        orgService.create(testRealm.name(), new CreateOrgRequest("other-org", Set.of(), null, null));
+        attributeService.set(testRealm.name(), "other-org", "customer_id", "C-99");
+        catalogService.create(testRealm.name(), new CreateCatalogRequest("it-rest-catalog", "Catalog", null));
+        productService.create(testRealm.name(), "it-rest-catalog", new CreateProductRequest("widget", "Widget", null));
+        productService.assign(testRealm.name(), ORG, "it-rest-catalog", "widget",
+                new AssignProductRequest(100L, QuotaCycle.MONTHLY));
+        productService.assign(testRealm.name(), "other-org", "it-rest-catalog", "widget",
+                new AssignProductRequest(100L, QuotaCycle.MONTHLY));
+
+        given().when().get(BASE + "?catalog=it-rest-catalog&product=widget&attribute=customer_id:C-42")
+                .then().statusCode(200)
+                .body("items.name", contains(ORG))
+                .body("total", equalTo(1));
+    }
+
+    @Test
+    @TestSecurity(user = "owner", roles = "realm-owner")
+    void attributeCombinedWithSearchReturns400() {
+        given().when().get(BASE + "?attribute=customer_id:C-42&search=anything")
+                .then().statusCode(400);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"customer_id", ":x", "customer_id:", "Customer_Id:x"})
+    @TestSecurity(user = "owner", roles = "realm-owner")
+    void malformedAttributeParameterReturns400(String attribute) {
+        given().queryParam("attribute", attribute).when().get(BASE)
+                .then().statusCode(400);
+    }
+
+    @Test
+    @TestSecurity(user = "owner", roles = "realm-owner")
+    void theSameAttributeKeyTwiceReturns400() {
+        given().queryParam("attribute", List.of("customer_id:C-42", "customer_id:C-43")).when().get(BASE)
+                .then().statusCode(400);
+    }
+
+    @Test
+    @TestSecurity(user = "owner", roles = "realm-owner")
+    void attributeCombinedWithCatalogIsAppliedInMemoryOnTheFilteredSet() {
+        create();
+        attributeService.set(testRealm.name(), ORG, "customer_id", "C-42");
+
+        given().when().get(BASE + "?catalog=unknown&attribute=customer_id:C-42")
+                .then().statusCode(200)
+                .body("items", empty())
+                .body("total", equalTo(0));
+    }
+
+    @Test
+    @TestSecurity(user = "alice", roles = "org-it-rest-org:org-admin")
+    void attributeSearchByAnOrgAdminReturns403() {
+        given().when().get(BASE + "?attribute=customer_id:C-42").then().statusCode(403);
     }
 
     @Test

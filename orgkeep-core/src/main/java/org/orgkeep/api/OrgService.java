@@ -26,14 +26,18 @@ public interface OrgService {
     CreateOrgResponse create(String realm,CreateOrgRequest request);
 
     /**
-     * @param search  optional, matches organisation names (not exact)
-     * @param catalog optional, keeps the organisations with a product of this catalog
-     * @param product optional, keeps the organisations this product is assigned to (in any catalog, or in the one given).
-     *                An unknown catalog or product gives an empty list, like any filter that matches nothing
-     * @return the page, with the total number of organisations matching search, catalog and product (whatever
-     *         first and max)
+     * @param search     optional, matches organisation names (not exact)
+     * @param catalog    optional, keeps the organisations with a product of this catalog
+     * @param product    optional, keeps the organisations this product is assigned to (in any catalog, or in the one given).
+     *                   An unknown catalog or product gives an empty list, like any filter that matches nothing
+     * @param attributes optional, repeatable "key:value" pairs (AND); exclusive with search
+     * @return the page, with the total number of organisations matching search, catalog, product and attributes
+     *         (whatever first and max)
+     * @throws org.orgkeep.api.exceptions.InvalidRequestException if an attribute pair is malformed, a key or value
+     *         is invalid, the same key is given twice, or attributes is combined with search
      */
-    Page<OrgSummary> list(String realm, String search, String catalog, String product, int first, int max);
+    Page<OrgSummary> list(String realm, String search, String catalog, String product, List<String> attributes,
+                          int first, int max);
 
     /**
      * Names of the organisations matching the search, for a picker: one call, no total.

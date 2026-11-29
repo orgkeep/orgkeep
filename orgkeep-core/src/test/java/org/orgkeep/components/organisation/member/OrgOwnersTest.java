@@ -193,6 +193,50 @@ class OrgOwnersTest {
         assertFalse(isInUsers(paulId));
     }
 
+    // the owner joins /owners (so it never loses the org's attributes, see docs/design/organisations.md) before
+    // leaving users
+    @Test
+    @TestSecurity(user = "boss", roles = "realm-owner")
+    void grantJoinsOwnersGroup() {
+        grantOverRest(paulId).then().statusCode(200);
+
+        assertTrue(groupPaths(paulId).contains("/" + ORG + "/owners"));
+        assertFalse(isInUsers(paulId));
+    }
+
+    @Test
+    @TestSecurity(user = "boss", roles = "realm-owner")
+    void revokeLeavesOwnersGroupAndJoinsUsers() {
+        revokeOverRest(ownerId).then().statusCode(204);
+
+        assertFalse(groupPaths(ownerId).contains("/" + ORG + "/owners"));
+        assertTrue(isInUsers(ownerId));
+    }
+
+    // an org without the group (created before this change, or outside Orgkeep): the join/leave is skipped, like
+    // users already is
+    @Test
+    @TestSecurity(user = "boss", roles = "realm-owner")
+    void grantAndRevokeStillWorkOnAnOrgWithoutTheOwnersGroup() {
+        String ownersGroupId = testRealm.resource().getGroupByPath("/" + ORG + "/owners").getId();
+        testRealm.resource().groups().group(ownersGroupId).remove();
+
+        grantOverRest(paulId).then().statusCode(200);
+        revokeOverRest(paulId).then().statusCode(204);
+    }
+
+    // /owners is outside /user-groups: it never shows in the members list, nor as a team
+    @Test
+    @TestSecurity(user = "boss", roles = "realm-owner")
+    void ownersGroupNeverShownAsATeamOrInTheMembersList() {
+        ownerService.grant(testRealm.name(), ORG, paulId);
+
+        assertTrue(userGroupService.list(testRealm.name(), ORG).stream()
+                .noneMatch(team -> "owners".equals(team.name())));
+        assertTrue(memberService.list(testRealm.name(), ORG, null, null, 0, 100).items().stream()
+                .noneMatch(member -> "owners".equals(member.username())));
+    }
+
     @Test
     @TestSecurity(user = "boss", roles = "realm-owner")
     void severalOwnersAreSortedByUsername() {

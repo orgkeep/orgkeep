@@ -45,6 +45,11 @@ public record LockRequest(ResourceType type, String key, LockMode mode, boolean 
         return new LockRequest(ResourceType.USER, realm + "/id:" + userId, mode, true);
     }
 
+    /** Always exclusive: serialises every change to the realm's exposed attribute keys. */
+    public static LockRequest exposedKeys(String realm) {
+        return new LockRequest(ResourceType.EXPOSED_KEYS, realm, LockMode.EXCLUSIVE, false);
+    }
+
     /** The registry key: the type is part of it, an org and a team can never share an entry. */
     String registryKey() {
         return type + ":" + key;

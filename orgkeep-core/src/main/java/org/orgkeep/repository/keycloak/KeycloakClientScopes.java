@@ -137,4 +137,19 @@ public class KeycloakClientScopes {
                 .filter(mapper -> names.contains(mapper.getName()))
                 .forEach(mapper -> mappers.delete(mapper.getId()));
     }
+
+    /** Every protocol mapper of the scope, one call. */
+    public List<ProtocolMapperRepresentation> mappers(String realm, String scopeId) {
+        return keycloak.realm(realm).clientScopes().get(scopeId).getProtocolMappers().getMappers();
+    }
+
+    /** Removes one mapper by id. */
+    public void deleteMapper(String realm, String scopeId, String mapperId) {
+        keycloak.realm(realm).clientScopes().get(scopeId).getProtocolMappers().delete(mapperId);
+    }
+
+    /** Replaces the mapper (read with {@link #mappers}, then modified: e.g. the lightweight flag of a native mapper). */
+    public void updateMapper(String realm, String scopeId, ProtocolMapperRepresentation mapper) {
+        keycloak.realm(realm).clientScopes().get(scopeId).getProtocolMappers().update(mapper.getId(), mapper);
+    }
 }

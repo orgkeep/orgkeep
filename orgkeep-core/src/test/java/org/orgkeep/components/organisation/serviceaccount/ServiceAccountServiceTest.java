@@ -174,7 +174,7 @@ class ServiceAccountServiceTest {
         String saUserId = created.serviceAccount().userId();
 
         assertEquals(List.of(paulId), memberService.list(realm(), ORG, null, null, 0, 100).items().stream().map(OrgMember::id).toList());
-        assertEquals(1, orgService.list(realm(), null, null, null, 0, 10).items().getFirst().memberCount());
+        assertEquals(1, orgService.list(realm(), null, null, null, null, 0, 10).items().getFirst().memberCount());
 
         assertThrowsExactly(MemberNotFoundException.class, () -> memberService.remove(realm(), ORG, saUserId));
         assertThrowsExactly(MemberNotFoundException.class,
@@ -268,7 +268,7 @@ class ServiceAccountServiceTest {
 
         assertEquals(Set.of(paulId, ciId),
                 memberService.list(realm(), ORG, null, null, 0, 100).items().stream().map(OrgMember::id).collect(Collectors.toSet()));
-        assertEquals(2, orgService.list(realm(), null, null, null, 0, 10).items().getFirst().memberCount());
+        assertEquals(2, orgService.list(realm(), null, null, null, null, 0, 10).items().getFirst().memberCount());
         assertEquals(List.of("billing"), serviceAccountService.list(realm(), ORG).stream().map(ServiceAccount::name).toList());
 
         assertFalse(memberService.setEnabled(realm(), ORG, ciId, false, paulId).enabled());

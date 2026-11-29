@@ -29,6 +29,8 @@ import org.eclipse.microprofile.openapi.annotations.responses.APIResponseSchema;
 import org.eclipse.microprofile.openapi.annotations.tags.Tag;
 import org.jboss.resteasy.reactive.ResponseStatus;
 
+import java.util.List;
+
 /**
  * Management of the organisations of the realm, by the realm owner.
  */
@@ -57,16 +59,20 @@ public class OrganisationsResource {
 
     @GET
     @Operation(summary = "List organisations",
-            description = "Paginated, optionally filtered on the name and on an assigned product: catalog and product "
-                    + "together, or a catalog alone (any of its products), or a product alone (in any catalog). "
-                    + "An unknown catalog or product gives an empty list. The total counts every organisation "
-                    + "matching the filters, whatever first and max.")
+            description = "Paginated, optionally filtered on the name, on an assigned product (catalog and product "
+                    + "together, or a catalog alone (any of its products), or a product alone, in any catalog), and "
+                    + "on integrator attributes (repeatable attribute=key:value, AND; cannot be combined with "
+                    + "search). An unknown catalog or product gives an empty list. The total counts every "
+                    + "organisation matching the filters, whatever first and max.")
+    @APIResponse(responseCode = "400", description = "Invalid paging, or a malformed 'attribute' parameter "
+            + "combined with 'search'")
     public Page<OrgSummary> list(@QueryParam("search") String search,
                                  @QueryParam("catalog") String catalog,
                                  @QueryParam("product") String product,
+                                 @QueryParam("attribute") List<String> attributes,
                                  @QueryParam("first") @DefaultValue("0") @Min(0) int first,
                                  @QueryParam("max") @DefaultValue("100") @Min(1) @Max(100) int max){
-        return orgService.list(currentRealm.name(), search, catalog, product, first, max);
+        return orgService.list(currentRealm.name(), search, catalog, product, attributes, first, max);
     }
 
     @GET

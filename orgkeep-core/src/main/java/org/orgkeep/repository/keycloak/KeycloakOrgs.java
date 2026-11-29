@@ -38,16 +38,35 @@ public class KeycloakOrgs {
     }
 
     /**
+     * @param q                   optional attribute query (Keycloak's q=, e.g. {@code customer_id:"C-42"}): when
+     *                            given, search and briefRepresentation are ignored, Keycloak searches by attribute
+     *                            through its own endpoint instead. That endpoint has no briefRepresentation
+     *                            parameter and answers brief representations (measured against 26.0.12), so each
+     *                            match is read again in full (GET organizations/{id}, one extra call per
+     *                            organisation of the page): the attributes (e.g. assigned-products) are what the
+     *                            caller needs, same as the briefRepresentation=false search path
      * @param briefRepresentation false reads the attributes of each organisation (e.g. assigned-products) in the
-     *                            same call, instead of a second GET per organisation
+     *                            same call, instead of a second GET per organisation; ignored when q is given,
+     *                            which always reads the full representation (see above)
      */
-    public List<OrganizationRepresentation> search(String realm, String search, int first, int max,
+    public List<OrganizationRepresentation> search(String realm, String search, String q, int first, int max,
                                                     boolean briefRepresentation) {
+        if (q != null) {
+            return keycloak.realm(realm).organizations().searchByAttribute(q, first, max).stream()
+                    .map(brief -> organisation(realm, brief.getId()).toRepresentation())
+                    .toList();
+        }
         return keycloak.realm(realm).organizations().search(search, false, first, max, briefRepresentation);
     }
 
-    /** The number of organisations matching the search, whatever the page: one call, no organisation read. */
-    public long count(String realm, String search) {
+    /**
+     * The number of organisations matching the search or the attribute query, whatever the page: one call, no
+     * organisation read. Keycloak has a dedicated count endpoint for each (q given: countByAttribute).
+     */
+    public long count(String realm, String search, String q) {
+        if (q != null) {
+            return keycloak.realm(realm).organizations().countByAttribute(q);
+        }
         return keycloak.realm(realm).organizations().count(search);
     }
 

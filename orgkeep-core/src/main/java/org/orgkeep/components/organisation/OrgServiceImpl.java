@@ -16,12 +16,15 @@ import org.orgkeep.api.model.OrgSummary;
 import org.orgkeep.api.model.Page;
 import org.orgkeep.api.model.CatalogRoles;
 import org.orgkeep.api.model.Suspensions;
+import org.orgkeep.api.exceptions.InvalidRequestException;
 import org.orgkeep.components.catalog.CatalogSetup;
 import org.orgkeep.components.catalog.product.AssignedProducts;
 import org.orgkeep.components.lock.HeldLocks;
 import org.orgkeep.components.lock.LockMode;
 import org.orgkeep.components.lock.LockRequest;
 import org.orgkeep.components.lock.ResourceLocks;
+import org.orgkeep.components.organisation.attribute.IntegratorAttributes;
+import org.orgkeep.components.organisation.attribute.OrgAttributeFilter;
 import org.orgkeep.repository.keycloak.KeycloakClients;
 import org.orgkeep.repository.keycloak.KeycloakGroups;
 import org.orgkeep.repository.keycloak.KeycloakOrgs;
@@ -126,14 +129,32 @@ public class OrgServiceImpl implements OrgService {
      * it), one count call for the total, then about five calls per organisation in toSummary (owners, member
      * count and service accounts): the admin API has no way to fetch them for several orgs at once. Acceptable
      * for a page of at most 100 orgs.
+     * <p>
+     * attribute (OrgAttributeFilter.parse, 400 on a malformed pair, an invalid key or value, or the same key
+     * twice) and search are exclusive (400): combined, Keycloak would silently drop search. Without catalog or
+     * product, the pairs become one q= query (quoted, AND), passed to KeycloakOrgs.search / count. With catalog
+     * or product, the pairs are matched in memory on the already-filtered set of organisations, before the page.
      */
     @Override
-    public Page<OrgSummary> list(String realm, String search, String catalog, String product, int first, int max) {
+    public Page<OrgSummary> list(String realm, String search, String catalog, String product,
+                                  List<String> attributes, int first, int max) {
+        Map<String, String> attributePairs = attributes == null || attributes.isEmpty()
+                ? Map.of() : OrgAttributeFilter.parse(attributes);
+        if (!attributePairs.isEmpty() && !isBlank(search)) {
+            throw new InvalidRequestException("The 'attribute' parameter cannot be combined with 'search'");
+        }
         if (isBlank(catalog) && isBlank(product)) {
-            List<OrgSummary> items = orgs.search(realm, search, first, max, false).stream()
+            if (attributePairs.isEmpty()) {
+                List<OrgSummary> items = orgs.search(realm, search, null, first, max, false).stream()
+                        .map(org -> toSummary(realm, org))
+                        .toList();
+                return new Page<>(items, orgs.count(realm, search, null));
+            }
+            String q = OrgAttributeFilter.toQuery(attributePairs);
+            List<OrgSummary> items = orgs.search(realm, null, q, first, max, false).stream()
                     .map(org -> toSummary(realm, org))
                     .toList();
-            return new Page<>(items, orgs.count(realm, search));
+            return new Page<>(items, orgs.count(realm, null, q));
         }
         // Keycloak cannot search organisations by group: the names come from the assignment groups, the source of
         // truth for this filter, then the search and the page are applied here, on the names sorted like the
@@ -142,6 +163,13 @@ public class OrgServiceImpl implements OrgService {
                 .filter(name -> search == null || name.contains(search.toLowerCase()))
                 .sorted()
                 .toList();
+        if (!attributePairs.isEmpty()) {
+            matching = matching.stream()
+                    .filter(name -> orgs.findByName(realm, name)
+                            .map(org -> matchesAttributes(org, attributePairs))
+                            .orElse(false))
+                    .toList();
+        }
         List<OrgSummary> items = matching.stream()
                 .skip(first)
                 .limit(max)
@@ -153,10 +181,15 @@ public class OrgServiceImpl implements OrgService {
         return new Page<>(items, matching.size());
     }
 
+    private static boolean matchesAttributes(OrganizationRepresentation org, Map<String, String> pairs) {
+        Map<String, String> current = IntegratorAttributes.of(org);
+        return pairs.entrySet().stream().allMatch(pair -> pair.getValue().equals(current.get(pair.getKey())));
+    }
+
     /** Names of the organisations matching the search, one call, no total: for a picker. */
     @Override
     public List<String> names(String realm, String search, int max) {
-        return orgs.search(realm, search, 0, max, true).stream()
+        return orgs.search(realm, search, null, 0, max, true).stream()
                 .map(OrganizationRepresentation::getName)
                 .toList();
     }
@@ -446,6 +479,9 @@ public class OrgServiceImpl implements OrgService {
         String userGroupsId = groups.createChild(realm, OrgGroups.userGroups(orgName), rootId, OrgGroups.USER_GROUPS);
         groups.createChild(realm, OrgGroups.serviceAccounts(orgName), rootId, OrgGroups.SERVICE_ACCOUNTS);
         groups.createChild(realm, OrgGroups.catalogs(orgName), rootId, OrgGroups.CATALOGS);
+        // no role, no attribute: an owner holds org-owner directly and joins no subgroup of /{org}, so it needs
+        // this group to get the org's integrator attributes in its token (see OrgGroups.owners)
+        groups.createChild(realm, OrgGroups.owners(orgName), rootId, OrgGroups.OWNERS);
 
         String adminId = groups.createChild(realm, OrgGroups.admin(orgName), userGroupsId, OrgGroups.ADMIN);
         String usersId = groups.createChild(realm, OrgGroups.users(orgName), userGroupsId, OrgGroups.USERS);
@@ -489,6 +525,7 @@ public class OrgServiceImpl implements OrgService {
             users.setEnabled(realm, ownerId, true);
         }
         clients.grantToUser(realm, clientUuid, ownerId, OrgRole.ORG_OWNER.getRoleName());
+        groups.findId(realm, OrgGroups.owners(request.name())).ifPresent(groupId -> groups.join(realm, ownerId, groupId));
         return ownerId;
     }
 

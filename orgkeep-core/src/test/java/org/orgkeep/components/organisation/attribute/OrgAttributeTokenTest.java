@@ -258,12 +258,11 @@ class OrgAttributeTokenTest {
         assertTrue(userinfo.path("account_id").isMissingNode(), userinfo.toString());
     }
 
-    // decision 6/7: the org's identity and the account id, when set, survive in a lightweight token; the per-key
-    // attributes do not (decision 2), an API introspects for those. "sub" is not asserted here: measured absent from
-    // a lightweight token of this realm regardless of #40 (LightweightTokenTest logs it rather than asserting it),
-    // so it is not something this ticket's realm-creation changes add
+    // decision 6/7: the org's identity, the subject and the account id, when set, survive in a lightweight token;
+    // the per-key attributes do not (decision 2), an API introspects for those. "sub" lets an API correlate a
+    // specific account from a lightweight token alone, without introspection (spike Q5)
     @Test
-    void lightweightTokenCarriesOrganizationAndAccountIdNotOrg() throws Exception {
+    void lightweightTokenCarriesSubjectOrganizationAndAccountIdNotOrg() throws Exception {
         setLightweightTokens(true);
         try {
             String token = logIn("paul@acme.test", "openid prod");
@@ -271,6 +270,7 @@ class OrgAttributeTokenTest {
             log.info("Lightweight token of paul with organization and account_id ({} bytes): {}",
                     token.length(), claims.toPrettyString());
             assertTrue(claims.path("lightweight").asBoolean(), claims.toString());
+            assertEquals(memberId, claims.path("sub").asText());
             assertEquals("[\"acme\"]", claims.path("organization").toString());
             assertEquals("ACC-1", claims.path("account_id").asText());
             assertTrue(claims.path("org").isMissingNode(), claims.toString());
@@ -283,10 +283,10 @@ class OrgAttributeTokenTest {
         }
     }
 
-    // a service account's lightweight token carries "organization" and "account_id" the same way (its own
+    // a service account's lightweight token carries "sub", "organization" and "account_id" the same way (its own
     // lightweight toggle, not the login client's: ServiceAccountSettingsService)
     @Test
-    void lightweightServiceAccountTokenCarriesOrganizationAndAccountIdNotOrg() throws Exception {
+    void lightweightServiceAccountTokenCarriesSubjectOrganizationAndAccountIdNotOrg() throws Exception {
         accountIdService.setServiceAccountAccountId(realm, "acme", "batch", "ACC-SA");
         serviceAccountSettingsService.update(realm, "acme", "batch", new UpdateServiceAccountSettingsRequest(true));
         try {
@@ -298,6 +298,7 @@ class OrgAttributeTokenTest {
 
             JsonNode claims = claims(token);
             assertTrue(claims.path("lightweight").asBoolean(), claims.toString());
+            assertEquals(serviceAccountUserId("batch"), claims.path("sub").asText());
             assertEquals("[\"acme\"]", claims.path("organization").toString());
             assertEquals("ACC-SA", claims.path("account_id").asText());
             assertTrue(claims.path("org").isMissingNode(), claims.toString());

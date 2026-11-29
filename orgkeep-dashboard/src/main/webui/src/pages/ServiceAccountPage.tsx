@@ -3,6 +3,7 @@ import {
   Anchor,
   Badge,
   Breadcrumbs,
+  Button,
   Center,
   Code,
   Group,
@@ -17,12 +18,14 @@ import {
 import { useDisclosure } from '@mantine/hooks';
 import { useTranslation } from 'react-i18next';
 import { Link, useParams } from 'react-router';
+import { useRemoveServiceAccountAccountId, useSetServiceAccountAccountId } from '../api/accounts';
 import {
   type ServiceAccount,
   useServiceAccount,
   useServiceAccountSettings,
   useUpdateServiceAccountSettings,
 } from '../api/serviceAccounts';
+import AccountIdModal from '../components/AccountIdModal';
 import ConfirmModal from '../components/ConfirmModal';
 import CopyValue from '../components/CopyValue';
 import SuspensionBadge from '../components/SuspensionBadge';
@@ -75,6 +78,7 @@ export default function ServiceAccountPage() {
         {account.description && <Text c="dimmed">{account.description}</Text>}
       </Stack>
       <Details account={account} />
+      <AccountIdSection org={org} account={account} />
       <LightweightTokensSection org={org} name={account.name} />
     </Stack>
   );
@@ -110,6 +114,73 @@ function Details({ account }: { account: ServiceAccount }) {
           ))}
         </Table.Tbody>
       </Table>
+    </Paper>
+  );
+}
+
+// The realm owner's own reference for this service account's customer account, unique in the realm. The org
+// admins never see it (the core sends null to them): the whole page is realm owner only.
+function AccountIdSection({ org, account }: { org: string; account: ServiceAccount }) {
+  const { t } = useTranslation();
+  const set = useSetServiceAccountAccountId(org);
+  const remove = useRemoveServiceAccountAccountId(org);
+  const [editOpened, { open: openEdit, close: closeEdit }] = useDisclosure();
+  const [removeOpened, { open: openRemove, close: closeRemove }] = useDisclosure();
+
+  function closeEditModal() {
+    set.reset();
+    closeEdit();
+  }
+
+  function closeRemoveModal() {
+    remove.reset();
+    closeRemove();
+  }
+
+  return (
+    <Paper withBorder p="md">
+      <Stack gap="xs">
+        <Group justify="space-between">
+          <Text fw={600}>{t('accountId.label')}</Text>
+          <Group gap="xs">
+            <Button variant="subtle" size="xs" onClick={openEdit}>
+              {t(account.accountId ? 'accountId.edit' : 'accountId.set')}
+            </Button>
+            {account.accountId && (
+              <Button variant="subtle" size="xs" color="red" onClick={openRemove}>
+                {t('accountId.remove')}
+              </Button>
+            )}
+          </Group>
+        </Group>
+        <Text c={account.accountId ? undefined : 'dimmed'} ff={account.accountId ? 'monospace' : undefined}>
+          {account.accountId ?? t('accountId.notSet')}
+        </Text>
+      </Stack>
+
+      {/* key: a fresh form after a save, so it starts again from the value just applied */}
+      <AccountIdModal
+        key={account.accountId ?? 'unset'}
+        opened={editOpened}
+        onClose={closeEditModal}
+        target={account.name}
+        currentAccountId={account.accountId}
+        pending={set.isPending}
+        error={set.error}
+        onSubmit={(accountId) => set.mutate({ name: account.name, accountId }, { onSuccess: closeEditModal })}
+      />
+
+      <ConfirmModal
+        opened={removeOpened}
+        title={t('accountId.removeTitle', { target: account.name })}
+        message={t('accountId.removeMessage')}
+        confirmLabel={t('accountId.remove')}
+        confirmColor="orange"
+        pending={remove.isPending}
+        error={remove.error}
+        onConfirm={() => remove.mutate(account.name, { onSuccess: closeRemoveModal })}
+        onClose={closeRemoveModal}
+      />
     </Paper>
   );
 }

@@ -42,15 +42,19 @@ import {
   useSuspendMember,
   useUnassignProduct,
 } from '../api/organisations';
+import { type OrgAttribute, useDeleteOrgAttribute, useOrgAttributes } from '../api/attributes';
+import { useRemoveMemberAccountId, useSetMemberAccountId } from '../api/accounts';
 import { type Product, productKey, useProducts } from '../api/products';
 import { useServiceAccounts } from '../api/serviceAccounts';
 import { type UserGroup, useUserGroups } from '../api/teams';
+import AccountIdModal from '../components/AccountIdModal';
 import ConfirmModal from '../components/ConfirmModal';
 import GearIcon from '../components/GearIcon';
 import SuspendModal from '../components/SuspendModal';
 import SuspensionBadge from '../components/SuspensionBadge';
 import TokenPreviewModal from '../components/TokenPreviewModal';
 import AssignProductModal from './AssignProductModal';
+import AttributeModal from './AttributeModal';
 import { ROLE_COLORS } from './orgRoles';
 import { personName } from './personName';
 import SeatsModal from './SeatsModal';
@@ -60,7 +64,7 @@ import ResendInvitationButton from '../components/ResendInvitationButton';
 
 // The tabs of the page. The selected one is in the URL (?tab=products) like the product filter of the list:
 // the product count of the list links straight to the products tab.
-const TABS = ['members', 'products', 'teams', 'serviceAccounts'] as const;
+const TABS = ['members', 'products', 'teams', 'serviceAccounts', 'attributes'] as const;
 type Tab = (typeof TABS)[number];
 
 // Any other value of ?tab (or none) gives the default tab
@@ -84,6 +88,7 @@ export default function OrganisationPage() {
   // the API of the org admins, opened to the realm owner by the core
   const teams = useUserGroups(org);
   const serviceAccounts = useServiceAccounts(org);
+  const attributes = useOrgAttributes(org);
 
   if (isPending) {
     return (
@@ -134,6 +139,9 @@ export default function OrganisationPage() {
           <Tabs.Tab value="serviceAccounts" rightSection={<Count value={serviceAccounts.data?.length} />}>
             {t('orgDetail.tabs.serviceAccounts')}
           </Tabs.Tab>
+          <Tabs.Tab value="attributes" rightSection={<Count value={attributes.data?.length} />}>
+            {t('orgDetail.tabs.attributes')}
+          </Tabs.Tab>
         </Tabs.List>
 
         <Tabs.Panel value="members" pt="md">
@@ -147,6 +155,9 @@ export default function OrganisationPage() {
         </Tabs.Panel>
         <Tabs.Panel value="serviceAccounts" pt="md">
           <ServiceAccountsSection org={org} realmOwner />
+        </Tabs.Panel>
+        <Tabs.Panel value="attributes" pt="md">
+          <AttributesTab org={org} attributes={attributes.data} isPending={attributes.isPending} error={attributes.error} />
         </Tabs.Panel>
       </Tabs>
     </Stack>
@@ -413,6 +424,13 @@ function MembersTab({ org }: MembersTabProps) {
   const [suspendTarget, setSuspendTarget] = useState<OrgMember | null>(null);
   // null = closed, the member whose "Lift suspension" confirmation is open
   const [liftTarget, setLiftTarget] = useState<OrgMember | null>(null);
+  // account id: realm owner only, same tab. null = closed. Set to open AccountIdModal, either to set it (no
+  // value yet) or to replace it
+  const setAccountId = useSetMemberAccountId(org);
+  const removeAccountId = useRemoveMemberAccountId(org);
+  const [accountIdTarget, setAccountIdTarget] = useState<OrgMember | null>(null);
+  // null = closed, the member whose "Remove account id" confirmation is open
+  const [removeAccountIdTarget, setRemoveAccountIdTarget] = useState<OrgMember | null>(null);
   const totalPages = memberPage ? Math.ceil(memberPage.total / PAGE_SIZE) : 0;
 
   function closeOwnershipAction() {
@@ -444,6 +462,16 @@ function MembersTab({ org }: MembersTabProps) {
   function closeLift() {
     liftSuspension.reset();
     setLiftTarget(null);
+  }
+
+  function closeAccountIdModal() {
+    setAccountId.reset();
+    setAccountIdTarget(null);
+  }
+
+  function closeRemoveAccountId() {
+    removeAccountId.reset();
+    setRemoveAccountIdTarget(null);
   }
 
   // A page can become empty when the list shrinks (same dead end as OrgMembersPage): bring it back within range
@@ -552,6 +580,13 @@ function MembersTab({ org }: MembersTabProps) {
                           {member.suspension && (
                             <Menu.Item onClick={() => setLiftTarget(member)}>{t('suspension.lift.button')}</Menu.Item>
                           )}
+                          <Menu.Divider />
+                          <Menu.Item onClick={() => setAccountIdTarget(member)}>
+                            {t(member.accountId ? 'accountId.edit' : 'accountId.set')}
+                          </Menu.Item>
+                          {member.accountId && (
+                            <Menu.Item onClick={() => setRemoveAccountIdTarget(member)}>{t('accountId.remove')}</Menu.Item>
+                          )}
                         </Menu.Dropdown>
                       </Menu>
                     </Group>
@@ -618,6 +653,32 @@ function MembersTab({ org }: MembersTabProps) {
         error={liftSuspension.error}
         onConfirm={() => liftTarget && liftSuspension.mutate(liftTarget.id, { onSuccess: closeLift })}
         onClose={closeLift}
+      />
+
+      {/* key: a new form per target, so it starts from the current account id (useForm reads it once) */}
+      <AccountIdModal
+        key={accountIdTarget?.id ?? 'closed'}
+        opened={accountIdTarget !== null}
+        onClose={closeAccountIdModal}
+        target={accountIdTarget ? personName(accountIdTarget) : ''}
+        currentAccountId={accountIdTarget?.accountId ?? null}
+        pending={setAccountId.isPending}
+        error={setAccountId.error}
+        onSubmit={(accountId) =>
+          setAccountId.mutate({ userId: accountIdTarget!.id, accountId }, { onSuccess: closeAccountIdModal })
+        }
+      />
+
+      <ConfirmModal
+        opened={removeAccountIdTarget !== null}
+        title={t('accountId.removeTitle', { target: removeAccountIdTarget ? personName(removeAccountIdTarget) : '' })}
+        message={t('accountId.removeMessage')}
+        confirmLabel={t('accountId.remove')}
+        confirmColor="orange"
+        pending={removeAccountId.isPending}
+        error={removeAccountId.error}
+        onConfirm={() => removeAccountIdTarget && removeAccountId.mutate(removeAccountIdTarget.id, { onSuccess: closeRemoveAccountId })}
+        onClose={closeRemoveAccountId}
       />
     </Stack>
   );
@@ -871,6 +932,122 @@ function ProductsTab({ org, products, isPending, error }: ProductsTabProps) {
         confirmLabel={t('orgDetail.products.remove')}
         pending={unassign.isPending}
         error={unassign.error}
+        onConfirm={confirmRemove}
+        onClose={closeRemoveConfirm}
+      />
+    </Stack>
+  );
+}
+
+interface AttributesTabProps {
+  org: string;
+  // undefined while loading
+  attributes: OrgAttribute[] | undefined;
+  isPending: boolean;
+  error: Error | null;
+}
+
+// The integrator attributes of the organisation (realm owner only): free key/value pairs, an "in token" badge
+// telling which ones are exposed realm-wide (set on the login client page). Add and edit share AttributeModal.
+function AttributesTab({ org, attributes, isPending, error }: AttributesTabProps) {
+  const { t } = useTranslation();
+  const remove = useDeleteOrgAttribute(org);
+  // what the modal is open for: null = closed, 'new' = adding, an attribute = editing its value
+  const [editTarget, setEditTarget] = useState<OrgAttribute | 'new' | null>(null);
+  const [removeTarget, setRemoveTarget] = useState<OrgAttribute | null>(null);
+
+  function closeRemoveConfirm() {
+    remove.reset();
+    setRemoveTarget(null);
+  }
+
+  function confirmRemove() {
+    if (removeTarget) {
+      remove.mutate(removeTarget.key, { onSuccess: closeRemoveConfirm });
+    }
+  }
+
+  if (isPending) {
+    return <Loader size="sm" />;
+  }
+  if (error) {
+    return (
+      <Alert color="red" title={t('orgDetail.attributes.loadError')}>
+        {error.message}
+      </Alert>
+    );
+  }
+
+  const list = attributes ?? [];
+
+  return (
+    <Stack>
+      <Group justify="space-between">
+        <Text c="dimmed" size="sm">
+          {t('orgDetail.attributes.hint')}
+        </Text>
+        <Button onClick={() => setEditTarget('new')}>{t('orgDetail.attributes.add')}</Button>
+      </Group>
+
+      {list.length === 0 ? (
+        <Text c="dimmed">{t('orgDetail.attributes.empty')}</Text>
+      ) : (
+        <Table.ScrollContainer minWidth={560}>
+          <Table highlightOnHover withTableBorder>
+            <Table.Thead>
+              <Table.Tr>
+                <Table.Th>{t('orgDetail.attributes.columns.key')}</Table.Th>
+                <Table.Th>{t('orgDetail.attributes.columns.value')}</Table.Th>
+                <Table.Th>{t('orgDetail.attributes.columns.exposed')}</Table.Th>
+                <Table.Th />
+              </Table.Tr>
+            </Table.Thead>
+            <Table.Tbody>
+              {list.map((attribute) => (
+                <Table.Tr key={attribute.key}>
+                  <Table.Td ff="monospace">{attribute.key}</Table.Td>
+                  <Table.Td>{attribute.value}</Table.Td>
+                  <Table.Td>
+                    {attribute.exposed && (
+                      <Badge variant="light" color="blue">
+                        {t('orgDetail.attributes.inToken')}
+                      </Badge>
+                    )}
+                  </Table.Td>
+                  <Table.Td>
+                    <Group gap="xs" justify="flex-end" wrap="nowrap">
+                      <Button variant="subtle" size="xs" onClick={() => setEditTarget(attribute)}>
+                        {t('common.edit')}
+                      </Button>
+                      <Button variant="subtle" size="xs" color="red" onClick={() => setRemoveTarget(attribute)}>
+                        {t('common.remove')}
+                      </Button>
+                    </Group>
+                  </Table.Td>
+                </Table.Tr>
+              ))}
+            </Table.Tbody>
+          </Table>
+        </Table.ScrollContainer>
+      )}
+
+      {/* key: a new key creates a new component, so the form starts from the value of the chosen attribute
+          (useForm only reads its initial values once) */}
+      <AttributeModal
+        key={editTarget === 'new' || editTarget === null ? 'new' : editTarget.key}
+        org={org}
+        opened={editTarget !== null}
+        onClose={() => setEditTarget(null)}
+        attribute={editTarget === 'new' ? null : editTarget}
+      />
+
+      <ConfirmModal
+        opened={removeTarget !== null}
+        title={t('orgDetail.attributes.removeTitle', { key: removeTarget?.key ?? '' })}
+        message={t('orgDetail.attributes.removeMessage')}
+        confirmLabel={t('common.remove')}
+        pending={remove.isPending}
+        error={remove.error}
         onConfirm={confirmRemove}
         onClose={closeRemoveConfirm}
       />

@@ -238,7 +238,13 @@ export default function OrgMembersPage() {
       <ConfirmModal
         opened={removeTarget !== null}
         title={t('members.removeTitle', { member: removeTarget ? personName(removeTarget) : '' })}
-        message={t('members.removeMessage', { org })}
+        // the core clears the account id with the membership: say so when the realm owner set one (never shown
+        // to an org admin, who never sees accountId)
+        message={
+          removeTarget?.accountId
+            ? `${t('members.removeMessage', { org })} ${t('members.accountIdClearedOnRemoval')}`
+            : t('members.removeMessage', { org })
+        }
         confirmLabel={t('common.remove')}
         pending={removeMember.isPending}
         error={removeMember.error}

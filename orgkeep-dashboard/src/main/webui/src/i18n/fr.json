@@ -34,7 +34,10 @@
     "welcome": "Bienvenue {{name}}",
     "realmRoles": "Rôles du realm",
     "organisations": "Organisations",
-    "none": "Aucune"
+    "none": "Aucune",
+    "attributes": {
+      "title": "Attributs de {{org}}"
+    }
   },
   "notFound": {
     "title": "Page introuvable",
@@ -68,6 +71,17 @@
     "status": {
       "active": "Active",
       "disabled": "Désactivée"
+    },
+    "attributeFilter": {
+      "keyLabel": "Filtrer par clé d'attribut",
+      "keyPlaceholder": "Clé de l'attribut",
+      "valueLabel": "Filtrer par valeur d'attribut",
+      "valuePlaceholder": "Valeur de l'attribut"
+    },
+    "lookup": {
+      "label": "Trouver par account id",
+      "placeholder": "Account id",
+      "button": "Trouver"
     },
     "create": {
       "title": "Nouvelle organisation",
@@ -103,7 +117,8 @@
       "members": "Membres",
       "products": "Produits",
       "teams": "Teams",
-      "serviceAccounts": "Service accounts"
+      "serviceAccounts": "Service accounts",
+      "attributes": "Attributs"
     },
     "seats": {
       "title": "Seats",
@@ -229,6 +244,27 @@
       "submit": "Assigner",
       "save": "Enregistrer",
       "failed": "Produit non assigné"
+    },
+    "attributes": {
+      "loadError": "Impossible de charger les attributs",
+      "hint": "Des paires clé/valeur libres pour votre propre usage (un id CRM, une référence de facturation...). Exposez une clé à l'échelle du realm sur la page du client de login pour la mettre dans les tokens des membres et service accounts de cette organisation.",
+      "add": "Ajouter un attribut",
+      "empty": "Aucun attribut pour l'instant.",
+      "inToken": "Dans le token",
+      "removeTitle": "Retirer l'attribut {{key}} ?",
+      "removeMessage": "Il est retiré de l'organisation. S'il était exposé, ses membres et service accounts perdent ce claim à leur prochain token.",
+      "columns": {
+        "key": "Clé",
+        "value": "Valeur",
+        "exposed": "Dans le token"
+      },
+      "modal": {
+        "addTitle": "Ajouter un attribut à {{org}}",
+        "editTitle": "Attribut {{key}}",
+        "key": "Clé",
+        "keyDescription": "Lettres minuscules, chiffres et underscores, commençant par une lettre (snake_case). Ne peut pas être modifiée ensuite.",
+        "value": "Valeur"
+      }
     }
   },
   "catalogs": {
@@ -498,6 +534,7 @@
     },
     "removeTitle": "Retirer {{member}} ?",
     "removeMessage": "Le membre quitte l'organisation {{org}} et ses teams, et perd ses produits. Le compte est conservé.",
+    "accountIdClearedOnRemoval": "Son account id est effacé avec lui.",
     "form": {
       "title": "Ajouter un membre à {{org}}",
       "email": "Email",
@@ -759,6 +796,21 @@
       "switch": "Tokens légers pour les nouveaux service accounts",
       "description": "Les service accounts créés ensuite, par un org admin ou par vous, prennent ce mode. Les existants ne changent pas : basculez chacun sur sa propre page (organisation, onglet Service accounts, puis son nom).",
       "loadError": "Impossible de charger le défaut des service accounts"
+    },
+    "attributes": {
+      "title": "Attributs dans le token",
+      "description": "Expose un attribut d'intégrateur de chaque organisation dans les access tokens et l'introspection de leurs membres et service accounts, comme le claim org.<clé>. Pas porté par les tokens légers : une API introspecte pour l'obtenir. S'applique à toutes les organisations du realm ; une organisation n'a le claim que là où elle a posé l'attribut.",
+      "loadError": "Impossible de charger les attributs exposés",
+      "empty": "Aucun attribut exposé pour l'instant.",
+      "remove": "Ne plus exposer {{key}}",
+      "addLabel": "Exposer une clé",
+      "addPlaceholder": "ex. customer_id",
+      "addButton": "Ajouter",
+      "confirm": {
+        "title": "Ne plus exposer {{key}} ?",
+        "message": "Les membres et service accounts de toutes les organisations perdent ce claim à leur prochain token, pour tout le realm, en un clic. Vous pourrez exposer cette clé à nouveau plus tard si besoin.",
+        "button": "Ne plus exposer"
+      }
     }
   },
   "smtp": {
@@ -789,6 +841,21 @@
         "message": "Keycloak n'envoie plus aucun e-mail de ce realm : les invitations ne sont plus envoyées.",
         "button": "Retirer"
       }
+    }
+  },
+  "accountId": {
+    "label": "Account id",
+    "notSet": "Non défini",
+    "set": "Définir l'account id",
+    "edit": "Modifier l'account id",
+    "remove": "Retirer l'account id",
+    "removeTitle": "Retirer l'account id de {{target}} ?",
+    "removeMessage": "La valeur est libérée : un autre membre ou service account peut la reprendre.",
+    "modal": {
+      "setTitle": "Définir l'account id de {{target}}",
+      "editTitle": "Modifier l'account id de {{target}}",
+      "description": "Votre propre référence pour ce compte, unique dans le realm. Pas d'espace, pas de slash, pas de guillemet.",
+      "fieldLabel": "Account id"
     }
   }
 }

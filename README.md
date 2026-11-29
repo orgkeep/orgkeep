@@ -27,11 +27,11 @@ To try it without building anything: the demo stack of
 
 Three modules, released together with one version:
 
-| Module | What | Image |
-|---|---|---|
-| [`orgkeep-core`](orgkeep-core) | The REST API: integrate Orgkeep with your own screens and tools | `ghcr.io/orgkeep/orgkeep-core` |
-| [`orgkeep-dashboard`](orgkeep-dashboard) | The same API plus a web UI for the realm owner and the org admins: one application | `ghcr.io/orgkeep/orgkeep` |
-| [`orgkeep-theme`](orgkeep-theme) | A Keycloak theme in the look of Orgkeep (login page of the dashboard, emails, account console) | `ghcr.io/orgkeep/orgkeep-keycloak` (Keycloak with the theme) |
+| Module | What | Image | Quality Gate |
+|---|---|---|---|
+| [`orgkeep-core`](orgkeep-core) | The REST API: integrate Orgkeep with your own screens and tools | `ghcr.io/orgkeep/orgkeep-core` | [![Quality Gate Status](https://sonarcloud.io/api/project_badges/measure?project=orgkeep-core&metric=alert_status)](https://sonarcloud.io/summary/new_code?id=orgkeep-core) |
+| [`orgkeep-dashboard`](orgkeep-dashboard) | The same API plus a web UI for the realm owner and the org admins: one application | `ghcr.io/orgkeep/orgkeep` | [![Quality Gate Status](https://sonarcloud.io/api/project_badges/measure?project=orgkeep-dashboard&metric=alert_status)](https://sonarcloud.io/summary/new_code?id=orgkeep-dashboard) |
+| [`orgkeep-theme`](orgkeep-theme) | A Keycloak theme in the look of Orgkeep (login page of the dashboard, emails, account console) | `ghcr.io/orgkeep/orgkeep-keycloak` (Keycloak with the theme) | [![Quality Gate Status](https://sonarcloud.io/api/project_badges/measure?project=orgkeep-theme&metric=alert_status)](https://sonarcloud.io/summary/new_code?id=orgkeep-theme) |
 
 How to run each one is in its README. The documentation, with the configuration reference, is at
 https://orgkeep.org/docs/latest/ (its source is [`documentation/`](documentation)).

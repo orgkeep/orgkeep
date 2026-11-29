@@ -8,8 +8,10 @@ import java.util.regex.Pattern;
  * contract reference...), optionally exposed in the tokens of its members and service accounts.
  */
 public final class OrgAttributes {
-    /** snake_case, 1 to 40 characters. */
-    public static final String KEY_REGEXP = "^[a-z][a-z0-9]*(_[a-z0-9]+)*$";
+    /** snake_case, 1 to 40 characters. Possessive quantifiers ({@code *+}/{@code ++}) avoid the catastrophic
+     * backtracking a greedy nested repetition would allow on a long, almost-matching input: they match the exact
+     * same strings as the greedy form, just without giving the backtracker a choice to retry. */
+    public static final String KEY_REGEXP = "^[a-z][a-z0-9]*+(?:_[a-z0-9]++)*+$";
     public static final int MAX_KEY_LENGTH = 40;
     /** 1 to 255 characters, no control character, no '"' (it would break Keycloak's quoted q= search syntax). */
     public static final String VALUE_REGEXP = "^[^\\p{Cntrl}\"]+$";

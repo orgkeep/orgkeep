@@ -38,6 +38,7 @@ import org.keycloak.representations.idm.ClientRepresentation;
 import org.keycloak.representations.idm.ClientScopeRepresentation;
 import org.keycloak.representations.idm.CredentialRepresentation;
 import org.keycloak.representations.idm.GroupRepresentation;
+import org.keycloak.representations.idm.ProtocolMapperRepresentation;
 import org.keycloak.representations.idm.RealmRepresentation;
 import org.keycloak.representations.idm.RoleRepresentation;
 import org.keycloak.representations.idm.UserRepresentation;
@@ -247,6 +248,33 @@ class RealmProvisionerTest {
         assertFalse(loginClient.isFullScopeAllowed());
         assertTrue(realmRolesInScope(loginClient.getId()).containsAll(Set.of("realm-owner", "default-roles-" + realmName)));
         assertEquals(Set.of("org-owner", "org-admin", "org-user"), orgRolesInScope(loginClient.getId(), "acme"));
+    }
+
+    // #40: a member's token now carries "organization" the same way a service account's does
+    @Test
+    void createsLoginClientWithOrganizationDefaultScope() {
+        service.create(new CreateRealmRequest(realmName, "owner@acme.test", "s3cret"));
+
+        ClientRepresentation loginClient = keycloak.realm(realmName).clients().findByClientId(realmName).get(0);
+        Set<String> defaultScopes = keycloak.realm(realmName).clients().get(loginClient.getId())
+                .getDefaultClientScopes().stream()
+                .map(ClientScopeRepresentation::getName)
+                .collect(Collectors.toSet());
+        assertTrue(defaultScopes.contains("organization"), defaultScopes.toString());
+    }
+
+    // #40: the org's identity survives in a lightweight token too
+    @Test
+    void organizationNativeMapperHasLightweightClaimTrue() {
+        service.create(new CreateRealmRequest(realmName, "owner@acme.test", "s3cret"));
+
+        ClientScopeRepresentation organizationScope = keycloak.realm(realmName).clientScopes().findAll().stream()
+                .filter(scope -> "organization".equals(scope.getName())).findFirst().orElseThrow();
+        ProtocolMapperRepresentation nativeMapper = keycloak.realm(realmName).clientScopes().get(organizationScope.getId())
+                .getProtocolMappers().getMappers().stream()
+                .filter(mapper -> "oidc-organization-membership-mapper".equals(mapper.getProtocolMapper()))
+                .findFirst().orElseThrow();
+        assertEquals("true", nativeMapper.getConfig().get("lightweight.claim"));
     }
 
     // the client of the API of Orgkeep: public with PKCE, the roles Orgkeep reads (realm and orgs), and no catalog,

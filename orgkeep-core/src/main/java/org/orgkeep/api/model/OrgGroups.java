@@ -16,12 +16,14 @@ import java.util.regex.Pattern;
  *     /{catalog}
  *       /{product}  assignment of the product to the org: holds the product role and what the org negotiated.
  *                   Nobody is a member of it
+ *   /owners         the owners of the org: no role, so they get the org's attributes
  * </pre>
  */
 public final class OrgGroups {
     public static final String USER_GROUPS = "user-groups";
     public static final String SERVICE_ACCOUNTS = "service-accounts";
     public static final String CATALOGS = "catalogs";
+    public static final String OWNERS = "owners";
     public static final String ADMIN = "admin";
     public static final String USERS = "users";
 
@@ -52,6 +54,15 @@ public final class OrgGroups {
 
     public static String catalogs(String orgName) {
         return root(orgName) + "/" + CATALOGS;
+    }
+
+    /**
+     * The owners of the org, outside /user-groups: an owner holds org-owner directly, in no subgroup of /{org}, so
+     * without this group it would get none of the org's attributes ({@link OrgAttributes}) in its token
+     * (KeycloakModelUtils.resolveAttribute walks up the group tree from a user's groups, not from a role).
+     */
+    public static String owners(String orgName) {
+        return root(orgName) + "/" + OWNERS;
     }
 
     public static String catalog(String orgName, String catalog) {

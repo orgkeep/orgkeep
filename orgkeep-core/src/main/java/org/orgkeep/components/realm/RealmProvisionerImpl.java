@@ -16,6 +16,7 @@ import org.orgkeep.api.model.Suspensions;
 import org.orgkeep.components.realm.loginsecurity.ConfiguredLoginSecurity;
 import org.orgkeep.components.realm.loginsecurity.LoginSecurityMapper;
 import org.orgkeep.components.realm.smtp.SmtpMapper;
+import org.orgkeep.repository.keycloak.KeycloakClientScopes;
 import org.orgkeep.repository.keycloak.KeycloakClients;
 import org.orgkeep.repository.keycloak.KeycloakOrgs;
 import org.orgkeep.repository.keycloak.KeycloakRealms;
@@ -26,6 +27,7 @@ import jakarta.enterprise.context.ApplicationScoped;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.keycloak.representations.idm.ClientRepresentation;
+import org.keycloak.representations.idm.ProtocolMapperRepresentation;
 import org.keycloak.representations.idm.RealmRepresentation;
 import org.keycloak.representations.idm.RoleRepresentation;
 import org.keycloak.representations.idm.RolesRepresentation;
@@ -51,10 +53,14 @@ public class RealmProvisionerImpl implements RealmProvisioner {
     private static final String REALM_MANAGEMENT = "realm-management";
     /** Composite of all the roles of realm-management: full administration of the realm, and of this realm only. */
     private static final String REALM_ADMIN = "realm-admin";
+    /** Keycloak's built-in client scope whose native mapper puts the organisation's identity in the token. */
+    private static final String ORGANIZATION_SCOPE = "organization";
+    private static final String ORGANIZATION_MAPPER_TYPE = "oidc-organization-membership-mapper";
 
     private final KeycloakRealms realms;
     private final KeycloakUsers users;
     private final KeycloakClients clients;
+    private final KeycloakClientScopes scopes;
     private final KeycloakOrgs orgs;
     private final CatalogSetup catalogSetup;
     private final RealmMapper realmMapper;
@@ -108,6 +114,9 @@ public class RealmProvisionerImpl implements RealmProvisioner {
         // only with a new realm, not in ensureDefaults: the realm owner may delete it.
         // After the login client, which gets its scope as a default scope
         catalogSetup.ensureDefault(realmName);
+        // only with a new realm too (#40): makes a member's organisation visible in its token the same way as a
+        // service account's, and puts it in lightweight tokens, the org's identity
+        makeOrganizationScopeDefault(realmName);
 
         // the realm and its owner are created in a single call: read back the ids Keycloak generated
         String ownerId = users.findIdByEmail(realmName, request.adminEmail())
@@ -398,6 +407,25 @@ public class RealmProvisionerImpl implements RealmProvisioner {
     @Override
     public boolean exists(String name) {
         return realms.exists(name);
+    }
+
+    /**
+     * Makes "organization" a default scope of the login client (new realms only, not ensureDefaults: existing
+     * realms are not caught up, 0.x), so a member's token carries the same "organization" claim as a service
+     * account's, and sets lightweight.claim=true on its native mapper, so that claim survives in a lightweight
+     * token too (it is the org's identity; the per-key org.<key> attributes do not, see ExposedAttributeMappers).
+     */
+    private void makeOrganizationScopeDefault(String realmName) {
+        String scopeId = scopes.findId(realmName, ORGANIZATION_SCOPE).orElseThrow(() -> new IllegalStateException(
+                "Realm '%s' has no client scope '%s'".formatted(realmName, ORGANIZATION_SCOPE)));
+        clients.findUuid(realmName, realmName)
+                .ifPresent(loginClientUuid -> clients.makeDefaultScope(realmName, loginClientUuid, scopeId));
+        for (ProtocolMapperRepresentation mapper : scopes.mappers(realmName, scopeId)) {
+            if (ORGANIZATION_MAPPER_TYPE.equals(mapper.getProtocolMapper())) {
+                mapper.getConfig().put("lightweight.claim", "true");
+                scopes.updateMapper(realmName, scopeId, mapper);
+            }
+        }
     }
 
     /**

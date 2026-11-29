@@ -44,9 +44,11 @@ public class OrgOwnerServiceImpl implements OrgOwnerService {
      * and USER(id) exclusive, a short wait, under which the organisation and the membership are read again (a
      * remove may have passed in between), followed by the member disabled and privileged checks.
      * <p>
-     * The role is granted before the member leaves the default group users: if the call stops in between, the
-     * member is both an owner and in users, shown once in the members list (as an owner, which the group already
-     * skips), and replaying the same call finishes the job.
+     * The role is granted, then the member joins /{org}/owners (so it is never without the org's attributes, see
+     * OrgGroups.owners), then it leaves the default group users: if the call stops in between, the member is both
+     * an owner and in users, shown once in the members list (as an owner, which the group already skips), and
+     * replaying the same call finishes the job. An org without the group (created before this change, or outside
+     * Orgkeep) is skipped, like users already is.
      */
     @Override
     public OrgMember grant(String realm, String orgName, String userId) {
@@ -75,6 +77,7 @@ public class OrgOwnerServiceImpl implements OrgOwnerService {
             }
 
             clients.grantToUser(realm, clientUuid, userId, OrgRole.ORG_OWNER.getRoleName());
+            groups.findId(realm, OrgGroups.owners(orgName)).ifPresent(groupId -> groups.join(realm, userId, groupId));
             groups.findId(realm, OrgGroups.users(orgName)).ifPresent(groupId -> groups.leave(realm, userId, groupId));
 
             log.info("Member {} of organisation '{}' in realm '{}' made owner", userId, orgName, realm);
@@ -85,8 +88,9 @@ public class OrgOwnerServiceImpl implements OrgOwnerService {
 
     /**
      * Same checks as {@link #grant}, without the disabled or privileged member refusals: a revoke only ever lowers
-     * what the member can do. The member joins users before the role is removed: if the call stops in between, it
-     * is both an owner and in users, shown once (as an owner), and replaying the same call finishes the job.
+     * what the member can do. The member joins users, then leaves /{org}/owners (never a window without the org's
+     * attributes), before the role is removed: if the call stops in between, it is both an owner and in users,
+     * shown once (as an owner), and replaying the same call finishes the job.
      */
     @Override
     public void revoke(String realm, String orgName, String userId) {
@@ -105,6 +109,7 @@ public class OrgOwnerServiceImpl implements OrgOwnerService {
 
             // an organisation created outside Orgkeep may have no group users: skip the join, as listNoFilter does
             groups.findId(realm, OrgGroups.users(orgName)).ifPresent(groupId -> groups.join(realm, userId, groupId));
+            groups.findId(realm, OrgGroups.owners(orgName)).ifPresent(groupId -> groups.leave(realm, userId, groupId));
             clients.revokeFromUser(realm, clientUuid, userId, OrgRole.ORG_OWNER.getRoleName());
 
             log.info("Member {} of organisation '{}' in realm '{}' is no longer an owner", userId, orgName, realm);

@@ -211,6 +211,22 @@ class InMemoryResourceLocksTest {
         assertEquals(0, locks.size());
     }
 
+    // EXPOSED_KEYS ranks after USER: a call holding USER can add it, not the reverse
+    @Test
+    void exposedKeysRanksAfterUser() {
+        try (HeldLocks held = locks.acquire(LockRequest.userById(REALM, "u1", EXCLUSIVE))) {
+            held.add(LockRequest.exposedKeys(REALM));
+            assertEquals(2, locks.size());
+        }
+        assertEquals(0, locks.size());
+
+        try (HeldLocks held = locks.acquire(LockRequest.exposedKeys(REALM))) {
+            assertThrows(IllegalStateException.class, () -> held.add(LockRequest.userById(REALM, "u1", EXCLUSIVE)),
+                    "USER ranks before EXPOSED_KEYS");
+        }
+        assertEquals(0, locks.size());
+    }
+
     // the rank of a user lock comes from the factory used, never from the key: an email may contain "/id:"
     @Test
     void userRankDoesNotDependOnTheContentOfTheKey() {

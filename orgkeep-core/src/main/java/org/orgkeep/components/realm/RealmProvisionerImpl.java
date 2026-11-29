@@ -57,6 +57,9 @@ public class RealmProvisionerImpl implements RealmProvisioner {
     /** Keycloak's built-in client scope whose native mapper puts the organisation's identity in the token. */
     private static final String ORGANIZATION_SCOPE = "organization";
     private static final String ORGANIZATION_MAPPER_TYPE = "oidc-organization-membership-mapper";
+    /** Keycloak's built-in client scope whose native mapper puts the subject (the account's identity) in the token. */
+    private static final String BASIC_SCOPE = "basic";
+    private static final String SUB_MAPPER_TYPE = "oidc-sub-mapper";
 
     private final KeycloakRealms realms;
     private final KeycloakUsers users;
@@ -118,6 +121,9 @@ public class RealmProvisionerImpl implements RealmProvisioner {
         // only with a new realm too (#40): makes a member's organisation visible in its token the same way as a
         // service account's, and puts it in lightweight tokens, the org's identity
         makeOrganizationScopeDefault(realmName);
+        // only with a new realm too (#40): the subject survives in a lightweight token, so an API can correlate a
+        // specific account from a lightweight token alone, without introspection
+        makeSubjectLightweight(realmName);
 
         // the realm and its owner are created in a single call: read back the ids Keycloak generated
         String ownerId = users.findIdByEmail(realmName, request.adminEmail())
@@ -430,6 +436,23 @@ public class RealmProvisionerImpl implements RealmProvisioner {
             }
         }
         scopes.addMapper(realmName, scopeId, accountIdMapper());
+    }
+
+    /**
+     * Sets lightweight.claim=true on the native "sub" mapper of the built-in "basic" scope (new realms only, not
+     * ensureDefaults: existing realms are not caught up, 0.x), so "sub" survives in a lightweight token, next to
+     * "organization" and "account_id" (#40): an API can correlate a specific user or service account from a
+     * lightweight token alone, without introspection.
+     */
+    private void makeSubjectLightweight(String realmName) {
+        String scopeId = scopes.findId(realmName, BASIC_SCOPE).orElseThrow(() -> new IllegalStateException(
+                "Realm '%s' has no client scope '%s'".formatted(realmName, BASIC_SCOPE)));
+        for (ProtocolMapperRepresentation mapper : scopes.mappers(realmName, scopeId)) {
+            if (SUB_MAPPER_TYPE.equals(mapper.getProtocolMapper())) {
+                mapper.getConfig().put("lightweight.claim", "true");
+                scopes.updateMapper(realmName, scopeId, mapper);
+            }
+        }
     }
 
     /** The mapper that puts the account id, when set, at the top level of the token (see AccountIds). */

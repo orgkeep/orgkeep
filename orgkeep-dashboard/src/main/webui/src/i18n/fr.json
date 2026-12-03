@@ -811,6 +811,14 @@
         "message": "Les membres et service accounts de toutes les organisations perdent ce claim à leur prochain token, pour tout le realm, en un clic. Vous pourrez exposer cette clé à nouveau plus tard si besoin.",
         "button": "Ne plus exposer"
       }
+    },
+    "theme": {
+      "title": "Thème de login",
+      "description": "Montré sur les pages de login de Keycloak pour le dashboard seulement. Les applications de votre realm et les organisations gardent le thème propre à Keycloak.",
+      "select": "Thème",
+      "default": "Celui de Keycloak",
+      "loadError": "Impossible de charger le thème de login",
+      "installedLoadError": "Impossible de charger la liste des thèmes installés"
     }
   },
   "smtp": {

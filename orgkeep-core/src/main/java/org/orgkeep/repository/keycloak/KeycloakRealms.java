@@ -9,6 +9,7 @@ import org.keycloak.admin.client.resource.RealmResource;
 import org.keycloak.admin.client.resource.UserProfileResource;
 import org.keycloak.representations.idm.RealmRepresentation;
 import org.keycloak.representations.idm.RoleRepresentation;
+import org.keycloak.representations.info.ThemeInfoRepresentation;
 import org.keycloak.representations.userprofile.config.UPAttribute;
 import org.keycloak.representations.userprofile.config.UPConfig;
 
@@ -55,6 +56,18 @@ public class KeycloakRealms {
     /** The realm as Keycloak returns it. */
     public RealmRepresentation representation(String realm) {
         return keycloak.realm(realm).toRepresentation();
+    }
+
+    /**
+     * Names of the login themes installed on this Keycloak server (not specific to any realm), sorted: for the
+     * picklist the realm owner chooses the login client's theme from.
+     */
+    public List<String> installedLoginThemes() {
+        List<ThemeInfoRepresentation> login = keycloak.serverInfo().getInfo().getThemes().get("login");
+        return login == null ? List.of() : login.stream()
+                .map(ThemeInfoRepresentation::getName)
+                .sorted()
+                .toList();
     }
 
     /**

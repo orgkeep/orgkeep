@@ -16,7 +16,8 @@ integrity of what it writes in Keycloak and needs no database of its own: everyt
 To try it without building anything: the demo stack of
 [orgkeep-examples](https://github.com/orgkeep/orgkeep-examples) (`docker compose up`).
 
-> **Status: early preview (0.x).** Orgkeep is ready to be tried, not yet to run in production. Feedback is welcome
+> **Status: early preview (0.x).** Orgkeep is ready to be tried, including in production behind a reverse proxy
+> (see the [production deployment guide](https://orgkeep.org/docs/latest/deploy/production/)). Feedback is welcome
 > in the [issues](https://github.com/orgkeep/orgkeep/issues).
 > - No upgrade path between 0.x versions: a change of format applies to new objects only, and a realm may have to
 >   be created again.
@@ -58,24 +59,11 @@ Build the image (a Docker daemon is needed):
 mvn package -Pdocker        # ghcr.io/orgkeep/orgkeep-core:<version>
 ```
 
-Run it against your Keycloak:
+The application listens on port **8282** (`QUARKUS_HTTP_PORT` to change it), plus **9000** for the health probes
+(`/q/health/live`, `/q/health/ready`, `/q/health/started`).
 
-```
-docker run -p 8282:8282 \
-  -e KEYCLOAK_URL=https://keycloak.example.com \
-  -e KEYCLOAK_ADMIN_USER=admin -e KEYCLOAK_ADMIN_PASSWORD=... \
-  -e ORGKEEP_KEYCLOAK_CLIENT_SECRET=... \
-  -e ORGKEEP_REALM_NAME=acme \
-  -e ORGKEEP_OWNER_EMAIL=owner@acme.com -e ORGKEEP_OWNER_PASSWORD=... \
-  -e ORGKEEP_OWNER_FIRST_NAME=Alice -e ORGKEEP_OWNER_LAST_NAME=Martin \
-  ghcr.io/orgkeep/orgkeep-core:0.1.0
-```
-
-The application listens on port **8282** (`QUARKUS_HTTP_PORT` to change it). At the first startup, it creates the
-realm, the client `orgkeep-admin` Orgkeep calls Keycloak with (a service account of the realm, so the credentials of
-`master` are only needed for this first startup: remove `KEYCLOAK_ADMIN_USER` / `KEYCLOAK_ADMIN_PASSWORD` afterwards),
-its owner (who changes the password at the first login), the login client of the realm and the default
-catalog `products`. At every startup, it adds what is missing, so an existing realm is completed, never reset.
+For a real deployment (reverse proxy, secrets, health probes, settings to never carry over from a demo), see
+[Production deployment](https://orgkeep.org/docs/latest/deploy/production/).
 
 ## Configuration
 

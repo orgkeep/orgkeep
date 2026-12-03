@@ -1,8 +1,10 @@
 Orgkeep makes multi-tenant B2B on Keycloak simple: one organisation per customer, org admins who manage their own
 users and teams, and a catalog of products with features and quotas, in the tokens your APIs already read.
 
-> **Early preview (0.x)**: ready to be tried, not yet to run in production. No upgrade path between 0.x versions:
-> a realm may have to be created again. Known limitations in the [README](https://github.com/orgkeep/orgkeep#readme).
+> **Early preview (0.x)**: ready to be tried, including in production behind a reverse proxy (see the
+> [production deployment guide](https://orgkeep.org/docs/latest/deploy/production/)). No upgrade path between 0.x
+> versions: a realm may have to be created again. Known limitations in the
+> [README](https://github.com/orgkeep/orgkeep#readme).
 
 ### Try it
 

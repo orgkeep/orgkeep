@@ -85,6 +85,11 @@
             <groupId>io.quarkus</groupId>
             <artifactId>quarkus-smallrye-openapi</artifactId>
         </dependency>
+        <!-- /q/health/{live,ready,started}: see application.properties for the port and the OIDC readiness check -->
+        <dependency>
+            <groupId>io.quarkus</groupId>
+            <artifactId>quarkus-smallrye-health</artifactId>
+        </dependency>
         <!-- Docker image built by Quarkus from src/main/docker/Dockerfile.jvm, see the "docker" profile below -->
         <dependency>
             <groupId>io.quarkus</groupId>

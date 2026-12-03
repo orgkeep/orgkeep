@@ -13,6 +13,7 @@ import org.orgkeep.components.realm.loginsecurity.ConfiguredLoginSecurity;
 import org.orgkeep.config.OrgkeepConfig;
 import org.orgkeep.repository.keycloak.KeycloakAdminAccess;
 import org.orgkeep.repository.keycloak.KeycloakAdminAccess.Probe;
+import org.orgkeep.repository.keycloak.KeycloakUnreachableException;
 import jakarta.ws.rs.WebApplicationException;
 import jakarta.ws.rs.core.Response;
 import io.quarkus.runtime.StartupEvent;
@@ -20,11 +21,19 @@ import jakarta.enterprise.context.Dependent;
 import jakarta.enterprise.event.Observes;
 import jakarta.inject.Inject;
 import lombok.extern.slf4j.Slf4j;
+import java.time.Duration;
+import java.time.Instant;
 import java.util.Optional;
 
 @Slf4j
 @Dependent
 public class OnPremiseBootstrap {
+    /** How long the first Keycloak probe is retried before giving up (decision 6 of #37, hardcoded, no property). */
+    static final Duration STARTUP_RETRY_WINDOW = Duration.ofMinutes(2);
+    private static final Duration INITIAL_BACKOFF = Duration.ofSeconds(1);
+    private static final Duration MAX_BACKOFF = Duration.ofSeconds(10);
+    private static final Duration WARN_INTERVAL = Duration.ofSeconds(20);
+
     @Inject
     OrgkeepConfig config;
 
@@ -42,6 +51,10 @@ public class OnPremiseBootstrap {
 
     @Inject
     ConfiguredLoginSecurity configuredLoginSecurity;
+
+    // not @Inject: plain fields, overridden in tests so a startup retry does not really wait two minutes
+    StartupClock clock = StartupClock.system();
+    Sleeper sleeper = Sleeper.system();
 
     void onStart(@Observes StartupEvent ev) {
         if (config.mode() != OrgkeepConfig.Mode.ON_PREM) {
@@ -61,8 +74,11 @@ public class OnPremiseBootstrap {
         Optional<BootstrapCredentials> bootstrap = bootstrapCredentials.read();
 
         try {
-            // Orgkeep first asks for a token of its own admin client: master is never contacted on a normal boot
-            Probe probe = adminAccess.probe();
+            // Orgkeep first asks for a token of its own admin client: master is never contacted on a normal boot.
+            // Keycloak may still be starting (both start together in an orchestrator): retried for a while, see
+            // probeWithStartupRetry. Only this first probe is retried: the rest of the sequence runs once Keycloak
+            // has answered, and a later failure is not a "not started yet" case
+            Probe probe = probeWithStartupRetry();
             if (probe == Probe.UNAUTHORIZED) {
                 throw refusedClient(realmName, clientId);
             }
@@ -123,6 +139,53 @@ public class OnPremiseBootstrap {
                 throw refusedClient(realmName, clientId);
             }
             throw e;
+        }
+    }
+
+    /**
+     * Retries {@code adminAccess.probe()} while it only reports Keycloak unreachable (connection failure, or a
+     * 5xx: Keycloak starting, or a proxy in front of it not up yet), for about {@link #STARTUP_RETRY_WINDOW}.
+     * Any other outcome (OK, REALM_NOT_FOUND, UNAUTHORIZED, or another exception) returns or throws immediately:
+     * nothing else is retried.
+     */
+    private Probe probeWithStartupRetry() {
+        Instant start = clock.now();
+        Instant deadline = start.plus(STARTUP_RETRY_WINDOW);
+        Duration backoff = INITIAL_BACKOFF;
+        Instant nextWarnAt = null;
+        int attempt = 0;
+        while (true) {
+            attempt++;
+            try {
+                return adminAccess.probe();
+            } catch (KeycloakUnreachableException e) {
+                Instant now = clock.now();
+                Duration timeLeft = Duration.between(now, deadline);
+                if (!timeLeft.isPositive()) {
+                    throw new KeycloakUnreachableException(e.getMessage()
+                            + " (gave up after retrying for %ds)".formatted(STARTUP_RETRY_WINDOW.toSeconds()), e);
+                }
+                if (attempt == 1) {
+                    log.info("Keycloak not reachable yet at {}: retrying for up to {}s: {}",
+                            adminAccess.serverUrl(), STARTUP_RETRY_WINDOW.toSeconds(), e.getMessage());
+                } else if (nextWarnAt == null || !now.isBefore(nextWarnAt)) {
+                    log.warn("Keycloak still not reachable at {}: retrying, {}s elapsed, {}s left before giving up",
+                            adminAccess.serverUrl(), Duration.between(start, now).toSeconds(), timeLeft.toSeconds());
+                    nextWarnAt = now.plus(WARN_INTERVAL);
+                }
+                // capped to timeLeft: the loop must not sleep past the deadline by up to MAX_BACKOFF
+                sleep(backoff.compareTo(timeLeft) > 0 ? timeLeft : backoff);
+                backoff = backoff.multipliedBy(2).compareTo(MAX_BACKOFF) > 0 ? MAX_BACKOFF : backoff.multipliedBy(2);
+            }
+        }
+    }
+
+    private void sleep(Duration duration) {
+        try {
+            sleeper.sleep(duration);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new IllegalStateException("Interrupted while waiting for Keycloak to become reachable", e);
         }
     }
 

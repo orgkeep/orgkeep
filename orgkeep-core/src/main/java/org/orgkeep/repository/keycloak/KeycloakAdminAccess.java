@@ -24,7 +24,12 @@ public class KeycloakAdminAccess {
 
     private final Keycloak keycloak;
 
-    /** Asks Keycloak for a token of the admin client. Any other failure is rethrown with the connection details. */
+    /**
+     * Asks Keycloak for a token of the admin client.
+     * A connection failure or a 5xx status throws {@link KeycloakUnreachableException} (Keycloak not started yet,
+     * or a proxy in front of it answering 502/503): the caller may retry it. Any other unexpected status is
+     * rethrown as a plain {@link IllegalStateException}: retrying a configuration error only delays the message.
+     */
     public Probe probe() {
         try {
             keycloak.tokenManager().getAccessToken();
@@ -37,9 +42,12 @@ public class KeycloakAdminAccess {
             if (status == Response.Status.UNAUTHORIZED.getStatusCode()) {
                 return Probe.UNAUTHORIZED;
             }
-            throw unreachable(e);
+            if (status >= 500) {
+                throw new KeycloakUnreachableException(unreachableMessage(e), e);
+            }
+            throw new IllegalStateException(unreachableMessage(e), e);
         } catch (RuntimeException e) {
-            throw unreachable(e);
+            throw new KeycloakUnreachableException(unreachableMessage(e), e);
         }
     }
 
@@ -57,9 +65,9 @@ public class KeycloakAdminAccess {
         return property("client-id", "admin-cli");
     }
 
-    private IllegalStateException unreachable(RuntimeException cause) {
-        return new IllegalStateException("Cannot get a token from Keycloak at %s (realm '%s', client '%s'): %s"
-                .formatted(serverUrl(), realm(), clientId(), cause.getMessage()), cause);
+    private String unreachableMessage(RuntimeException cause) {
+        return "Cannot get a token from Keycloak at %s (realm '%s', client '%s'): %s"
+                .formatted(serverUrl(), realm(), clientId(), cause.getMessage());
     }
 
     private static String property(String name, String defaultValue) {

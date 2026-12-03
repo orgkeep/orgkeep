@@ -19,14 +19,19 @@ import org.orgkeep.components.realm.loginsecurity.ConfiguredLoginSecurity;
 import org.orgkeep.config.OrgkeepConfig;
 import org.orgkeep.repository.keycloak.KeycloakAdminAccess;
 import org.orgkeep.repository.keycloak.KeycloakAdminAccess.Probe;
+import org.orgkeep.repository.keycloak.KeycloakUnreachableException;
 
+import java.time.Duration;
+import java.time.Instant;
 import java.util.Optional;
+import java.util.concurrent.atomic.AtomicReference;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.atLeast;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
@@ -55,6 +60,7 @@ class OnPremiseBootstrapTest {
     private final KeycloakAdminAccess adminAccess = mock(KeycloakAdminAccess.class);
     private final BootstrapCredentialsSource credentialsSource = mock(BootstrapCredentialsSource.class);
     private final ConfiguredLoginSecurity configuredLoginSecurity = mock(ConfiguredLoginSecurity.class);
+    private final Sleeper sleeper = mock(Sleeper.class);
 
     private final OnPremiseBootstrap bootstrap = new OnPremiseBootstrap();
 
@@ -96,6 +102,10 @@ class OnPremiseBootstrapTest {
         bootstrap.adminAccess = adminAccess;
         bootstrap.bootstrapCredentials = credentialsSource;
         bootstrap.configuredLoginSecurity = configuredLoginSecurity;
+        // a clock that never reaches the deadline, so the retry tests below do not need to simulate 2 minutes
+        // passing: only the "gives up" test replaces it with one that fast-forwards past it
+        bootstrap.clock = () -> Instant.EPOCH;
+        bootstrap.sleeper = sleeper;
     }
 
     @Test
@@ -139,7 +149,7 @@ class OnPremiseBootstrapTest {
     }
 
     @Test
-    void missingRealmWithoutBootstrapCredentialsFailsWithAMessageThatTellsWhatToDo() {
+    void missingRealmWithoutBootstrapCredentialsFailsWithAMessageThatTellsWhatToDo() throws InterruptedException {
         when(adminAccess.probe()).thenReturn(Probe.REALM_NOT_FOUND);
 
         IllegalStateException e = assertThrows(IllegalStateException.class, () -> bootstrap.onStart(null));
@@ -148,10 +158,11 @@ class OnPremiseBootstrapTest {
         assertTrue(e.getMessage().contains("KEYCLOAK_ADMIN_USER and KEYCLOAK_ADMIN_PASSWORD"), e.getMessage());
         verifyNoInteractions(realmBootstrap);
         verify(realmService, never()).grantConsoleAccess("acme");
+        verify(sleeper, never()).sleep(any());
     }
 
     @Test
-    void refusedClientFailsAndCallsNothingElse() {
+    void refusedClientFailsAndCallsNothingElse() throws InterruptedException {
         when(credentialsSource.read()).thenReturn(Optional.of(MASTER));
         when(adminAccess.probe()).thenReturn(Probe.UNAUTHORIZED);
 
@@ -160,6 +171,55 @@ class OnPremiseBootstrapTest {
         assertTrue(e.getMessage().contains("Keycloak refused the client 'orgkeep-admin' of realm 'acme'"), e.getMessage());
         assertTrue(!e.getMessage().contains("the-secret"), "no secret in the message");
         verifyNoInteractions(realmBootstrap, realmService);
+        verify(sleeper, never()).sleep(any());
+    }
+
+    // ---- Startup retry of the first probe (#37) ----
+
+    @Test
+    void unreachableProbeIsRetriedThenSucceeds() throws InterruptedException {
+        when(adminAccess.probe())
+                .thenThrow(new KeycloakUnreachableException("unreachable", new RuntimeException("connection refused")))
+                .thenThrow(new KeycloakUnreachableException("unreachable", new RuntimeException("connection refused")))
+                .thenReturn(Probe.OK);
+        when(realmService.exists("acme")).thenReturn(true);
+
+        bootstrap.onStart(null);
+
+        verify(realmService).ensureDefaults("acme");
+        verify(realmService).grantConsoleAccess("acme");
+        verify(sleeper, atLeast(2)).sleep(any());
+        verifyNoInteractions(realmBootstrap);
+    }
+
+    @Test
+    void unreachableProbeGivesUpAfterTheDeadline() {
+        // every call to the clock jumps well past the retry window: the loop gives up on the first retry
+        AtomicReference<Instant> time = new AtomicReference<>(Instant.EPOCH);
+        bootstrap.clock = () -> time.getAndUpdate(t -> t.plus(Duration.ofMinutes(5)));
+        KeycloakUnreachableException unreachable = new KeycloakUnreachableException(
+                "Cannot get a token from Keycloak at http://keycloak:8080", new RuntimeException("connection refused"));
+        when(adminAccess.probe()).thenThrow(unreachable);
+
+        KeycloakUnreachableException e = assertThrows(KeycloakUnreachableException.class, () -> bootstrap.onStart(null));
+
+        assertTrue(e.getMessage().contains("Cannot get a token from Keycloak"), e.getMessage());
+        assertTrue(e.getMessage().contains("gave up after retrying"), e.getMessage());
+        verifyNoInteractions(realmBootstrap, realmService);
+    }
+
+    @Test
+    void unreachableOnTheSafetyNetProbeIsNotRetried() throws InterruptedException {
+        when(credentialsSource.read()).thenReturn(Optional.of(MASTER));
+        when(adminAccess.probe())
+                .thenReturn(Probe.REALM_NOT_FOUND)
+                .thenThrow(new KeycloakUnreachableException("second probe failed", new RuntimeException("boom")));
+
+        assertThrows(KeycloakUnreachableException.class, () -> bootstrap.onStart(null));
+
+        verify(realmBootstrap).createWithBootstrapAdmin(any(CreateRealmRequest.class),
+                eq(new AdminClient("orgkeep-admin", "the-secret")), eq(MASTER));
+        verify(sleeper, never()).sleep(any());
     }
 
     // the runtime client is an admin of master (tests): the token works, only the realm is missing

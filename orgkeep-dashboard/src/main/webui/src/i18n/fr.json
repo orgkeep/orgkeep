@@ -814,9 +814,9 @@
     },
     "theme": {
       "title": "Thème de login",
-      "description": "Montré sur les pages de login de Keycloak pour le dashboard seulement. Les applications de votre realm et les organisations gardent le thème propre à Keycloak.",
+      "description": "Montré sur les pages de login de Keycloak à tous les membres de toutes les organisations, quand ils se connectent à vos applications.",
       "select": "Thème",
-      "default": "Celui de Keycloak",
+      "default": "Le thème du realm (celui de Keycloak par défaut)",
       "loadError": "Impossible de charger le thème de login",
       "installedLoadError": "Impossible de charger la liste des thèmes installés"
     }

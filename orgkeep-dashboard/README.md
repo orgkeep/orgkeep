@@ -11,7 +11,8 @@ tokens, as with the core alone.
 To try it without building anything: the demo stack of
 [orgkeep-examples](https://github.com/orgkeep/orgkeep-examples) (`docker compose up`, then http://localhost:8284).
 
-> **Status: early preview (0.x).** Orgkeep is ready to be tried, not yet to run in production. Feedback is welcome
+> **Status: early preview (0.x).** Orgkeep is ready to be tried, including in production behind a reverse proxy
+> (see the [production deployment guide](https://orgkeep.org/docs/latest/deploy/production/)). Feedback is welcome
 > in the [issues](https://github.com/orgkeep/orgkeep/issues). No upgrade path between 0.x versions, and known
 > limitations: see the [status](../README.md).
 
@@ -50,7 +51,11 @@ mvn package -Pdocker -pl orgkeep-dashboard -am        # ghcr.io/orgkeep/orgkeep:
 ```
 
 The application listens on port **8284** (`QUARKUS_HTTP_PORT` to change it): the dashboard on `/`, the API on
-`/api`, Swagger UI on `/q/swagger-ui` when enabled.
+`/api`, Swagger UI on `/q/swagger-ui` when enabled, plus **9000** for the health probes (`/q/health/live`,
+`/q/health/ready`, `/q/health/started`).
+
+For a real deployment (reverse proxy, secrets, health probes, settings to never carry over from a demo), see
+[Production deployment](https://orgkeep.org/docs/latest/deploy/production/).
 
 ## Configuration
 

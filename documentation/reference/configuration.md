@@ -15,6 +15,9 @@ At the first startup, Orgkeep creates the realm, its owner (who changes the pass
 client of the realm and the default catalog `products`. At every startup, it adds what is missing, so an existing realm
 is completed, never reset.
 
+See [Production deployment](../deploy/production/) for running Orgkeep behind a reverse proxy: forwarded headers,
+secrets, health probes and the settings below that must never reach a real deployment.
+
 ## Keycloak
 
 | Variable | Default | What |
@@ -148,6 +151,11 @@ Read by the core even without the dashboard, since the core manages the realm.
 | `ORGKEEP_SWAGGER_UI_LOGIN` | `false` | Login with a username and a password in Swagger UI, instead of pasting a token |
 | `ORGKEEP_SWAGGER_UI_AUTH_SERVER_URL` | the realm under `ORGKEEP_KEYCLOAK_PUBLIC_URL` | The realm as the browser sees it, for this login |
 | `ORGKEEP_DEMO_ENABLED` | `false` | Creates the demo organisation, accounts and catalogs (fixed passwords: never in production) |
+
+`ORGKEEP_DEMO_ENABLED`, `ORGKEEP_SWAGGER_UI_LOGIN` and an `ORGKEEP_LOGIN_PASSWORD_MIN_LENGTH` below `8` must never
+reach a real deployment (see [Production deployment](../deploy/production/)). With the dashboard's public URL set to
+`https`, Orgkeep warns at startup about each of these it finds; a core-only deployment (no dashboard URL) is not
+covered by that warning.
 
 Any other [Quarkus setting](https://quarkus.io/guides/all-config) works the same way (`QUARKUS_LOG_LEVEL`...).
 

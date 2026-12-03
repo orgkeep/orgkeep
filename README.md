@@ -17,7 +17,8 @@ To try it without building anything: the demo stack of
 [orgkeep-examples](https://github.com/orgkeep/orgkeep-examples) (`docker compose up`, then http://localhost:8284), or the
 [getting started guide](https://orgkeep.org/docs/latest/getting-started/).
 
-> **Status: early preview (0.x).** Orgkeep is ready to be tried, not yet to run in production. Feedback is welcome
+> **Status: early preview (0.x).** Orgkeep is ready to be tried, including in production behind a reverse proxy
+> (see the [production deployment guide](https://orgkeep.org/docs/latest/deploy/production/)). Feedback is welcome
 > in the [issues](https://github.com/orgkeep/orgkeep/issues).
 > - No upgrade path between 0.x versions: a change of format applies to new objects only, and a realm may have to
 >   be created again.

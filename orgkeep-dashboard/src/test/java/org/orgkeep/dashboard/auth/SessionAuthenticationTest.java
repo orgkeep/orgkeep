@@ -79,6 +79,9 @@ class SessionAuthenticationTest {
     @ConfigProperty(name = "quarkus.oidc.auth-server-url")
     String realmUrl;
 
+    @ConfigProperty(name = "orgkeep.dashboard.url")
+    String dashboardUrl;
+
     @BeforeEach
     void prepare() {
         if (dataReady) {
@@ -188,6 +191,17 @@ class SessionAuthenticationTest {
         assertTrue(location.startsWith(realmUrl + "/protocol/openid-connect/auth"), location);
         assertTrue(location.contains("code_challenge="), location);
         assertTrue(location.contains("code_challenge_method=S256"), location);
+    }
+
+    // once logged in, a browser navigation back to /api/auth/login (e.g. a stale tab) returns to the front at the
+    // configured public URL (#37), not to uriInfo.getBaseUriBuilder() (the internal origin behind a proxy)
+    @Test
+    void loginAgainOnceAuthenticatedRedirectsToTheDashboardUrl() {
+        given().cookies(login(OWNER, OWNER_PASSWORD))
+                .redirects().follow(false)
+                .when().get("/api/auth/login")
+                .then().statusCode(303)
+                .header("Location", dashboardUrl + "/");
     }
 
     @Test

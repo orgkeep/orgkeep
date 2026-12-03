@@ -811,6 +811,14 @@
         "message": "Every organisation's members and service accounts lose this claim at their next token, realm-wide, with one click. You can expose the key again later if needed.",
         "button": "Stop exposing"
       }
+    },
+    "theme": {
+      "title": "Login theme",
+      "description": "Shown on Keycloak's login pages for the dashboard only. The applications of your realm and the organisations keep Keycloak's own theme.",
+      "select": "Theme",
+      "default": "Keycloak's default",
+      "loadError": "Could not load the login theme",
+      "installedLoadError": "Could not load the list of installed themes"
     }
   },
   "smtp": {

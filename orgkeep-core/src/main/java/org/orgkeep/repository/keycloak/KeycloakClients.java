@@ -153,6 +153,16 @@ public class KeycloakClients {
         keycloak.realm(realm).clients().get(clientUuid).update(client);
     }
 
+    /**
+     * Current "login theme" attribute of the client, empty when none is set (Keycloak's own theme, or the realm's,
+     * applies).
+     */
+    public Optional<String> loginTheme(String realm, String clientUuid) {
+        Map<String, String> attributes = get(realm, clientUuid).getAttributes();
+        return attributes == null ? Optional.empty() : Optional.ofNullable(attributes.get(LOGIN_THEME))
+                .filter(theme -> !theme.isBlank());
+    }
+
     /** "Login theme" of the settings of the client in the console: replaces the theme of the realm for its logins. */
     public void setLoginTheme(String realm, String clientUuid, String theme) {
         ClientRepresentation client = get(realm, clientUuid);

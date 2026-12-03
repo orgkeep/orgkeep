@@ -9,6 +9,7 @@ import {
   Loader,
   MultiSelect,
   Paper,
+  Select,
   Stack,
   Switch,
   Table,
@@ -35,6 +36,7 @@ import {
   useUpdateServiceAccountDefaults,
   useUpdateOrgkeepApiClient,
 } from '../api/loginClient';
+import { useDashboardTheme, useInstalledLoginThemes, useUpdateDashboardTheme } from '../api/loginTheme';
 import ConfirmModal from '../components/ConfirmModal';
 import CopyValue from '../components/CopyValue';
 
@@ -69,6 +71,7 @@ export default function LoginClientPage() {
       <SettingsForm client={client} />
       <LightweightTokensSection client={client} />
       <AttributesSection />
+      <LoginThemeSection />
       <ServiceAccountDefaultsSection />
       <OrgkeepApiClientSection />
     </Stack>
@@ -396,6 +399,60 @@ function AttributesSection() {
         onConfirm={() => keyToRemove && removeKey(keyToRemove)}
         onClose={closeConfirmModal}
       />
+    </Paper>
+  );
+}
+
+// The login theme Keycloak shows for the dashboard client only (white label: the applications of the realm and the
+// organisations keep Keycloak's own theme). A plain picklist of the themes installed on this Keycloak server, saved
+// at once (no confirmation: changing the theme breaks nothing). Loaded on its own: the page works without it.
+function LoginThemeSection() {
+  const { t } = useTranslation();
+  const { data: installed, error: installedError } = useInstalledLoginThemes();
+  const { data: dashboardTheme, error } = useDashboardTheme();
+  const update = useUpdateDashboardTheme();
+
+  const options = (installed ?? []).map((name) => ({ value: name, label: name }));
+  // a theme set outside the installed list (manually, or no longer installed) still shows as itself instead of
+  // falling back to the placeholder
+  if (dashboardTheme?.theme && !options.some((option) => option.value === dashboardTheme.theme)) {
+    options.push({ value: dashboardTheme.theme, label: dashboardTheme.theme });
+  }
+
+  return (
+    <Paper withBorder p="md">
+      <Stack gap="xs">
+        <Text fw={600}>{t('loginClient.theme.title')}</Text>
+        <Text size="sm" c="dimmed">
+          {t('loginClient.theme.description')}
+        </Text>
+        {installedError && (
+          <Alert color="red" title={t('loginClient.theme.installedLoadError')}>
+            {installedError.message}
+          </Alert>
+        )}
+        {error && (
+          <Alert color="red" title={t('loginClient.theme.loadError')}>
+            {error.message}
+          </Alert>
+        )}
+        {dashboardTheme && (
+          <Select
+            label={t('loginClient.theme.select')}
+            placeholder={t('loginClient.theme.default')}
+            data={options}
+            value={dashboardTheme.theme}
+            disabled={update.isPending}
+            allowDeselect={false}
+            onChange={(value) => value && update.mutate({ theme: value })}
+          />
+        )}
+        {update.error && (
+          <Alert color="red" title={t('common.failed')}>
+            {update.error.message}
+          </Alert>
+        )}
+      </Stack>
     </Paper>
   );
 }

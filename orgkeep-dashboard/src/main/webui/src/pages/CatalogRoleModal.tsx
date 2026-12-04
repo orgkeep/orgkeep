@@ -77,6 +77,10 @@ export default function CatalogRoleModal({ catalog, opened, onClose, current, on
       opened={opened}
       onClose={close}
       title={current ? t('catalogRoleForm.editTitle', { role: current.name }) : t('catalogRoleForm.createTitle')}
+      // only Cancel or a successful submit should close this: outside click, Escape and the X button would discard the input
+      closeOnClickOutside={false}
+      closeOnEscape={false}
+      withCloseButton={false}
     >
       <form onSubmit={submit}>
         <Stack>

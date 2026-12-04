@@ -76,6 +76,10 @@ export default function ServiceAccountModal({ org, opened, onClose, catalogs, cu
       opened={opened}
       onClose={close}
       title={current ? t('serviceAccounts.form.editTitle', { name: current.name }) : t('serviceAccounts.form.createTitle', { org })}
+      // only Cancel or a successful submit should close this: outside click, Escape and the X button would discard the input
+      closeOnClickOutside={false}
+      closeOnEscape={false}
+      withCloseButton={false}
     >
       <form onSubmit={submit}>
         <Stack>

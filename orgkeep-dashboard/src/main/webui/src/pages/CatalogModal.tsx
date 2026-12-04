@@ -74,6 +74,10 @@ export default function CatalogModal({ opened, onClose, current, onSaved }: Cata
       opened={opened}
       onClose={close}
       title={current ? t('catalogForm.editTitle', { catalog: current.name }) : t('catalogForm.createTitle')}
+      // only Cancel or a successful submit should close this: outside click, Escape and the X button would discard the input
+      closeOnClickOutside={false}
+      closeOnEscape={false}
+      withCloseButton={false}
     >
       <form onSubmit={submit}>
         <Stack>

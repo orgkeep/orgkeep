@@ -215,6 +215,10 @@ export default function GrantProductModal({ org, team, opened, onClose, availabl
           ? t('team.grant.editTitle', { product: productKey(current.catalog, current.product), team })
           : t('team.grant.title', { team })
       }
+      // only Cancel or a successful submit should close this: outside click, Escape and the X button would discard the input
+      closeOnClickOutside={false}
+      closeOnEscape={false}
+      withCloseButton={false}
     >
       <form onSubmit={submit}>
         <Stack>

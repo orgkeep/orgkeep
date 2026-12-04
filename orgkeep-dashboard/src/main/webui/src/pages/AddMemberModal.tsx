@@ -46,7 +46,15 @@ export default function AddMemberModal({ org, opened, onClose }: AddMemberModalP
   });
 
   return (
-    <Modal opened={opened} onClose={close} title={t('members.form.title', { org })}>
+    <Modal
+      opened={opened}
+      onClose={close}
+      title={t('members.form.title', { org })}
+      // only Cancel or a successful submit should close this: outside click, Escape and the X button would discard the input
+      closeOnClickOutside={false}
+      closeOnEscape={false}
+      withCloseButton={false}
+    >
       <form onSubmit={submit}>
         <Stack>
           <TextInput label={t('members.form.email')} withAsterisk {...form.getInputProps('email')} />

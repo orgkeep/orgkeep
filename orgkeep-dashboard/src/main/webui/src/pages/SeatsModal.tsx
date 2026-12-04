@@ -47,7 +47,15 @@ export default function SeatsModal({ org, seats, opened, onClose }: SeatsModalPr
   });
 
   return (
-    <Modal opened={opened} onClose={close} title={t('orgDetail.seats.editTitle', { org })}>
+    <Modal
+      opened={opened}
+      onClose={close}
+      title={t('orgDetail.seats.editTitle', { org })}
+      // only Cancel or a successful submit should close this: outside click, Escape and the X button would discard the input
+      closeOnClickOutside={false}
+      closeOnEscape={false}
+      withCloseButton={false}
+    >
       <form onSubmit={submit}>
         <Stack>
           <NumberInput

@@ -88,7 +88,16 @@ export default function CreateOrganisationModal({ opened, onClose }: CreateOrgan
   });
 
   return (
-    <Modal opened={opened} onClose={close} title={t('organisations.create.title')} size="lg">
+    <Modal
+      opened={opened}
+      onClose={close}
+      title={t('organisations.create.title')}
+      size="lg"
+      // only Cancel or a successful submit should close this: outside click, Escape and the X button would discard the input
+      closeOnClickOutside={false}
+      closeOnEscape={false}
+      withCloseButton={false}
+    >
       <form onSubmit={submit}>
         <Stack>
           <TextInput

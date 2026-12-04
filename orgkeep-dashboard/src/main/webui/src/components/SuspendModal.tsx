@@ -46,6 +46,10 @@ export default function SuspendModal({ opened, onClose, target, currentReason, p
       opened={opened}
       onClose={close}
       title={editing ? t('suspension.suspend.editTitle', { target }) : t('suspension.suspend.title', { target })}
+      // only Cancel or a successful submit should close this: outside click, Escape and the X button would discard the input
+      closeOnClickOutside={false}
+      closeOnEscape={false}
+      withCloseButton={false}
     >
       <form onSubmit={submit}>
         <Stack>

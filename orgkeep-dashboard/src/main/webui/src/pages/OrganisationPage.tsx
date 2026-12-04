@@ -731,6 +731,10 @@ function TransferOwnershipModal({ org, owner, onClose }: { org: string; owner: O
       opened={owner !== null}
       onClose={close}
       title={t('orgDetail.members.transferOwnership.title', { member: owner ? personName(owner) : '' })}
+      // only Cancel or a successful submit should close this: outside click, Escape and the X button would discard the input
+      closeOnClickOutside={false}
+      closeOnEscape={false}
+      withCloseButton={false}
     >
       <Stack>
         <Text>{t('orgDetail.members.transferOwnership.message', { member: owner ? personName(owner) : '' })}</Text>

@@ -1,5 +1,6 @@
 package org.orgkeep.dashboard.auth;
 
+import io.quarkus.arc.Unremovable;
 import io.quarkus.credentials.CredentialsProvider;
 import io.quarkus.oidc.OIDCException;
 import jakarta.enterprise.context.ApplicationScoped;
@@ -26,6 +27,7 @@ import java.util.Map;
 @ApplicationScoped
 @RequiredArgsConstructor
 @Named("orgkeep-dashboard")
+@Unremovable
 public class DashboardSecretProvider implements CredentialsProvider {
     /** quarkus.oidc.dashboard.credentials.client-secret.provider.key */
     static final String KEY = "secret";

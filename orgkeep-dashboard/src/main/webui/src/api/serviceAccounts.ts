@@ -129,7 +129,7 @@ export function useOrgCatalogs(org: string) {
 function useInvalidate(org: string) {
   const queryClient = useQueryClient();
   return () => {
-    queryClient.invalidateQueries({ queryKey: [TEAMS_KEY, org] });
+    void queryClient.invalidateQueries({ queryKey: [TEAMS_KEY, org] });
     return queryClient.invalidateQueries({ queryKey: [SERVICE_ACCOUNTS_KEY, org] });
   };
 }
@@ -148,8 +148,8 @@ export function useCreateServiceAccount(org: string) {
   return useMutation({
     mutationFn: (request: CreateServiceAccountRequest) => postJson<ServiceAccountCreated>(serviceAccountsUrl(org), request),
     onSuccess: () => {
-      invalidate();
-      invalidateSeats();
+      void invalidate();
+      void invalidateSeats();
     },
   });
 }
@@ -210,8 +210,8 @@ export function useDeleteServiceAccount(org: string) {
   return useMutation({
     mutationFn: (name: string) => deleteRequest(serviceAccountUrl(org, name)),
     onSuccess: () => {
-      invalidate();
-      invalidateSeats();
+      void invalidate();
+      void invalidateSeats();
     },
   });
 }

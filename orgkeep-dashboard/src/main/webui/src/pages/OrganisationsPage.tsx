@@ -97,7 +97,7 @@ export default function OrganisationsPage() {
     lookup.mutate(accountId, {
       onSuccess: (found) => {
         setLookupValue('');
-        navigate(
+        void navigate(
           found.serviceAccount
             ? `/organisations/${found.organisation}/service-accounts/${found.serviceAccount}`
             : `/organisations/${found.organisation}?tab=members`,

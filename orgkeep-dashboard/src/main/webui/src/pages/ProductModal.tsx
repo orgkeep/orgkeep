@@ -152,6 +152,10 @@ export default function ProductModal({ catalog, opened, onClose, current, onSave
           ? t('productForm.editTitle', { product: `${catalog}/${current.name}` })
           : t('productForm.createTitle', { catalog })
       }
+      // only Cancel or a successful submit should close this: outside click, Escape and the X button would discard the input
+      closeOnClickOutside={false}
+      closeOnEscape={false}
+      withCloseButton={false}
     >
       <form onSubmit={submit}>
         <Stack>

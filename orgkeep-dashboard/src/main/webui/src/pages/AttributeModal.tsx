@@ -43,6 +43,10 @@ export default function AttributeModal({ org, opened, onClose, attribute }: Attr
           ? t('orgDetail.attributes.modal.editTitle', { key: attribute?.key })
           : t('orgDetail.attributes.modal.addTitle', { org })
       }
+      // only Cancel or a successful submit should close this: outside click, Escape and the X button would discard the input
+      closeOnClickOutside={false}
+      closeOnEscape={false}
+      withCloseButton={false}
     >
       <form onSubmit={submit}>
         <Stack>

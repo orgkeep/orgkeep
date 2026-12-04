@@ -40,7 +40,15 @@ export default function CreateTeamModal({ org, opened, onClose, onCreated }: Cre
   });
 
   return (
-    <Modal opened={opened} onClose={close} title={t('teams.form.title', { org })}>
+    <Modal
+      opened={opened}
+      onClose={close}
+      title={t('teams.form.title', { org })}
+      // only Cancel or a successful submit should close this: outside click, Escape and the X button would discard the input
+      closeOnClickOutside={false}
+      closeOnEscape={false}
+      withCloseButton={false}
+    >
       <form onSubmit={submit}>
         <Stack>
           <TextInput

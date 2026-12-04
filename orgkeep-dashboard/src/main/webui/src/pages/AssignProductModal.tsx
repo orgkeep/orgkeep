@@ -183,6 +183,10 @@ export default function AssignProductModal({ org, opened, onClose, products, ass
           ? t('orgDetail.assign.editTitle', { product: productKey(current.catalog, current.product) })
           : t('orgDetail.assign.title', { org })
       }
+      // only Cancel or a successful submit should close this: outside click, Escape and the X button would discard the input
+      closeOnClickOutside={false}
+      closeOnEscape={false}
+      withCloseButton={false}
     >
       <form onSubmit={submit}>
         <Stack>

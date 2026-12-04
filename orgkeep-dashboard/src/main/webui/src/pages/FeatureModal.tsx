@@ -57,6 +57,10 @@ export default function FeatureModal({ catalog, product, opened, onClose, curren
       title={
         current ? t('productDetail.features.editTitle', { feature: current.name }) : t('productDetail.features.addTitle')
       }
+      // only Cancel or a successful submit should close this: outside click, Escape and the X button would discard the input
+      closeOnClickOutside={false}
+      closeOnEscape={false}
+      withCloseButton={false}
     >
       <form onSubmit={submit}>
         <Stack>

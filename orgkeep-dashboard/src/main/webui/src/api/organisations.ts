@@ -341,7 +341,7 @@ function membersUrl(org: string): string {
 function useInvalidateMembers(org: string) {
   const queryClient = useQueryClient();
   return () => {
-    queryClient.invalidateQueries({ queryKey: ['teams', org] });
+    void queryClient.invalidateQueries({ queryKey: ['teams', org] });
     return queryClient.invalidateQueries({ queryKey: [ORGANISATIONS_KEY] });
   };
 }
@@ -359,8 +359,8 @@ export function useAddOrgMember(org: string) {
   return useMutation({
     mutationFn: (request: AddMemberRequest) => postJson<OrgMember>(membersUrl(org), request),
     onSuccess: () => {
-      invalidate();
-      invalidateSeats();
+      void invalidate();
+      void invalidateSeats();
     },
   });
 }
@@ -380,8 +380,8 @@ export function useRemoveOrgMember(org: string) {
   return useMutation({
     mutationFn: (userId: string) => deleteRequest(`${membersUrl(org)}/${encodeURIComponent(userId)}`),
     onSuccess: () => {
-      invalidate();
-      invalidateSeats();
+      void invalidate();
+      void invalidateSeats();
     },
   });
 }
@@ -526,9 +526,9 @@ export function useAssignProduct(org: string) {
       putJson<OrgProduct>(assignmentUrl(org, catalog, product), request),
     // the product list counts its organisations (orgCount): refresh it too
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['products'] });
+      void queryClient.invalidateQueries({ queryKey: ['products'] });
       // the core also changes the service accounts of the org (default catalogs) and the catalogs it offers
-      queryClient.invalidateQueries({ queryKey: [SERVICE_ACCOUNTS_KEY, org] });
+      void queryClient.invalidateQueries({ queryKey: [SERVICE_ACCOUNTS_KEY, org] });
       return queryClient.invalidateQueries({ queryKey: [ORGANISATIONS_KEY] });
     },
   });
@@ -540,9 +540,9 @@ export function useUnassignProduct(org: string) {
     mutationFn: ({ catalog, product }: { catalog: string; product: string }) =>
       deleteRequest(assignmentUrl(org, catalog, product)),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['products'] });
+      void queryClient.invalidateQueries({ queryKey: ['products'] });
       // the core also changes the service accounts of the org (default catalogs) and the catalogs it offers
-      queryClient.invalidateQueries({ queryKey: [SERVICE_ACCOUNTS_KEY, org] });
+      void queryClient.invalidateQueries({ queryKey: [SERVICE_ACCOUNTS_KEY, org] });
       return queryClient.invalidateQueries({ queryKey: [ORGANISATIONS_KEY] });
     },
   });

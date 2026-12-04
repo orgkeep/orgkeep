@@ -21,7 +21,8 @@ function browserLanguage(): string {
   return preferred.find((lang) => supportedLanguages.includes(lang)) ?? 'en';
 }
 
-i18n
+// fire-and-forget: resources are bundled and initAsync is false, so init() resolves immediately
+void i18n
   // makes i18n available to the useTranslation() hook in every component
   .use(initReactI18next)
   .init({

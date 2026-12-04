@@ -137,8 +137,8 @@ export function useGrantableRoles(org: string) {
 function useInvalidateTeams(org: string) {
   const queryClient = useQueryClient();
   return () => {
-    queryClient.invalidateQueries({ queryKey: [SERVICE_ACCOUNTS_KEY, org] });
-    queryClient.invalidateQueries({ queryKey: [ORGANISATIONS_KEY, 'detail', org, 'members'] });
+    void queryClient.invalidateQueries({ queryKey: [SERVICE_ACCOUNTS_KEY, org] });
+    void queryClient.invalidateQueries({ queryKey: [ORGANISATIONS_KEY, 'detail', org, 'members'] });
     return queryClient.invalidateQueries({ queryKey: [TEAMS_KEY, org] });
   };
 }

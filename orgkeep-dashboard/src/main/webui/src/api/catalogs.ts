@@ -67,7 +67,7 @@ function productUrl(catalog: string, product: string): string {
 // A change on a catalog or a product also changes what the other screens show: the product filter of the
 // organisations and the products of an organisation read ['products'] (api/products.ts).
 function refreshCatalogs(queryClient: ReturnType<typeof useQueryClient>) {
-  queryClient.invalidateQueries({ queryKey: ['products'] });
+  void queryClient.invalidateQueries({ queryKey: ['products'] });
   return queryClient.invalidateQueries({ queryKey: [CATALOGS_KEY] });
 }
 
@@ -215,7 +215,7 @@ function roleUrl(catalog: string, role: string): string {
 
 // A change of a role also changes the teams: a role made reserved leaves them, a deleted one too
 function refreshRoles(queryClient: ReturnType<typeof useQueryClient>) {
-  queryClient.invalidateQueries({ queryKey: ['teams'] });
+  void queryClient.invalidateQueries({ queryKey: ['teams'] });
   return refreshCatalogs(queryClient);
 }
 
@@ -309,7 +309,7 @@ export function useDeleteFeature(catalog: string, product: string) {
     mutationFn: (feature: string) => deleteRequest(featureUrl(catalog, product, feature)),
     onSuccess: () => {
       // the bought features of the organisations changed too
-      queryClient.invalidateQueries({ queryKey: ['organisations'] });
+      void queryClient.invalidateQueries({ queryKey: ['organisations'] });
       return refreshCatalogs(queryClient);
     },
   });

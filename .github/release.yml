@@ -1,6 +1,9 @@
 # How GitHub sorts the notes it generates for a release (the pull requests merged since the previous tag), by the
 # labels of the pull requests. A pull request goes in the first category that matches.
 changelog:
+  exclude:
+    # checked before the categories below: a pull request with this label never appears in the notes
+    labels: [no-changelog]
   categories:
     - title: API (orgkeep-core)
       labels: [core]

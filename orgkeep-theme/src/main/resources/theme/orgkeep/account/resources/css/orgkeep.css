@@ -4,6 +4,8 @@
     --orgkeep-primary: #228be6;
     --orgkeep-primary-hover: #1c7ed6;
     --orgkeep-border: #dee2e6;
+    --orgkeep-masthead: #ffffff;
+    --orgkeep-masthead-text: #212529;
     --orgkeep-font: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
 
     --pf-v5-global--primary-color--100: var(--orgkeep-primary);
@@ -14,13 +16,27 @@
     --pf-v5-global--FontFamily--heading: var(--orgkeep-font);
 }
 
-/* white header, like the AppLayout of the dashboard: the banner has dark text */
+/* dark set (Mantine's dark palette), when the OS prefers dark: Keycloak adds this class on <html> */
+.pf-v5-theme-dark {
+    --orgkeep-border: #424242;
+    --orgkeep-masthead: #242424;
+    --orgkeep-masthead-text: #c9c9c9;
+}
+
+/* header like the AppLayout of the dashboard: white with the light banner, dark with the dark one */
 .pf-v5-c-masthead {
-    --pf-v5-c-masthead--BackgroundColor: #ffffff;
+    --pf-v5-c-masthead--BackgroundColor: var(--orgkeep-masthead);
     border-bottom: 1px solid var(--orgkeep-border);
 }
 
 .pf-v5-c-masthead .pf-v5-c-button.pf-m-plain,
 .pf-v5-c-masthead .pf-v5-c-menu-toggle {
-    color: #212529;
+    color: var(--orgkeep-masthead-text);
+}
+
+/* the logo of the header: the dark banner (off-white "Org") instead of the one of theme.properties.
+   content: url() on an <img> replaces the picture. */
+.pf-v5-theme-dark .pf-v5-c-masthead__brand img,
+.pf-v5-theme-dark .pf-v5-c-brand {
+    content: url("../img/banner-dark.png");
 }

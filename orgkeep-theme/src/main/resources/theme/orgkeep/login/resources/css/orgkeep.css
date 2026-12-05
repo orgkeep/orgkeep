@@ -1,5 +1,5 @@
 /*
- * Orgkeep look on top of keycloak.v2 (PatternFly 5): the login card of the dashboard (white page, centered card,
+ * Orgkeep look on top of keycloak.v2 (PatternFly 5): the login card of the dashboard (page and card in light or dark like the OS, centered card,
  * logo on top, Mantine colors). Only CSS, the templates of Keycloak are kept: nothing to port at each upgrade.
  */
 
@@ -8,6 +8,10 @@
     --orgkeep-primary: #228be6;
     --orgkeep-primary-hover: #1c7ed6;
     --orgkeep-text: #000000;
+    --orgkeep-page: #ffffff;
+    --orgkeep-card: #ffffff;
+    --orgkeep-card-shadow: 0 1px 3px rgba(0, 0, 0, 0.05), 0 1px 2px rgba(0, 0, 0, 0.1);
+    --orgkeep-logo: url("../img/logo-light.png");
     --orgkeep-dimmed: #868e96;
     --orgkeep-border: #dee2e6;
     --orgkeep-input-border: #ced4da;
@@ -23,10 +27,23 @@
     --pf-v5-global--FontFamily--heading: var(--orgkeep-font);
 }
 
-/* --- Page: white, the card in the middle (Center h="100vh" in the dashboard) --- */
+/* Dark set: Mantine's dark palette, so the card matches the dark dashboard. Keycloak puts the class on <html>
+   when the OS prefers dark (darkMode=true in theme.properties). */
+.pf-v5-theme-dark {
+    --orgkeep-text: #c9c9c9;
+    --orgkeep-dimmed: #828282;
+    --orgkeep-border: #424242;
+    --orgkeep-input-border: #424242;
+    --orgkeep-page: #242424;
+    --orgkeep-card: #2e2e2e;
+    --orgkeep-card-shadow: 0 1px 3px rgba(0, 0, 0, 0.4);
+    --orgkeep-logo: url("../img/logo-dark.png");
+}
+
+/* --- Page: light or dark like the OS, the card in the middle (Center h="100vh" in the dashboard) --- */
 
 .login-pf body {
-    background: #ffffff;
+    background: var(--orgkeep-page);
     font-family: var(--orgkeep-font);
 }
 
@@ -54,10 +71,10 @@
 /* --- Card (Paper withBorder shadow="sm" radius="md" p="xl") --- */
 
 .pf-v5-c-login__main {
-    background: #ffffff;
+    background: var(--orgkeep-card);
     border: 1px solid var(--orgkeep-border);
     border-radius: 8px;
-    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05), 0 1px 2px rgba(0, 0, 0, 0.1);
+    box-shadow: var(--orgkeep-card-shadow);
     padding: 32px;
     margin: 0;
 }
@@ -67,7 +84,7 @@
     content: "";
     display: block;
     height: 150px;
-    background: url("../img/logo.png") no-repeat center / contain;
+    background: var(--orgkeep-logo) no-repeat center / contain;
     margin-bottom: 16px;
 }
 

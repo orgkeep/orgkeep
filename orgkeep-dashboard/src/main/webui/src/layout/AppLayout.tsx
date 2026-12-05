@@ -5,7 +5,8 @@ import { useTranslation } from 'react-i18next';
 import { Link, useLocation } from 'react-router';
 import type { CurrentUser } from '../api/currentUser';
 import { buildMenu } from './menu';
-import banner from '../assets/orgkeep-banner.png';
+import bannerLight from '../assets/banner-light.png';
+import bannerDark from '../assets/banner-dark.png';
 import {useServerInfo} from "../api/serverInfo";
 
 interface AppLayoutProps {
@@ -46,7 +47,9 @@ export default function AppLayout({ user, children }: AppLayoutProps) {
           <Group>
             <Burger opened={menuOpened} onClick={toggleMenu} hiddenFrom="sm" size="sm" />
             <Link to="/">
-              <Image src={banner} alt="Orgkeep" h={44} w="auto"/>
+              {/* two images, one hidden by CSS according to the colour scheme: no flash, no JavaScript */}
+              <Image src={bannerLight} alt="Orgkeep" h={44} w="auto" darkHidden />
+              <Image src={bannerDark} alt="Orgkeep" h={44} w="auto" lightHidden />
             </Link>
           </Group>
           <Group>

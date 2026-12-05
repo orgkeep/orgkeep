@@ -4,7 +4,7 @@ import './i18n';
 
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
-import { MantineProvider } from '@mantine/core';
+import { MantineProvider, type MantineColorSchemeManager } from '@mantine/core';
 import { MutationCache, QueryCache, QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { BrowserRouter } from 'react-router';
 import { SessionExpiredError } from './api/http';
@@ -17,6 +17,17 @@ function onApiError(error: Error) {
     window.location.assign('/api/auth/login');
   }
 }
+
+// The colour scheme always follows the OS (prefers-color-scheme), nothing is stored. By default Mantine keeps the
+// choice in localStorage, which would win over the OS: this manager remembers nothing, so there is never a stale value.
+// With defaultColorScheme="auto" Mantine listens to the OS and switches live.
+const osColorSchemeManager: MantineColorSchemeManager = {
+  get: (defaultValue) => defaultValue,
+  set: () => {},
+  subscribe: () => {},
+  unsubscribe: () => {},
+  clear: () => {},
+};
 
 // Entry point: wires the "application context" once, a bit like a Spring @Configuration.
 // MantineProvider gives the UI theme, QueryClientProvider gives the API cache to every component,
@@ -33,7 +44,7 @@ const queryClient = new QueryClient({
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    <MantineProvider>
+    <MantineProvider defaultColorScheme="auto" colorSchemeManager={osColorSchemeManager}>
       <QueryClientProvider client={queryClient}>
         <BrowserRouter>
           <App />

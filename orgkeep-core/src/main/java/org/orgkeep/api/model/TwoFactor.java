@@ -14,6 +14,9 @@ public final class TwoFactor {
     /** Realm attribute, "true" when the realm owner imposes the second factor on every organisation. Absent means off. */
     public static final String ALL_ORGS_ATTRIBUTE = "two-factor-all-organisations";
 
+    /** The type of Keycloak's one-time password credentials (TOTP and HOTP). */
+    public static final String OTP_CREDENTIAL = "otp";
+
     /** Who changed a policy, in the events. */
     public static final String SOURCE_ORG_ADMIN = "ORG_ADMIN";
     public static final String SOURCE_REALM_OWNER = "REALM_OWNER";

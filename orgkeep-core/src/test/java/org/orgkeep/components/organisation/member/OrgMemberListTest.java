@@ -233,6 +233,39 @@ class OrgMemberListTest {
     }
 
     @Test
+    void twoFactorShowsWhoHasAnAuthenticatorInEveryListPath() throws Exception {
+        String realm = testRealm.name();
+        String ownerId = orgService.create(realm,
+                new CreateOrgRequest(ORG, Set.of(), "owner@it-list-org.test", "changeme", "Olivia", "Owner")).ownerId();
+        String claireId = memberService.add(realm, ORG, new AddMemberRequest("claire@it-list-org.test", "Claire", "Test")).id();
+        String bobId = memberService.add(realm, ORG, new AddMemberRequest("bob@it-list-org.test", "Bob", "Test")).id();
+        userGroupService.create(realm, ORG, new CreateUserGroupRequest("sales"));
+        userGroupService.addMember(realm, ORG, "sales", claireId);
+        userGroupService.addMember(realm, ORG, "sales", bobId);
+        var claire = testRealm.resource().users().get(claireId).toRepresentation();
+        var otp = new org.keycloak.representations.idm.CredentialRepresentation();
+        otp.setType("otp");
+        otp.setUserLabel("Authenticator");
+        otp.setSecretData("{\"value\":\"abcdefghijklmnopqrst\"}");
+        otp.setCredentialData("{\"subType\":\"totp\",\"digits\":6,\"counter\":0,\"period\":30,\"algorithm\":\"HmacSHA1\"}");
+        claire.setCredentials(List.of(otp));
+        testRealm.resource().users().get(claireId).update(claire);
+
+        for (Page<OrgMember> page : List.of(
+                memberService.list(realm, ORG, null, null, 0, 100),
+                memberService.list(realm, ORG, "it-list-org", null, 0, 100),
+                memberService.list(realm, ORG, null, "sales", 0, 100))) {
+            java.util.Map<String, Boolean> twoFactor = page.items().stream()
+                    .collect(java.util.stream.Collectors.toMap(OrgMember::id, OrgMember::twoFactor));
+            assertEquals(Boolean.TRUE, twoFactor.get(claireId));
+            assertEquals(Boolean.FALSE, twoFactor.get(bobId));
+            if (twoFactor.containsKey(ownerId)) {
+                assertEquals(Boolean.FALSE, twoFactor.get(ownerId));
+            }
+        }
+    }
+
+    @Test
     void unknownTeamThrowsNotFound() {
         orgService.create(testRealm.name(), new CreateOrgRequest(ORG, Set.of(), null, null));
 

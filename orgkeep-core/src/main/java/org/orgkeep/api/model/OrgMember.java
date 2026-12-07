@@ -24,4 +24,5 @@ public record OrgMember(
     OrgRole role,
     Boolean invitationPending,
     Suspension suspension,
-    String accountId){ }
+    String accountId,
+    Boolean twoFactor){ }

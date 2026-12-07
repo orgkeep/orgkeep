@@ -19,7 +19,7 @@ public final class SuspensionViews {
             return member;
         }
         return new OrgMember(member.id(), member.username(), member.email(), member.firstName(), member.lastName(),
-                member.enabled(), member.role(), member.invitationPending(), hide(member.suspension()), null);
+                member.enabled(), member.role(), member.invitationPending(), hide(member.suspension()), null, member.twoFactor());
     }
 
     public static ServiceAccount forCaller(ServiceAccount serviceAccount, boolean realmOwner) {

@@ -22,7 +22,7 @@ class SuspensionViewsTest {
     void realmOwnerKeepsEverythingOfAMember() {
         Suspension suspension = new Suspension("reason", Instant.now(), "boss-id");
         OrgMember member = new OrgMember("u1", "bob", "bob@acme.test", "Bob", "Test", true, OrgRole.ORG_USER,
-                false, suspension, "C-42");
+                false, suspension, "C-42", true);
 
         assertSame(member, SuspensionViews.forCaller(member, true));
     }
@@ -31,7 +31,7 @@ class SuspensionViewsTest {
     void nonRealmOwnerLosesSuspendedByAndAccountIdOfAMember() {
         Suspension suspension = new Suspension("reason", Instant.now(), "boss-id");
         OrgMember member = new OrgMember("u1", "bob", "bob@acme.test", "Bob", "Test", true, OrgRole.ORG_USER,
-                false, suspension, "C-42");
+                false, suspension, "C-42", true);
 
         OrgMember seen = SuspensionViews.forCaller(member, false);
 
@@ -39,12 +39,13 @@ class SuspensionViewsTest {
         assertEquals(suspension.suspendedAt(), seen.suspension().suspendedAt());
         assertNull(seen.suspension().suspendedBy());
         assertNull(seen.accountId());
+        assertEquals(true, seen.twoFactor());
     }
 
     @Test
     void nonRealmOwnerLosesTheAccountIdOfAMemberWithNoSuspension() {
         OrgMember member = new OrgMember("u1", "bob", "bob@acme.test", "Bob", "Test", true, OrgRole.ORG_USER,
-                false, null, "C-42");
+                false, null, "C-42", true);
 
         OrgMember seen = SuspensionViews.forCaller(member, false);
 

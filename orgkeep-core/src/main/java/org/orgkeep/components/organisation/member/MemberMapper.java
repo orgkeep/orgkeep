@@ -47,12 +47,14 @@ public interface MemberMapper {
     // several sources: the user properties come from user, the other parameters fill the properties of the same name
     @Mapping(target = "suspension", expression = "java(SuspensionAttributes.toSuspension(user))")
     @Mapping(target = "accountId", expression = "java(user.firstAttribute(AccountIds.ATTRIBUTE))")
+    @Mapping(target = "twoFactor", expression = "java(user.isTotp())")
     OrgMember toOrgMember(UserRepresentation user, OrgRole role, Boolean invitationPending);
 
     /** Without the invitation status: for the owners of the organisation lists and details, where it is not shown. */
     @Mapping(target = "invitationPending", ignore = true)
     @Mapping(target = "suspension", expression = "java(SuspensionAttributes.toSuspension(user))")
     @Mapping(target = "accountId", expression = "java(user.firstAttribute(AccountIds.ATTRIBUTE))")
+    @Mapping(target = "twoFactor", expression = "java(user.isTotp())")
     OrgMember toOrgMember(UserRepresentation user, OrgRole role);
 
     /**

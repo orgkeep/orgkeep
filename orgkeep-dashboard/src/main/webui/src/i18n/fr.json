@@ -25,6 +25,7 @@
     "catalogs": "Catalogues",
     "loginClient": "Client de login",
     "smtp": "Serveur d'e-mails",
+    "twoFactor": "Double authentification",
     "organisation": "Organisation {{org}}",
     "members": "Membres",
     "teams": "Teams",
@@ -500,6 +501,14 @@
     "notInAudience": "Pas dans l'audience du token : {{catalogs}}. Les APIs de ces catalogues reçoivent \"active\": false quand elles l'introspectent (le membre n'y a aucun droit)."
   },
   "members": {
+    "twoFactor": {
+      "on": "Oui",
+      "off": "Non",
+      "resetButton": "Réinitialiser le second facteur",
+      "resetTitle": "Réinitialiser le second facteur de {{member}} ?",
+      "resetMessage": "L'application d'authentification du membre est retirée et ses sessions sont fermées. Si l'organisation exige un second facteur, il en configure un nouveau à sa prochaine connexion.",
+      "resetConfirm": "Réinitialiser"
+    },
     "title": "Membres de {{org}}",
     "loadError": "Impossible de charger les membres de {{org}}",
     "empty": "Aucun membre pour l'instant.",
@@ -514,7 +523,8 @@
       "name": "Nom",
       "email": "Email",
       "role": "Rôle",
-      "status": "Statut"
+      "status": "Statut",
+      "twoFactor": "2FA"
     },
     "disable": {
       "button": "Désactiver",
@@ -819,6 +829,42 @@
       "default": "Le thème du realm (celui de Keycloak par défaut)",
       "loadError": "Impossible de charger le thème de login",
       "installedLoadError": "Impossible de charger la liste des thèmes installés"
+    }
+  },
+  "twoFactor": {
+    "loadError": "Impossible de charger le réglage de double authentification de {{org}}",
+    "confirm": "Confirmer",
+    "enrolmentHint": "Les membres sans second facteur en configurent un à leur prochaine connexion.",
+    "required": {
+      "label": "Double authentification obligatoire",
+      "description": "Chaque membre doit utiliser une application d'authentification pour se connecter.",
+      "imposed": "Imposée à cette organisation. Pour la désactiver, levez d'abord l'imposition avec l'interrupteur « Imposer à cette organisation ».",
+      "locked": "Imposée par votre fournisseur : impossible de la désactiver ici.",
+      "onTitle": "Exiger la double authentification ?",
+      "onMessage": "Tous les membres de l'organisation sont déconnectés maintenant (vous aussi, si vous en faites partie). À leur prochaine connexion, ils devront configurer une application d'authentification.",
+      "offTitle": "Ne plus exiger la double authentification ?",
+      "offMessage": "Les membres gardent leur second facteur mais n'ont plus l'obligation d'en avoir un."
+    },
+    "enforced": {
+      "label": "Imposer à cette organisation",
+      "description": "Les admins de l'organisation ne peuvent plus désactiver l'obligation.",
+      "lockedByAll": "Imposée à toutes les organisations : désactivez d'abord ce réglage dans le menu Double authentification.",
+      "onTitle": "Imposer la double authentification ?",
+      "onMessage": "L'obligation est activée et les admins de l'organisation ne peuvent plus la lever. Tous ses membres sont déconnectés maintenant.",
+      "offTitle": "Lever l'imposition ?",
+      "offMessage": "Les admins de l'organisation pourront de nouveau désactiver l'obligation. S'ils l'avaient eux-mêmes activée, elle reste en place."
+    }
+  },
+  "twoFactorPage": {
+    "title": "Double authentification",
+    "loadError": "Impossible de charger le réglage de double authentification",
+    "all": {
+      "label": "Imposer la double authentification à toutes les organisations",
+      "description": "S'applique aux organisations existantes et à celles créées plus tard.",
+      "onTitle": "Imposer à toutes les organisations ?",
+      "onMessage": "Tous les membres de toutes les organisations sont déconnectés maintenant et devront configurer une application d'authentification à leur prochaine connexion. Cela peut prendre du temps sur un gros realm. Si la réponse nomme une organisation occupée, relancez l'action : elle termine le travail.",
+      "offTitle": "Ne plus imposer à toutes les organisations ?",
+      "offMessage": "Toutes les impositions sont levées, y compris celles posées organisation par organisation. Les obligations posées par les admins des organisations restent. Si la réponse nomme une organisation occupée, relancez l'action."
     }
   },
   "smtp": {

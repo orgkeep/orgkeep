@@ -25,6 +25,7 @@
     "catalogs": "Catalogs",
     "loginClient": "Login client",
     "smtp": "Email server",
+    "twoFactor": "Two-factor",
     "organisation": "Organisation {{org}}",
     "members": "Members",
     "teams": "Teams",
@@ -500,6 +501,14 @@
     "notInAudience": "Not in the audience of the token: {{catalogs}}. The APIs of these catalogs get \"active\": false when they introspect it (the member has no right in them)."
   },
   "members": {
+    "twoFactor": {
+      "on": "On",
+      "off": "Off",
+      "resetButton": "Reset second factor",
+      "resetTitle": "Reset the second factor of {{member}}?",
+      "resetMessage": "The member's authenticator app is removed and their sessions are closed. If the organisation requires a second factor, they set up a new one at their next login.",
+      "resetConfirm": "Reset"
+    },
     "title": "Members of {{org}}",
     "loadError": "Could not load the members of {{org}}",
     "empty": "No member yet.",
@@ -514,7 +523,8 @@
       "name": "Name",
       "email": "Email",
       "role": "Role",
-      "status": "Status"
+      "status": "Status",
+      "twoFactor": "2FA"
     },
     "disable": {
       "button": "Disable",
@@ -819,6 +829,42 @@
       "default": "The realm's own theme (Keycloak's by default)",
       "loadError": "Could not load the login theme",
       "installedLoadError": "Could not load the list of installed themes"
+    }
+  },
+  "twoFactor": {
+    "loadError": "Could not load the two-factor setting of {{org}}",
+    "confirm": "Confirm",
+    "enrolmentHint": "Members without a second factor set one up at their next login.",
+    "required": {
+      "label": "Two-factor authentication required",
+      "description": "Every member must use an authenticator app to log in.",
+      "imposed": "Imposed on this organisation. To turn it off, lift the imposition first with the \"Impose on this organisation\" switch.",
+      "locked": "Imposed by your provider: it cannot be turned off here.",
+      "onTitle": "Require two-factor authentication?",
+      "onMessage": "All the members of the organisation are logged out now (you too, if you are one of them). At their next login they must set up an authenticator app.",
+      "offTitle": "Stop requiring two-factor authentication?",
+      "offMessage": "Members keep their second factor but are no longer required to have one."
+    },
+    "enforced": {
+      "label": "Impose on this organisation",
+      "description": "The organisation's admins can no longer turn the requirement off.",
+      "lockedByAll": "Imposed on all organisations: turn that off in the Two-factor menu first.",
+      "onTitle": "Impose two-factor authentication?",
+      "onMessage": "The requirement is turned on and cannot be lifted by the organisation's admins. All its members are logged out now.",
+      "offTitle": "Lift the imposition?",
+      "offMessage": "The organisation's admins can turn the requirement off again. If they required it themselves, it stays on."
+    }
+  },
+  "twoFactorPage": {
+    "title": "Two-factor authentication",
+    "loadError": "Could not load the two-factor setting",
+    "all": {
+      "label": "Impose two-factor authentication on all organisations",
+      "description": "Applies to the existing organisations and to the ones created later.",
+      "onTitle": "Impose on all organisations?",
+      "onMessage": "All members of all organisations are logged out now and must set up an authenticator app at their next login. This can take a while on a large realm. If the answer names a busy organisation, repeat the action: it finishes the job.",
+      "offTitle": "Stop imposing on all organisations?",
+      "offMessage": "Every imposition is lifted, including those you set organisation by organisation. Requirements set by the organisation admins stay. If the answer names a busy organisation, repeat the action."
     }
   },
   "smtp": {

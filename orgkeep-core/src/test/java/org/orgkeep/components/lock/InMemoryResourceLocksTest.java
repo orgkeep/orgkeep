@@ -201,6 +201,21 @@ class InMemoryResourceLocksTest {
         }
     }
 
+    // TWO_FACTOR_REALM ranks first: the "all organisations" toggle holds it while it takes each org in turn
+    @Test
+    void twoFactorRealmRanksBeforeOrg() {
+        try (HeldLocks held = locks.acquire(LockRequest.twoFactorRealm(REALM))) {
+            held.add(org("a", EXCLUSIVE));
+            assertEquals(2, locks.size());
+        }
+        assertEquals(0, locks.size());
+
+        try (HeldLocks held = locks.acquire(org("a", EXCLUSIVE))) {
+            assertThrows(IllegalStateException.class, () -> held.add(LockRequest.twoFactorRealm(REALM)),
+                    "TWO_FACTOR_REALM ranks before ORG");
+        }
+    }
+
     // a USER lock still ranks after SEATS, as it does after ORG and TEAM
     @Test
     void userRanksAfterSeats() {

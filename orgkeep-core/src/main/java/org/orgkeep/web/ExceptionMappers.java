@@ -5,6 +5,7 @@ import org.orgkeep.api.exceptions.InvalidRequestException;
 import org.orgkeep.api.exceptions.OperationNotAllowedException;
 import org.orgkeep.api.exceptions.ResourceBusyException;
 import org.orgkeep.api.exceptions.ResourceNotFoundException;
+import org.orgkeep.api.exceptions.TwoFactorNotSetUpException;
 import jakarta.ws.rs.core.Response;
 import org.jboss.resteasy.reactive.RestResponse;
 import org.jboss.resteasy.reactive.server.ServerExceptionMapper;
@@ -39,6 +40,11 @@ public class ExceptionMappers {
     @ServerExceptionMapper
     public RestResponse<ErrorResponse> mapInvalidRequest(InvalidRequestException e) {
         return RestResponse.status(Response.Status.BAD_REQUEST, new ErrorResponse(e.getMessage()));
+    }
+
+    @ServerExceptionMapper
+    public RestResponse<ErrorResponse> mapTwoFactorNotSetUp(TwoFactorNotSetUpException e) {
+        return RestResponse.status(Response.Status.INTERNAL_SERVER_ERROR, new ErrorResponse(e.getMessage()));
     }
 
     public record ErrorResponse(String message) { }

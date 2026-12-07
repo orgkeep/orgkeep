@@ -137,6 +137,75 @@ public class KeycloakRealms {
         keycloak.realm(realm).update(update);
     }
 
+    /** Removes one realm attribute (nothing happens when absent): the other ones are kept. */
+    public void removeAttribute(String realm, String name) {
+        Map<String, String> current = keycloak.realm(realm).toRepresentation().getAttributes();
+        if (current == null || !current.containsKey(name)) {
+            return;
+        }
+        Map<String, String> attributes = new HashMap<>(current);
+        attributes.remove(name);
+        RealmRepresentation update = new RealmRepresentation();
+        update.setAttributes(attributes);
+        keycloak.realm(realm).update(update);
+    }
+
+    /** Whether the realm role exists. */
+    public boolean realmRoleExists(String realm, String roleName) {
+        try {
+            keycloak.realm(realm).roles().get(roleName).toRepresentation();
+            return true;
+        } catch (WebApplicationException e) {
+            if (!KeycloakErrors.isNotFound(e)) {
+                throw e;
+            }
+            return false;
+        }
+    }
+
+    /** Creates the realm role unless it exists (a 409 from a concurrent creation counts as existing). */
+    public void createRealmRoleIfAbsent(String realm, String roleName, String description) {
+        if (realmRoleExists(realm, roleName)) {
+            return;
+        }
+        RoleRepresentation role = new RoleRepresentation();
+        role.setName(roleName);
+        role.setDescription(description);
+        try {
+            keycloak.realm(realm).roles().create(role);
+        } catch (WebApplicationException e) {
+            if (e.getResponse().getStatus() != Response.Status.CONFLICT.getStatusCode()) {
+                throw e;
+            }
+        }
+    }
+
+    /** Makes the realm role child a composite of the realm role parent. Idempotent: Keycloak ignores one already there. */
+    public void addRealmRoleToComposite(String realm, String parent, String child) {
+        RealmResource realmResource = keycloak.realm(realm);
+        RoleRepresentation childRole = realmResource.roles().get(child).toRepresentation();
+        realmResource.roles().get(parent).addComposites(List.of(childRole));
+    }
+
+    /** The names of the roles that are direct composites of the realm role. */
+    public List<String> realmRoleComposites(String realm, String roleName) {
+        return keycloak.realm(realm).roles().get(roleName).getRoleComposites().stream()
+                .map(RoleRepresentation::getName)
+                .toList();
+    }
+
+    /** Alias of the flow the realm binds to its browser logins. */
+    public String browserFlow(String realm) {
+        return keycloak.realm(realm).toRepresentation().getBrowserFlow();
+    }
+
+    /** Binds the flow with this alias to the realm's browser logins (partial update, the rest is untouched). */
+    public void setBrowserFlow(String realm, String flowAlias) {
+        RealmRepresentation update = new RealmRepresentation();
+        update.setBrowserFlow(flowAlias);
+        keycloak.realm(realm).update(update);
+    }
+
     /** Without an SMTP host, Keycloak cannot send any email of the realm. */
     public boolean hasSmtpServer(String realm) {
         String host = smtpServer(realm).get("host");

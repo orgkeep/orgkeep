@@ -17,6 +17,7 @@ import org.orgkeep.api.model.Suspensions;
 import org.orgkeep.components.realm.loginsecurity.ConfiguredLoginSecurity;
 import org.orgkeep.components.realm.loginsecurity.LoginSecurityMapper;
 import org.orgkeep.components.realm.smtp.SmtpMapper;
+import org.orgkeep.components.realm.twofactor.TwoFactorRealmSetup;
 import org.orgkeep.repository.keycloak.KeycloakClientScopes;
 import org.orgkeep.repository.keycloak.KeycloakClients;
 import org.orgkeep.repository.keycloak.KeycloakOrgs;
@@ -73,6 +74,7 @@ public class RealmProvisionerImpl implements RealmProvisioner {
     private final LoginSecurityMapper loginSecurityMapper;
     private final PasswordGenerator passwordGenerator;
     private final EventBus eventBus;
+    private final TwoFactorRealmSetup twoFactorSetup;
 
     @Override
     public CreateRealmResponse create(CreateRealmRequest request) {
@@ -124,6 +126,10 @@ public class RealmProvisionerImpl implements RealmProvisioner {
         // only with a new realm too (#40): the subject survives in a lightweight token, so an API can correlate a
         // specific account from a lightweight token alone, without introspection
         makeSubjectLightweight(realmName);
+
+        // only with a new realm too (#42): the roles and the browser flow that let an organisation require a second
+        // factor. A realm created before is never caught up (no migration in 0.x)
+        twoFactorSetup.setup(realmName);
 
         // the realm and its owner are created in a single call: read back the ids Keycloak generated
         String ownerId = users.findIdByEmail(realmName, request.adminEmail())

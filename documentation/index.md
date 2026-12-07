@@ -30,6 +30,7 @@ objects only, and a realm may have to be created again. Feedback is welcome in t
 
 - [Getting started](getting-started/): run the demo stack and look around, in a few minutes.
 - [Configuration](reference/configuration/): every setting of the core and of the dashboard.
+- [Two-factor enrolment API](reference/two-factor-enrolment/): enrol a member's authenticator app from your own backend.
 - [Production deployment](deploy/production/): behind a reverse proxy, with health probes.
 
 ## Concepts
@@ -42,6 +43,7 @@ The model behind Orgkeep, in the order it is easiest to read:
   parameters, catalog roles, and what an organisation bought.
 - [Teams](concepts/teams/): how an org admin gives products, features and catalog roles to its users.
 - [Quotas and pools](concepts/quotas/): what a pool is, and how an API counts against the pools of a token.
+- [Two-factor authentication](concepts/two-factor/): how an organisation requires a second factor of its members, who can lift it, and what Orgkeep assumes about identity providers.
 - [The token](concepts/token/): the claims of an access token with concrete examples, the rules on which catalogs are
   in it, and lightweight tokens.
 

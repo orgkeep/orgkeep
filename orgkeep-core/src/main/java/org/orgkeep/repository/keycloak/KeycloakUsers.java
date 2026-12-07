@@ -157,6 +157,31 @@ public class KeycloakUsers {
                 .anyMatch(credential -> CredentialRepresentation.PASSWORD.equals(credential.getType()));
     }
 
+    /** The credentials of the user: type, id, label, dates. Never the secrets (Keycloak does not return them). */
+    public List<CredentialRepresentation> credentials(String realm, String userId) {
+        return keycloak.realm(realm).users().get(userId).credentials();
+    }
+
+    public void deleteCredential(String realm, String userId, String credentialId) {
+        keycloak.realm(realm).users().get(userId).removeCredential(credentialId);
+    }
+
+    public void setCredentialLabel(String realm, String userId, String credentialId, String label) {
+        keycloak.realm(realm).users().get(userId).setCredentialUserLabel(credentialId, label);
+    }
+
+    /**
+     * Stores a credential by embedding it in the user, the only way the admin API lets a secret be written: read
+     * then written whole, like {@link #setEnabled}, with the credential as the only entry of the representation
+     * (measured: password and every other field stay unchanged; Keycloak adds a credential, it never replaces one).
+     * Always called under the USER(id) exclusive lock of the caller.
+     */
+    public void storeCredential(String realm, String userId, CredentialRepresentation credential) {
+        UserRepresentation user = get(realm, userId);
+        user.setCredentials(List.of(credential));
+        keycloak.realm(realm).users().get(userId).update(user);
+    }
+
     /** Ends all the sessions of the user: their refresh tokens stop working. */
     public void logout(String realm, String userId) {
         keycloak.realm(realm).users().get(userId).logout();

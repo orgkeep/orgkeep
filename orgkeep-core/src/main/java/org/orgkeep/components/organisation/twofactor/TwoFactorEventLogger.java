@@ -4,7 +4,9 @@ import io.quarkus.vertx.ConsumeEvent;
 import jakarta.enterprise.context.ApplicationScoped;
 import lombok.extern.slf4j.Slf4j;
 import org.orgkeep.api.events.TwoFactorAllOrganisationsChanged;
+import org.orgkeep.api.events.TwoFactorEnrolled;
 import org.orgkeep.api.events.TwoFactorPolicyChanged;
+import org.orgkeep.api.events.TwoFactorReset;
 
 /**
  * Logs the second factor events. Besides the log, a consumer is what makes Quarkus register the codec of an event
@@ -25,5 +27,17 @@ public class TwoFactorEventLogger {
     void onAllOrganisationsChanged(TwoFactorAllOrganisationsChanged event) {
         log.info("Two-factor authentication on all organisations of realm '{}': {} (by {})",
                 event.realm(), event.allOrganisations(), event.by());
+    }
+
+    @ConsumeEvent(TwoFactorReset.ADDRESS)
+    void onReset(TwoFactorReset event) {
+        log.info("Second factor of member {} of organisation '{}' in realm '{}' reset (by {})",
+                event.userId(), event.org(), event.realm(), event.by());
+    }
+
+    @ConsumeEvent(TwoFactorEnrolled.ADDRESS)
+    void onEnrolled(TwoFactorEnrolled event) {
+        log.info("Second factor of user {} in realm '{}' enrolled through the API (by {})",
+                event.userId(), event.realm(), event.by());
     }
 }

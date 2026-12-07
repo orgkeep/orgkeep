@@ -8,10 +8,14 @@ import org.keycloak.representations.idm.OrganizationRepresentation;
 import org.orgkeep.api.TwoFactorService;
 import org.orgkeep.api.events.TwoFactorAllOrganisationsChanged;
 import org.orgkeep.api.events.TwoFactorPolicyChanged;
+import org.orgkeep.api.events.TwoFactorReset;
+import org.orgkeep.api.exceptions.MemberNotFoundException;
 import org.orgkeep.api.exceptions.OperationNotAllowedException;
 import org.orgkeep.api.exceptions.OrgNotFoundException;
 import org.orgkeep.api.exceptions.ResourceBusyException;
+import org.orgkeep.api.model.OrgClients;
 import org.orgkeep.api.model.OrgGroups;
+import org.orgkeep.api.model.OrgRole;
 import org.orgkeep.api.model.TwoFactor;
 import org.orgkeep.api.model.TwoFactorPolicy;
 import org.orgkeep.api.model.TwoFactorRealmPolicy;
@@ -19,11 +23,16 @@ import org.orgkeep.components.lock.HeldLocks;
 import org.orgkeep.components.lock.LockMode;
 import org.orgkeep.components.lock.LockRequest;
 import org.orgkeep.components.lock.ResourceLocks;
+import org.orgkeep.components.organisation.member.Members;
+import org.orgkeep.components.organisation.serviceaccount.ServiceAccounts;
 import org.orgkeep.components.realm.twofactor.TwoFactorRealmSetup;
+import org.orgkeep.repository.keycloak.KeycloakClients;
 import org.orgkeep.repository.keycloak.KeycloakGroups;
 import org.orgkeep.repository.keycloak.KeycloakOrgs;
 import org.orgkeep.repository.keycloak.KeycloakRealms;
 import org.orgkeep.repository.keycloak.KeycloakUsers;
+
+import org.keycloak.representations.idm.CredentialRepresentation;
 
 import java.util.Optional;
 import java.util.Set;
@@ -44,6 +53,8 @@ public class TwoFactorServiceImpl implements TwoFactorService {
     private final ResourceLocks locks;
     private final TwoFactorRealmSetup setup;
     private final EventBus eventBus;
+    private final KeycloakClients clients;
+    private final ServiceAccounts serviceAccounts;
 
     @Override
     public TwoFactorPolicy policy(String realm, String org) {
@@ -125,6 +136,52 @@ public class TwoFactorServiceImpl implements TwoFactorService {
                     new TwoFactorAllOrganisationsChanged(realm, allOrganisations, callerId));
             return new TwoFactorRealmPolicy(allOrganisations);
         }
+    }
+
+    /**
+     * The cheap refusals come first, without a lock, in the decided order: not a person member (404), the caller
+     * themselves, an owner (unless the caller is the realm owner). Then ORG is locked shared and the user
+     * exclusively (a short write), the membership is read again, the credentials removed and the sessions ended.
+     * Nothing about {@code enabled} or the suspension: a disabled or suspended member can be reset, and the call
+     * never writes the user. Repeating it finishes a call that failed half way.
+     */
+    @Override
+    public void reset(String realm, String org, String userId, String callerId, boolean callerIsRealmOwner) {
+        if (callerId == null || callerId.isBlank()) {
+            // a caller without id cannot be told from the member: the resource refuses it before (401)
+            throw new IllegalArgumentException("callerId is required");
+        }
+        OrganizationRepresentation organisation = orgs.getByName(realm, org);
+        if (!Members.isPerson(orgs, serviceAccounts, realm, organisation, userId)) {
+            throw new MemberNotFoundException(org, userId);
+        }
+        if (userId.equals(callerId)) {
+            throw new OperationNotAllowedException("You cannot reset your own second factor");
+        }
+        if (!callerIsRealmOwner && isOwner(realm, org, userId)) {
+            // neutral: says no more than the refusal itself
+            throw new OperationNotAllowedException("The second factor of this member cannot be reset");
+        }
+        try (HeldLocks ignored = locks.acquire(LockRequest.org(realm, org, LockMode.SHARED),
+                LockRequest.userById(realm, userId, LockMode.EXCLUSIVE))) {
+            // a remove may have passed between the first check and the locks
+            if (!Members.isPerson(orgs, serviceAccounts, realm, orgs.getByName(realm, org), userId)) {
+                throw new MemberNotFoundException(org, userId);
+            }
+            for (CredentialRepresentation credential : users.credentials(realm, userId)) {
+                if (TwoFactor.OTP_CREDENTIAL.equals(credential.getType())) {
+                    users.deleteCredential(realm, userId, credential.getId());
+                }
+            }
+            users.logout(realm, userId);
+            eventBus.publish(TwoFactorReset.ADDRESS, new TwoFactorReset(realm, org, userId, callerId));
+        }
+    }
+
+    private boolean isOwner(String realm, String org, String userId) {
+        return clients.findUuid(realm, OrgClients.clientId(org))
+                .map(clientUuid -> clients.directRolesOf(realm, clientUuid, userId).contains(OrgRole.ORG_OWNER.getRoleName()))
+                .orElse(false);
     }
 
     /** @return false when the organisation was skipped (no root group, or deleted since it was listed) */

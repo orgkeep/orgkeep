@@ -47,4 +47,19 @@ public interface TwoFactorService {
      * @throws org.orgkeep.api.exceptions.TwoFactorNotSetUpException turning on in a realm without setup
      */
     TwoFactorRealmPolicy setAllOrganisations(String realm, boolean allOrganisations, String callerId);
+
+    /**
+     * Removes every TOTP credential of a member (lost phone), then ends their sessions. Idempotent. A disabled or
+     * suspended member can be reset. If the organisation requires a second factor, the member enrols again at their
+     * next login.
+     *
+     * @param callerId the subject of the caller, required
+     * @param callerIsRealmOwner the realm owner may reset an owner of the organisation, an org admin may not
+     * @throws org.orgkeep.api.exceptions.OrgNotFoundException unknown organisation
+     * @throws org.orgkeep.api.exceptions.MemberNotFoundException the user is not a person member of the organisation
+     * @throws org.orgkeep.api.exceptions.OperationNotAllowedException the caller themselves, or an owner when the
+     *         caller is not the realm owner
+     * @throws org.orgkeep.api.exceptions.ResourceBusyException a change is in progress
+     */
+    void reset(String realm, String org, String userId, String callerId, boolean callerIsRealmOwner);
 }

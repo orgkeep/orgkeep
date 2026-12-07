@@ -17,6 +17,7 @@ import org.orgkeep.api.model.OrgSummary;
 import org.orgkeep.api.model.Page;
 import org.orgkeep.api.model.CatalogRoles;
 import org.orgkeep.api.model.Suspensions;
+import org.orgkeep.api.model.TwoFactor;
 import org.orgkeep.api.exceptions.InvalidRequestException;
 import org.orgkeep.components.catalog.CatalogSetup;
 import org.orgkeep.components.catalog.product.AssignedProducts;
@@ -29,6 +30,7 @@ import org.orgkeep.components.organisation.attribute.OrgAttributeFilter;
 import org.orgkeep.repository.keycloak.KeycloakClients;
 import org.orgkeep.repository.keycloak.KeycloakGroups;
 import org.orgkeep.repository.keycloak.KeycloakOrgs;
+import org.orgkeep.repository.keycloak.KeycloakRealms;
 import org.orgkeep.repository.keycloak.KeycloakUsers;
 import org.orgkeep.components.organisation.member.DisabledMembers;
 import org.orgkeep.components.organisation.member.MemberEligibility;
@@ -62,6 +64,7 @@ public class OrgServiceImpl implements OrgService {
     private final KeycloakClients clients;
     private final KeycloakGroups groups;
     private final KeycloakUsers users;
+    private final KeycloakRealms realms;
     private final MemberEligibility eligibility;
     private final ResourceLocks locks;
     private final CatalogSetup catalogSetup;
@@ -112,6 +115,9 @@ public class OrgServiceImpl implements OrgService {
             if (request.ownerEmail() != null) {
                 ownerId = assignOwner(realm, orgId, clientUuid, request);
             }
+            // the last step, once the Keycloak Organization and /{org} exist: the toggle of "all organisations"
+            // writes its attribute before listing the orgs, so this org is either listed by it or reads "true" here
+            imposeTwoFactorIfOnForAll(realm, groupId);
         } catch (RuntimeException e) {
             // admin API calls are not transactional: undo the org, its client and its groups so that a retry starts clean.
             // A newly created owner user is kept, a retry will simply reuse it.
@@ -550,6 +556,13 @@ public class OrgServiceImpl implements OrgService {
         clients.grantToUser(realm, clientUuid, ownerId, OrgRole.ORG_OWNER.getRoleName());
         groups.findId(realm, OrgGroups.owners(request.name())).ifPresent(groupId -> groups.join(realm, ownerId, groupId));
         return ownerId;
+    }
+
+    /** No session to end: the org is new. Under the ORG X lock of the creation. */
+    private void imposeTwoFactorIfOnForAll(String realm, String groupId) {
+        if (realms.attribute(realm, TwoFactor.ALL_ORGS_ATTRIBUTE).map(Boolean::parseBoolean).orElse(false)) {
+            groups.addRealmRole(realm, groupId, TwoFactor.ENFORCED_ROLE);
+        }
     }
 
     private String createOwner(String realm, CreateOrgRequest request) {

@@ -13,6 +13,7 @@ import lombok.RequiredArgsConstructor;
 import org.keycloak.admin.client.CreatedResponseUtil;
 import org.keycloak.admin.client.Keycloak;
 import org.keycloak.representations.idm.GroupRepresentation;
+import org.keycloak.representations.idm.RoleRepresentation;
 import org.keycloak.representations.idm.UserRepresentation;
 
 import java.util.ArrayList;
@@ -279,6 +280,32 @@ public class KeycloakGroups {
             });
         }
         return roles;
+    }
+
+    /** The names of the realm roles mapped directly to the group (not those it inherits from its parents). */
+    public Set<String> realmRoles(String realm, String groupId) {
+        Set<String> names = new HashSet<>();
+        keycloak.realm(realm).groups().group(groupId).roles().realmLevel().listAll()
+                .forEach(role -> names.add(role.getName()));
+        return names;
+    }
+
+    /** Idempotent: Keycloak ignores a mapping already there. */
+    public void addRealmRole(String realm, String groupId, String roleName) {
+        RoleRepresentation role = keycloak.realm(realm).roles().get(roleName).toRepresentation();
+        keycloak.realm(realm).groups().group(groupId).roles().realmLevel().add(List.of(role));
+    }
+
+    /** Idempotent: removing a mapping that is not there does nothing, nor does a role that does not exist. */
+    public void removeRealmRole(String realm, String groupId, String roleName) {
+        try {
+            RoleRepresentation role = keycloak.realm(realm).roles().get(roleName).toRepresentation();
+            keycloak.realm(realm).groups().group(groupId).roles().realmLevel().remove(List.of(role));
+        } catch (WebApplicationException e) {
+            if (!KeycloakErrors.isNotFound(e)) {
+                throw e;
+            }
+        }
     }
 
     public void join(String realm, String userId, String groupId) {

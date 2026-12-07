@@ -28,6 +28,14 @@ public record LockRequest(ResourceType type, String key, LockMode mode, boolean 
         return new LockRequest(ResourceType.ORG, realm + "/" + org, mode, false);
     }
 
+    /**
+     * Always exclusive: two toggles of the realm's "all organisations" second factor setting never interleave. It
+     * ranks first because the toggle then takes the lock of each organisation in turn.
+     */
+    public static LockRequest twoFactorRealm(String realm) {
+        return new LockRequest(ResourceType.TWO_FACTOR_REALM, realm, LockMode.EXCLUSIVE, false);
+    }
+
     public static LockRequest team(String realm, String org, String team, LockMode mode) {
         return new LockRequest(ResourceType.TEAM, realm + "/" + org + "/" + team, mode, false);
     }

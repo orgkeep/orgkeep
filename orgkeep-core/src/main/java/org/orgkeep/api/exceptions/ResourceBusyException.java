@@ -17,6 +17,11 @@ public class ResourceBusyException extends RuntimeException {
         super(message);
     }
 
+    /** For a loop of the realm owner that stops on a busy organisation: the same call finishes the job. */
+    public static ResourceBusyException inOrganisation(String org) {
+        return new ResourceBusyException("A change is in progress on organisation '%s', repeat the call".formatted(org));
+    }
+
     /** For a call that updates several organisations, some of which were busy: the same call finishes the job. */
     public static ResourceBusyException inSomeOrganisations() {
         return new ResourceBusyException(LOOP_MESSAGE);

@@ -36,6 +36,7 @@ import {
   useOrganisation,
   useOrgMembers,
   useOrgProducts,
+  useResetMemberTwoFactor,
   useRevokeOwnership,
   useSeats,
   useSetOrgEnabled,
@@ -43,12 +44,14 @@ import {
   useUnassignProduct,
 } from '../api/organisations';
 import { type OrgAttribute, useDeleteOrgAttribute, useOrgAttributes } from '../api/attributes';
+import { useCurrentUser } from '../api/currentUser';
 import { useRemoveMemberAccountId, useSetMemberAccountId } from '../api/accounts';
 import { type Product, productKey, useProducts } from '../api/products';
 import { useServiceAccounts } from '../api/serviceAccounts';
 import { type UserGroup, useUserGroups } from '../api/teams';
 import AccountIdModal from '../components/AccountIdModal';
 import ConfirmModal from '../components/ConfirmModal';
+import TwoFactorSection from '../components/TwoFactorSection';
 import GearIcon from '../components/GearIcon';
 import SuspendModal from '../components/SuspendModal';
 import SuspensionBadge from '../components/SuspensionBadge';
@@ -124,6 +127,8 @@ export default function OrganisationPage() {
       <OrgHeader details={details} />
 
       <SeatsSection org={org} />
+
+      <TwoFactorSection org={org} />
 
       <Tabs value={tab} onChange={changeTab}>
         <Tabs.List>
@@ -431,7 +436,23 @@ function MembersTab({ org }: MembersTabProps) {
   const [accountIdTarget, setAccountIdTarget] = useState<OrgMember | null>(null);
   // null = closed, the member whose "Remove account id" confirmation is open
   const [removeAccountIdTarget, setRemoveAccountIdTarget] = useState<OrgMember | null>(null);
+  // second factor reset: the members list has no id of the current user, so the row is recognised by the username
+  const { data: currentUser } = useCurrentUser();
+  const resetTwoFactor = useResetMemberTwoFactor(org);
+  // null = closed, the member whose "Reset second factor" confirmation is open
+  const [resetTarget, setResetTarget] = useState<OrgMember | null>(null);
   const totalPages = memberPage ? Math.ceil(memberPage.total / PAGE_SIZE) : 0;
+
+  function closeResetConfirm() {
+    resetTwoFactor.reset();
+    setResetTarget(null);
+  }
+
+  function confirmReset() {
+    if (resetTarget) {
+      resetTwoFactor.mutate(resetTarget.id, { onSuccess: closeResetConfirm });
+    }
+  }
 
   function closeOwnershipAction() {
     grantOwnership.reset();
@@ -513,7 +534,7 @@ function MembersTab({ org }: MembersTabProps) {
       {members.length === 0 ? (
         <Text c="dimmed">{debouncedSearch ? t('orgDetail.members.noMatch') : t('orgDetail.members.empty')}</Text>
       ) : (
-        <Table.ScrollContainer minWidth={640}>
+        <Table.ScrollContainer minWidth={760}>
           <Table highlightOnHover withTableBorder>
             <Table.Thead>
               <Table.Tr>
@@ -521,6 +542,7 @@ function MembersTab({ org }: MembersTabProps) {
                 <Table.Th>{t('orgDetail.members.columns.email')}</Table.Th>
                 <Table.Th>{t('orgDetail.members.columns.role')}</Table.Th>
                 <Table.Th>{t('orgDetail.members.columns.status')}</Table.Th>
+                <Table.Th>{t('members.columns.twoFactor')}</Table.Th>
                 <Table.Th />
               </Table.Tr>
             </Table.Thead>
@@ -546,8 +568,23 @@ function MembersTab({ org }: MembersTabProps) {
                     )}
                   </Table.Td>
                   <Table.Td>
+                    {member.twoFactor === null ? (
+                      <Text c="dimmed">-</Text>
+                    ) : (
+                      <Badge color={member.twoFactor ? 'green' : 'gray'} variant="light">
+                        {t(member.twoFactor ? 'members.twoFactor.on' : 'members.twoFactor.off')}
+                      </Badge>
+                    )}
+                  </Table.Td>
+                  <Table.Td>
                     <Group justify="flex-end" align="flex-start" wrap="nowrap">
                       <ResendInvitationButton org={org} member={member} />
+                      {/* the realm owner may reset an owner too; oneself is refused (409) by the core, and a member without a second factor has nothing to reset */}
+                      {member.twoFactor !== false && member.username !== currentUser?.username && (
+                        <Button variant="subtle" size="xs" color="orange" onClick={() => setResetTarget(member)}>
+                          {t('members.twoFactor.resetButton')}
+                        </Button>
+                      )}
                       <Button variant="subtle" size="xs" onClick={() => setPreviewTarget(member)}>
                         {t('tokenPreview.button')}
                       </Button>
@@ -627,6 +664,18 @@ function MembersTab({ org }: MembersTabProps) {
         error={ownershipRunning.error}
         onConfirm={confirmOwnershipAction}
         onClose={closeOwnershipAction}
+      />
+
+      <ConfirmModal
+        opened={resetTarget !== null}
+        title={t('members.twoFactor.resetTitle', { member: resetTarget ? personName(resetTarget) : '' })}
+        message={t('members.twoFactor.resetMessage')}
+        confirmLabel={t('members.twoFactor.resetConfirm')}
+        confirmColor="orange"
+        pending={resetTwoFactor.isPending}
+        error={resetTwoFactor.error}
+        onConfirm={confirmReset}
+        onClose={closeResetConfirm}
       />
 
       <TransferOwnershipModal org={org} owner={transferTarget} onClose={() => setTransferTarget(null)} />

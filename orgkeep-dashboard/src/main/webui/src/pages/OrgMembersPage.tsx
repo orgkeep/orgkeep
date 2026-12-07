@@ -18,8 +18,18 @@ import { useDebouncedValue, useDisclosure } from '@mantine/hooks';
 import { useTranslation } from 'react-i18next';
 import { useParams } from 'react-router';
 import { useCurrentUser } from '../api/currentUser';
-import { type OrgMember, PAGE_SIZE, useOrgMembers, useRemoveOrgMember, useSeats, useSetMemberEnabled } from '../api/organisations';
+import {
+  type OrgMember,
+  PAGE_SIZE,
+  useOrgMembers,
+  useRemoveOrgMember,
+  useResetMemberTwoFactor,
+  useSeats,
+  useSetMemberEnabled,
+} from '../api/organisations';
+import { isRealmOwner } from '../auth/roles';
 import ConfirmModal from '../components/ConfirmModal';
+import TwoFactorSection from '../components/TwoFactorSection';
 import SuspensionBadge from '../components/SuspensionBadge';
 import AddMemberModal from './AddMemberModal';
 import { ROLE_COLORS } from './orgRoles';
@@ -45,6 +55,9 @@ export default function OrgMembersPage() {
   const [statusTarget, setStatusTarget] = useState<OrgMember | null>(null);
   // /api/me gives no id, so the current user is recognised by the username, which the members list has too
   const { data: currentUser } = useCurrentUser();
+  const resetTwoFactor = useResetMemberTwoFactor(org);
+  // the member whose second factor the admin is resetting
+  const [resetTarget, setResetTarget] = useState<OrgMember | null>(null);
   const totalPages = memberPage ? Math.ceil(memberPage.total / PAGE_SIZE) : 0;
 
   // A page can become empty when the list shrinks (e.g. the last member of a 2nd page of 21 removed, leaving
@@ -89,6 +102,24 @@ export default function OrgMembersPage() {
   // Only presentation: the core refuses an owner and oneself with a 409 anyway
   function canChangeStatus(member: OrgMember): boolean {
     return member.role !== 'ORG_OWNER' && member.username !== currentUser?.username;
+  }
+
+  function closeResetConfirm() {
+    resetTwoFactor.reset();
+    setResetTarget(null);
+  }
+
+  function confirmReset() {
+    if (resetTarget) {
+      resetTwoFactor.mutate(resetTarget.id, { onSuccess: closeResetConfirm });
+    }
+  }
+
+  // Only presentation: the core refuses oneself, and an owner when the caller is not the realm owner (409)
+  function canResetTwoFactor(member: OrgMember): boolean {
+    const realmOwner = currentUser !== undefined && isRealmOwner(currentUser);
+    // and nothing to reset when the member has no second factor (twoFactor === false)
+    return member.twoFactor !== false && member.username !== currentUser?.username && (member.role !== 'ORG_OWNER' || realmOwner);
   }
 
   // the action offered on the member being confirmed: disable an enabled or suspended member, enable a disabled one
@@ -138,6 +169,8 @@ export default function OrgMembersPage() {
         </Tooltip>
       </Group>
 
+      <TwoFactorSection org={org} />
+
       <TextInput
         placeholder={t('members.searchPlaceholder')}
         aria-label={t('members.searchLabel')}
@@ -150,7 +183,7 @@ export default function OrgMembersPage() {
       {members.length === 0 ? (
         <Text c="dimmed">{debouncedSearch ? t('members.noMatch') : t('members.empty')}</Text>
       ) : (
-        <Table.ScrollContainer minWidth={640}>
+        <Table.ScrollContainer minWidth={760}>
           <Table highlightOnHover withTableBorder>
             <Table.Thead>
               <Table.Tr>
@@ -158,6 +191,7 @@ export default function OrgMembersPage() {
                 <Table.Th>{t('members.columns.email')}</Table.Th>
                 <Table.Th>{t('members.columns.role')}</Table.Th>
                 <Table.Th>{t('members.columns.status')}</Table.Th>
+                <Table.Th>{t('members.columns.twoFactor')}</Table.Th>
                 <Table.Th />
               </Table.Tr>
             </Table.Thead>
@@ -183,8 +217,22 @@ export default function OrgMembersPage() {
                     )}
                   </Table.Td>
                   <Table.Td>
+                    {member.twoFactor === null ? (
+                      <Text c="dimmed">-</Text>
+                    ) : (
+                      <Badge color={member.twoFactor ? 'green' : 'gray'} variant="light">
+                        {t(member.twoFactor ? 'members.twoFactor.on' : 'members.twoFactor.off')}
+                      </Badge>
+                    )}
+                  </Table.Td>
+                  <Table.Td>
                     <Group justify="flex-end" align="flex-start" wrap="nowrap">
                       <ResendInvitationButton org={org} member={member} />
+                      {canResetTwoFactor(member) && (
+                        <Button variant="subtle" size="xs" color="orange" onClick={() => setResetTarget(member)}>
+                          {t('members.twoFactor.resetButton')}
+                        </Button>
+                      )}
                       {canChangeStatus(member) && (
                         <Button
                           variant="subtle"
@@ -233,6 +281,18 @@ export default function OrgMembersPage() {
         error={setMemberEnabled.error}
         onConfirm={confirmStatus}
         onClose={closeStatusConfirm}
+      />
+
+      <ConfirmModal
+        opened={resetTarget !== null}
+        title={t('members.twoFactor.resetTitle', { member: resetTarget ? personName(resetTarget) : '' })}
+        message={t('members.twoFactor.resetMessage')}
+        confirmLabel={t('members.twoFactor.resetConfirm')}
+        confirmColor="orange"
+        pending={resetTwoFactor.isPending}
+        error={resetTwoFactor.error}
+        onConfirm={confirmReset}
+        onClose={closeResetConfirm}
       />
 
       <ConfirmModal

@@ -194,6 +194,8 @@ export interface OrgMember {
   // set by the realm owner only, null when none is set. Blanked (null) for any other caller by the core, including
   // this member's own org admins and owners
   accountId: string | null;
+  // true when the member has a second factor (authenticator app); null when the core did not read it
+  twoFactor: boolean | null;
 }
 
 // Values of the QuotaCycle enum of the core
@@ -383,6 +385,17 @@ export function useRemoveOrgMember(org: string) {
       void invalidate();
       void invalidateSeats();
     },
+  });
+}
+
+// Removes the second factor of a member (lost phone) and closes their sessions. The core refuses (409) oneself and,
+// for an org admin, an owner: the message of the core is shown as it is.
+export function useResetMemberTwoFactor(org: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (userId: string) => deleteRequest(`${membersUrl(org)}/${encodeURIComponent(userId)}/two-factor`),
+    // the members lists show who has a second factor
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: [ORGANISATIONS_KEY] }),
   });
 }
 

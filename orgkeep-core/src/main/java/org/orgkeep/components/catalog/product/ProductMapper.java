@@ -10,6 +10,7 @@ import org.orgkeep.api.model.ParamDefinition;
 import org.orgkeep.api.model.ParamType;
 import org.orgkeep.api.model.Product;
 import org.orgkeep.api.model.QuotaCycle;
+import org.orgkeep.api.model.QuotaLimit;
 import org.keycloak.representations.idm.GroupRepresentation;
 import org.keycloak.representations.idm.ProtocolMapperRepresentation;
 import org.keycloak.representations.idm.RoleRepresentation;
@@ -191,10 +192,17 @@ public interface ProductMapper {
         if (request.quota() != null && request.cycle() != null) {
             attributes.put(OrgGroups.QUOTA_ATTRIBUTE, List.of(request.quota().toString()));
             attributes.put(OrgGroups.QUOTA_CYCLE_ATTRIBUTE, List.of(request.cycle().getValue()));
+            // the rule is written for soft only: no attribute means hard
+            if (request.limit() == QuotaLimit.SOFT) {
+                attributes.put(OrgGroups.QUOTA_LIMIT_ATTRIBUTE, List.of(QuotaLimit.SOFT.getValue()));
+            }
         }
         request.featureQuotas().forEach((feature, quota) -> {
             attributes.put(OrgGroups.featureQuotaAttribute(feature), List.of(quota.quota().toString()));
             attributes.put(OrgGroups.featureQuotaCycleAttribute(feature), List.of(quota.cycle().getValue()));
+            if (quota.limit() == QuotaLimit.SOFT) {
+                attributes.put(OrgGroups.featureQuotaLimitAttribute(feature), List.of(QuotaLimit.SOFT.getValue()));
+            }
         });
         if (!request.boughtFeatures().isEmpty()) {
             attributes.put(OrgGroups.BOUGHT_FEATURES_ATTRIBUTE, request.boughtFeatures().stream().distinct().sorted().toList());
@@ -205,10 +213,13 @@ public interface ProductMapper {
 
     /** The group name is the product, the name of its parent the catalog. */
     default OrgProduct toOrgProduct(String catalog, GroupRepresentation group) {
-        Map<String, List<String>> attributes = group.getAttributes() == null ? Map.of() : group.getAttributes();
+        Map<String, List<String>> groupAttributes = group.getAttributes();
+        Map<String, List<String>> attributes = groupAttributes == null ? Map.of() : groupAttributes;
+        Long quota = parseQuota(firstValue(attributes, OrgGroups.QUOTA_ATTRIBUTE));
         return new OrgProduct(catalog, group.getName(), group.getId(),
-                parseQuota(firstValue(attributes, OrgGroups.QUOTA_ATTRIBUTE)),
+                quota,
                 parseCycle(firstValue(attributes, OrgGroups.QUOTA_CYCLE_ATTRIBUTE)),
+                quota == null ? null : parseLimit(firstValue(attributes, OrgGroups.QUOTA_LIMIT_ATTRIBUTE)),
                 attributes.getOrDefault(OrgGroups.BOUGHT_FEATURES_ATTRIBUTE, List.of()).stream().sorted().toList(),
                 featureQuotas(attributes),
                 paramValues(attributes));
@@ -228,7 +239,8 @@ public interface ProductMapper {
             Long quota = parseQuota(firstValue(attributes, attribute));
             QuotaCycle cycle = parseCycle(firstValue(attributes, OrgGroups.featureQuotaCycleAttribute(feature)));
             if (quota != null && cycle != null) {
-                quotas.put(feature, new FeatureQuota(quota, cycle));
+                QuotaLimit limit = parseLimit(firstValue(attributes, OrgGroups.featureQuotaLimitAttribute(feature)));
+                quotas.put(feature, new FeatureQuota(quota, cycle, limit));
             }
         });
         return quotas;
@@ -256,6 +268,11 @@ public interface ProductMapper {
 
     private static QuotaCycle parseCycle(String cycle) {
         return cycle == null ? null : QuotaCycle.fromValue(cycle).orElse(null);
+    }
+
+    /** Missing or unknown reads as hard: a group touched in the console never becomes soft by mistake. */
+    private static QuotaLimit parseLimit(String limit) {
+        return limit == null ? QuotaLimit.HARD : QuotaLimit.fromValue(limit).orElse(QuotaLimit.HARD);
     }
 
     private static String blankToNull(String value) {

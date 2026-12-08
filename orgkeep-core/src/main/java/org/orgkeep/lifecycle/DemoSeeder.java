@@ -21,6 +21,7 @@ import org.orgkeep.api.model.GrantProductRequest;
 import org.orgkeep.api.model.TeamFeatureQuota;
 import org.orgkeep.api.model.OrgGroups;
 import org.orgkeep.api.model.QuotaCycle;
+import org.orgkeep.api.model.QuotaLimit;
 import org.orgkeep.config.OrgkeepConfig;
 import org.orgkeep.repository.keycloak.KeycloakClients;
 import org.orgkeep.repository.keycloak.KeycloakOrgs;
@@ -165,7 +166,9 @@ public class DemoSeeder {
                     List.of("read", "write", "stats", "search", "dig"),
                     Map.of("search", daily(prod ? 200 : 1000), "dig", daily(prod ? 100 : 1000))));
             productService.assign(realm, ORG, catalog, SHOP, AssignProductRequest.metered(
-                    List.of("write", "stats", "search"), Map.of("search", daily(prod ? 100 : 1000))));
+                    List.of("write", "stats", "search"),
+                    // soft in prod: the demo shows a postpaid pool in the token
+                    Map.of("search", prod ? new FeatureQuota(100L, QuotaCycle.DAILY, QuotaLimit.SOFT) : daily(1000))));
         }
 
         // accounting: everything on billing; sales: write and search on shop, stats and search on billing. In prod, sales

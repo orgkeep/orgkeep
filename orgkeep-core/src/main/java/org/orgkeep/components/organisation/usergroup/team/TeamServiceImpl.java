@@ -80,12 +80,13 @@ public class TeamServiceImpl implements TeamService {
                         Feature feature = role == null ? new Feature(name, null) : productMapper.toFeature(orgProduct.product(), role);
                         FeatureQuota quota = orgProduct.featureQuotas().get(name);
                         return new AvailableFeature(feature.name(), feature.displayName(), feature.metered(),
-                                quota == null ? null : quota.quota(), quota == null ? null : quota.cycle());
+                                quota == null ? null : quota.quota(), quota == null ? null : quota.cycle(),
+                                quota == null ? null : quota.limit());
                     })
                     .toList();
             boolean metered = productMapper.isMetered(List.copyOf(roles.values()), orgProduct.product());
             available.add(new AvailableProduct(orgProduct.catalog(), orgProduct.product(), displayName(product),
-                    metered, orgProduct.quota(), orgProduct.cycle(), boughtFeatures));
+                    metered, orgProduct.quota(), orgProduct.cycle(), orgProduct.limit(), boughtFeatures));
         }
         return available;
     }

@@ -29,6 +29,7 @@ import org.orgkeep.api.model.GrantProductRequest;
 import org.orgkeep.api.model.ParamDefinition;
 import org.orgkeep.api.model.ParamType;
 import org.orgkeep.api.model.QuotaCycle;
+import org.orgkeep.api.model.QuotaLimit;
 import org.orgkeep.api.model.TeamCatalogRole;
 import org.orgkeep.api.model.TeamFeatureQuota;
 import org.orgkeep.api.model.TeamProduct;
@@ -78,15 +79,15 @@ class TeamServiceTest {
     private static final String TEAM = "ops";
     private static final String QUOTAS = "prod.shop-repository.quotas";
     private static final String PARAMS = "prod.shop-repository.params";
-    private static final String ORG_POOL = "{\"pool\":\"/\",\"limit\":1000,\"cycle\":\"monthly\"}";
+    private static final String ORG_POOL = "{\"pool\":\"/\",\"quota\":1000,\"cycle\":\"monthly\"}";
     private static final ParamDefinition REGION = new ParamDefinition("region", ParamType.ENUM, true, "eu", List.of("eu", "us"));
     private static final String BILLING = "billing";
     // a metered product: one attribute per metered feature, read by the mapper of the feature
     private static final String SEARCH_QUOTAS = "prod.billing.search.quotas";
     private static final String DIG_QUOTAS = "prod.billing.dig.quotas";
-    private static final String SEARCH_POOL = "{\"pool\":\"/\",\"limit\":200,\"cycle\":\"daily\"}";
-    private static final String DIG_POOL = "{\"pool\":\"/\",\"limit\":100,\"cycle\":\"daily\"}";
-    private static final String SEARCH_TEAM_POOL = "{\"pool\":\"/ops\",\"limit\":50,\"cycle\":\"daily\"}";
+    private static final String SEARCH_POOL = "{\"pool\":\"/\",\"quota\":200,\"cycle\":\"daily\"}";
+    private static final String DIG_POOL = "{\"pool\":\"/\",\"quota\":100,\"cycle\":\"daily\"}";
+    private static final String SEARCH_TEAM_POOL = "{\"pool\":\"/ops\",\"quota\":50,\"cycle\":\"daily\"}";
 
     @Inject TeamService teamService;
     @Inject UserGroupService userGroupService;
@@ -209,8 +210,47 @@ class TeamServiceTest {
                 new GrantProductRequest(null, 300L, null));
 
         assertEquals(QuotaCycle.MONTHLY, given.cycle());
-        assertEquals(Set.of(ORG_POOL, "{\"pool\":\"/ops\",\"limit\":300,\"cycle\":\"monthly\"}"),
+        assertEquals(Set.of(ORG_POOL, "{\"pool\":\"/ops\",\"quota\":300,\"cycle\":\"monthly\"}"),
                 Set.copyOf(team(TEAM).getAttributes().get(QUOTAS)));
+    }
+
+    // a soft org pool is written with "limit":"soft" on every team that gives the product; the pool of a team never
+    // carries a rule; and a renegotiation back to hard drops the key
+    @Test
+    void aSoftPoolOfTheOrgReachesEveryTeam() {
+        userGroupService.create(realmName(), ORG, new CreateUserGroupRequest("analysts"));
+        teamService.grantProduct(realmName(), ORG, TEAM, CATALOG, PRODUCT, new GrantProductRequest(null, 300L, null));
+        teamService.grantProduct(realmName(), ORG, "analysts", CATALOG, PRODUCT, GrantProductRequest.allFeatures());
+
+        productService.assign(realmName(), ORG, CATALOG, PRODUCT, new AssignProductRequest(1000L, QuotaCycle.MONTHLY,
+                QuotaLimit.SOFT, List.of("search"), Map.of(), Map.of("region", "eu")));
+
+        String softOrgPool = "{\"pool\":\"/\",\"quota\":1000,\"limit\":\"soft\",\"cycle\":\"monthly\"}";
+        assertEquals(Set.of(softOrgPool, "{\"pool\":\"/ops\",\"quota\":300,\"cycle\":\"monthly\"}"),
+                Set.copyOf(team(TEAM).getAttributes().get(QUOTAS)));
+        assertEquals(List.of(softOrgPool), team("analysts").getAttributes().get(QUOTAS));
+
+        productService.assign(realmName(), ORG, CATALOG, PRODUCT, new AssignProductRequest(1000L, QuotaCycle.MONTHLY,
+                QuotaLimit.HARD, List.of("search"), Map.of(), Map.of("region", "eu")));
+
+        assertEquals(List.of(ORG_POOL), team("analysts").getAttributes().get(QUOTAS));
+    }
+
+    // a metered feature: the rule of the org pool is the one of the feature, the team pool of the feature stays hard
+    @Test
+    void aSoftPoolOfAMeteredFeatureReachesTheTeam() {
+        productService.create(realmName(), CATALOG, new CreateProductRequest(BILLING, "Billing", null,
+                List.of(new Feature("search", null, true), new Feature("dig", null, true)), List.of()));
+        productService.assign(realmName(), ORG, CATALOG, BILLING, AssignProductRequest.metered(List.of("search", "dig"),
+                Map.of("search", new FeatureQuota(200L, QuotaCycle.DAILY, QuotaLimit.SOFT),
+                        "dig", new FeatureQuota(100L, QuotaCycle.DAILY, QuotaLimit.HARD))));
+
+        teamService.grantProduct(realmName(), ORG, TEAM, CATALOG, BILLING, new GrantProductRequest(
+                null, null, null, Map.of("search", new TeamFeatureQuota(50L, null))));
+
+        assertEquals(Set.of("{\"pool\":\"/\",\"quota\":200,\"limit\":\"soft\",\"cycle\":\"daily\"}", SEARCH_TEAM_POOL),
+                Set.copyOf(team(TEAM).getAttributes().get(SEARCH_QUOTAS)));
+        assertEquals(List.of(DIG_POOL), team(TEAM).getAttributes().get(DIG_QUOTAS));
     }
 
     // a renegotiation reaches the teams: new pool of the org
@@ -222,7 +262,7 @@ class TeamServiceTest {
                 new AssignProductRequest(50L, QuotaCycle.DAILY, List.of("search"), Map.of("region", "us")));
 
         Map<String, List<String>> attributes = team(TEAM).getAttributes();
-        assertEquals(List.of("{\"pool\":\"/\",\"limit\":50,\"cycle\":\"daily\"}"), attributes.get(QUOTAS));
+        assertEquals(List.of("{\"pool\":\"/\",\"quota\":50,\"cycle\":\"daily\"}"), attributes.get(QUOTAS));
         assertEquals(List.of("{\"region\":\"us\"}"), attributes.get(PARAMS));
     }
 
@@ -238,9 +278,9 @@ class TeamServiceTest {
         teamService.grantProduct(realmName(), ORG, "auditors", CATALOG, PRODUCT, new GrantProductRequest(null, 10L, null));
         userGroupService.addMember(realmName(), ORG, "auditors", aliceId);
 
-        assertEquals(Set.of(ORG_POOL, "{\"pool\":\"/analysts\",\"limit\":100,\"cycle\":\"monthly\"}"),
+        assertEquals(Set.of(ORG_POOL, "{\"pool\":\"/analysts\",\"quota\":100,\"cycle\":\"monthly\"}"),
                 Set.copyOf(team("analysts").getAttributes().get(QUOTAS)));
-        assertEquals(Set.of(ORG_POOL, "{\"pool\":\"/auditors\",\"limit\":10,\"cycle\":\"monthly\"}"),
+        assertEquals(Set.of(ORG_POOL, "{\"pool\":\"/auditors\",\"quota\":10,\"cycle\":\"monthly\"}"),
                 Set.copyOf(team("auditors").getAttributes().get(QUOTAS)));
     }
 
@@ -373,7 +413,7 @@ class TeamServiceTest {
     @Test
     void availableProducts() {
         assertEquals(List.of(new AvailableProduct(CATALOG, PRODUCT, "Shop repository", false, 1000L, QuotaCycle.MONTHLY,
-                List.of(new AvailableFeature("search", "Search engine", false, null, null)))),
+                QuotaLimit.HARD, List.of(new AvailableFeature("search", "Search engine", false, null, null, null)))),
                 teamService.availableProducts(realmName(), ORG));
     }
 
@@ -531,7 +571,7 @@ class TeamServiceTest {
                 null, null, null, Map.of("dig", new TeamFeatureQuota(10L, QuotaCycle.MONTHLY))));
 
         assertEquals(List.of(SEARCH_POOL), team(TEAM).getAttributes().get(SEARCH_QUOTAS));
-        assertEquals(Set.of(DIG_POOL, "{\"pool\":\"/ops\",\"limit\":10,\"cycle\":\"monthly\"}"),
+        assertEquals(Set.of(DIG_POOL, "{\"pool\":\"/ops\",\"quota\":10,\"cycle\":\"monthly\"}"),
                 Set.copyOf(team(TEAM).getAttributes().get(DIG_QUOTAS)));
         assertNull(team(TEAM).getAttributes().get("grant:prod:billing:quota:search"));
     }
@@ -565,7 +605,7 @@ class TeamServiceTest {
         teamService.grantProduct(realmName(), ORG, "analysts", CATALOG, BILLING, new GrantProductRequest(null, null,
                 null, Map.of("dig", new TeamFeatureQuota(10L, null), "search", new TeamFeatureQuota(20L, null))));
 
-        assertEquals(Set.of(SEARCH_POOL, "{\"pool\":\"/analysts\",\"limit\":20,\"cycle\":\"daily\"}"),
+        assertEquals(Set.of(SEARCH_POOL, "{\"pool\":\"/analysts\",\"quota\":20,\"cycle\":\"daily\"}"),
                 Set.copyOf(team("analysts").getAttributes().get(SEARCH_QUOTAS)));
         assertEquals(Set.of(SEARCH_POOL, SEARCH_TEAM_POOL), Set.copyOf(team(TEAM).getAttributes().get(SEARCH_QUOTAS)));
     }
@@ -591,10 +631,28 @@ class TeamServiceTest {
                 .filter(product -> BILLING.equals(product.product()))
                 .findFirst().orElseThrow();
 
-        assertEquals(new AvailableProduct(CATALOG, BILLING, "Billing", true, null, null, List.of(
-                new AvailableFeature("dig", null, true, 100L, QuotaCycle.DAILY),
-                new AvailableFeature("search", null, true, 200L, QuotaCycle.DAILY),
-                new AvailableFeature("stats", null, false, null, null))), billing);
+        assertEquals(new AvailableProduct(CATALOG, BILLING, "Billing", true, null, null, null, List.of(
+                new AvailableFeature("dig", null, true, 100L, QuotaCycle.DAILY, QuotaLimit.HARD),
+                new AvailableFeature("search", null, true, 200L, QuotaCycle.DAILY, QuotaLimit.HARD),
+                new AvailableFeature("stats", null, false, null, null, null))), billing);
+    }
+
+    // a soft metered feature reaches the org admin with its rule, next to a hard one
+    @Test
+    void availableSoftMeteredFeature() {
+        productService.create(realmName(), CATALOG, new CreateProductRequest(BILLING, "Billing", null,
+                List.of(new Feature("search", null, true), new Feature("dig", null, true)), List.of()));
+        productService.assign(realmName(), ORG, CATALOG, BILLING, AssignProductRequest.metered(List.of("search", "dig"),
+                Map.of("search", new FeatureQuota(200L, QuotaCycle.DAILY, QuotaLimit.SOFT),
+                        "dig", new FeatureQuota(100L, QuotaCycle.DAILY, QuotaLimit.HARD))));
+
+        AvailableProduct billing = teamService.availableProducts(realmName(), ORG).stream()
+                .filter(product -> BILLING.equals(product.product()))
+                .findFirst().orElseThrow();
+
+        assertEquals(List.of(
+                new AvailableFeature("dig", null, true, 100L, QuotaCycle.DAILY, QuotaLimit.HARD),
+                new AvailableFeature("search", null, true, 200L, QuotaCycle.DAILY, QuotaLimit.SOFT)), billing.boughtFeatures());
     }
 
     /** The metered product billing, bought with stats, search (200 a day) and dig (100 a day), not read. */

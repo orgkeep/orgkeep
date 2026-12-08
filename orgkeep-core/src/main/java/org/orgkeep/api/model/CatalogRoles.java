@@ -43,12 +43,13 @@ public final class CatalogRoles {
 
     /**
      * Names a feature cannot take: they would read as a key of the product in the attributes ("prod.billing.params"
-     * next to "prod.billing.search.quotas"). Some are not used yet, kept for later options.
+     * next to "prod.billing.search.quotas"). Some are not used yet, kept for later options. "until" is the key of the
+     * end date of an assignment, in the claim of the product.
      */
-    public static final Set<String> RESERVED_FEATURE_NAMES = Set.of("params", "options", "quotas");
+    public static final Set<String> RESERVED_FEATURE_NAMES = Set.of("params", "options", "quotas", "until");
 
-    /** Parameters every product has, not part of its schema: the quota of the org and its cycle. */
-    public static final Set<String> STANDARD_PARAMS = Set.of("quota", "quota-cycle");
+    /** Parameters every product has, not part of its schema: the quota of the org, its cycle and its rule. */
+    public static final Set<String> STANDARD_PARAMS = Set.of("quota", "quota-cycle", "quota-limit");
 
     private static final String PARAM_PREFIX = "param.";
     public static final String PARAM_TYPE = "type";

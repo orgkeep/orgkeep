@@ -23,6 +23,7 @@ import org.orgkeep.api.model.GrantProductRequest;
 import org.orgkeep.api.model.ParamDefinition;
 import org.orgkeep.api.model.ParamType;
 import org.orgkeep.api.model.QuotaCycle;
+import org.orgkeep.api.model.QuotaLimit;
 import org.orgkeep.api.exceptions.OrgNotFoundException;
 import org.orgkeep.api.model.TeamFeatureQuota;
 import org.orgkeep.fixtures.CatalogClaims;
@@ -243,7 +244,8 @@ class TeamTokenTest {
         JsonNode quotas = claims.at("/prod.billing.search/quotas");
         assertEquals(1, quotas.size(), quotas.toString());
         assertEquals("/", quotas.get(0).path("pool").asText());
-        assertEquals(200, quotas.get(0).path("limit").asInt());
+        assertEquals(200, quotas.get(0).path("quota").asInt());
+        assertTrue(quotas.get(0).path("limit").isMissingNode(), "a hard pool has no limit key: " + quotas);
         assertEquals("daily", quotas.get(0).path("cycle").asText());
     }
 
@@ -263,9 +265,61 @@ class TeamTokenTest {
         Map<String, Integer> limits = new HashMap<>();
         quotas.forEach(quota -> {
             assertEquals("daily", quota.path("cycle").asText());
-            limits.put(quota.path("pool").asText(), quota.path("limit").asInt());
+            limits.put(quota.path("pool").asText(), quota.path("quota").asInt());
         });
         assertEquals(Map.of("/", 200, "/accounting", 80, "/sales", 50), limits);
+    }
+
+    // the reference test of the format of the rule: a soft pool says "limit":"soft", a hard one says nothing. One
+    // feature soft and one hard, each in its own claim. Emma is in two teams giving search: the soft pool of the org
+    // is there once (deduplicated), next to the pool of her team, which has no rule
+    @Test
+    void aSoftPoolIsMarkedAndAHardOneIsNot() throws Exception {
+        setUpBilling();
+        teamService.grantProduct(testRealm.name(), ORG, "sales", "prod", BILLING, new GrantProductRequest(
+                List.of("stats", "search"), null, null, Map.of("search", new TeamFeatureQuota(50L, null))));
+        productService.assign(testRealm.name(), ORG, "prod", BILLING, AssignProductRequest.metered(List.of("stats", "search", "dig"),
+                Map.of("search", new FeatureQuota(200L, QuotaCycle.DAILY, QuotaLimit.SOFT),
+                        "dig", new FeatureQuota(100L, QuotaCycle.MONTHLY, QuotaLimit.HARD))));
+
+        JsonNode claims = logIn("emma", "openid prod");
+
+        JsonNode search = claims.at("/prod.billing.search/quotas");
+        assertEquals(2, search.size(), search.toString());
+        Set<JsonNode> pools = new HashSet<>();
+        search.forEach(pools::add);
+        assertEquals(Set.of(new ObjectMapper().readTree("{\"pool\":\"/\",\"quota\":200,\"limit\":\"soft\",\"cycle\":\"daily\"}"),
+                new ObjectMapper().readTree("{\"pool\":\"/sales\",\"quota\":50,\"cycle\":\"daily\"}")), pools);
+        assertEquals(new ObjectMapper().readTree("[{\"pool\":\"/\",\"quota\":100,\"cycle\":\"monthly\"}]"),
+                claims.at("/prod.billing.dig/quotas"));
+        assertTrue(claims.at("/prod.billing.dig/quotas/0/limit").isMissingNode(), claims.toString());
+    }
+
+    // a renegotiation hard -> soft reaches the next token of the members, with no other call
+    @Test
+    void aRenegotiationToSoftReachesTheNextToken() throws Exception {
+        setUpBilling();
+        assertTrue(logIn("emma", "openid prod").at("/prod.billing.search/quotas/0/limit").isMissingNode());
+
+        productService.assign(testRealm.name(), ORG, "prod", BILLING, AssignProductRequest.metered(List.of("stats", "search"),
+                Map.of("search", new FeatureQuota(200L, QuotaCycle.DAILY, QuotaLimit.SOFT))));
+
+        assertEquals("soft", logIn("emma", "openid prod").at("/prod.billing.search/quotas/0/limit").asText());
+    }
+
+    // a simple product: the pool of the org is soft in the token
+    @Test
+    void aSoftSimpleProduct() throws Exception {
+        setUpBilling();
+        productService.create(testRealm.name(), "prod", new CreateProductRequest("shop", "Shop", null));
+        productService.assign(testRealm.name(), ORG, "prod", "shop",
+                new AssignProductRequest(1000L, QuotaCycle.MONTHLY, QuotaLimit.SOFT, List.of(), Map.of(), Map.of()));
+        teamService.grantProduct(testRealm.name(), ORG, "readers", "prod", "shop", GrantProductRequest.allFeatures());
+
+        JsonNode claims = logIn("stan", "openid prod");
+
+        assertEquals(new ObjectMapper().readTree("[{\"pool\":\"/\",\"quota\":1000,\"limit\":\"soft\",\"cycle\":\"monthly\"}]"),
+                claims.at("/prod.shop/quotas"));
     }
 
     // only a feature without quota: the role, and no entry for the product in the claim of the catalog
@@ -291,7 +345,7 @@ class TeamTokenTest {
         JsonNode claims = logIn("emma", "openid prod");
         assertTrue(strings(claims.at("/resource_access/prod/roles")).contains("billing:dig"), claims.toString());
         assertEquals(Set.of("prod.billing.search", "prod.billing.dig"), claimNames(claims, "prod.billing"));
-        assertEquals(100, claims.at("/prod.billing.dig/quotas/0/limit").asInt(), claims.toString());
+        assertEquals(100, claims.at("/prod.billing.dig/quotas/0/quota").asInt(), claims.toString());
         // a team that listed its features does not get it: readers gives stats only
         assertFalse(strings(logIn("stan", "openid prod").at("/resource_access/prod/roles")).contains("billing:dig"));
     }

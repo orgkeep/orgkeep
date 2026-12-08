@@ -15,7 +15,7 @@ import {
 } from '@mantine/core';
 import { useForm } from '@mantine/form';
 import { useTranslation } from 'react-i18next';
-import { type FeatureQuota, type OrgProduct, type QuotaCycle, useAssignProduct } from '../api/organisations';
+import { type FeatureQuota, type OrgProduct, type QuotaCycle, type QuotaLimit, useAssignProduct } from '../api/organisations';
 import { type ParamDefinition, type Product, productKey, productOptions, splitProductKey } from '../api/products';
 
 interface AssignProductModalProps {
@@ -34,6 +34,7 @@ interface AssignProductModalProps {
 interface FeatureQuotaRow {
   quota: number | string;
   cycle: QuotaCycle;
+  limit: QuotaLimit;
 }
 
 interface FormValues {
@@ -42,6 +43,8 @@ interface FormValues {
   // simple product only. NumberInput gives '' while the field is empty, a number otherwise
   quota: number | string;
   cycle: QuotaCycle;
+  // simple product only: what happens when the quota is full
+  limit: QuotaLimit;
   boughtFeatures: string[];
   // metered product only: by feature name. A feature taken out of boughtFeatures keeps its row here, so that its
   // values come back if it is selected again; only the bought metered features are sent
@@ -51,6 +54,7 @@ interface FormValues {
 }
 
 const CYCLES: QuotaCycle[] = ['DAILY', 'MONTHLY', 'YEARLY'];
+const LIMITS: QuotaLimit[] = ['HARD', 'SOFT'];
 
 function isPositiveNumber(value: number | string): boolean {
   return typeof value === 'number' && value > 0;
@@ -81,6 +85,7 @@ export default function AssignProductModal({ org, opened, onClose, products, ass
       productKey: current ? productKey(current.catalog, current.product) : null,
       quota: current?.quota ?? '',
       cycle: current?.cycle ?? 'MONTHLY',
+      limit: current?.limit ?? 'HARD',
       boughtFeatures: current?.boughtFeatures ?? [],
       featureQuotas: current?.featureQuotas ?? {},
       params: current?.params ?? {},
@@ -123,7 +128,7 @@ export default function AssignProductModal({ org, opened, onClose, products, ass
 
   function changeProduct(key: string | null) {
     // the features, quotas and parameters of the previous product mean nothing for the new one
-    form.setValues({ productKey: key, boughtFeatures: [], featureQuotas: {}, params: {} });
+    form.setValues({ productKey: key, boughtFeatures: [], featureQuotas: {}, params: {}, limit: 'HARD' });
   }
 
   function changeBoughtFeatures(features: string[]) {
@@ -132,7 +137,7 @@ export default function AssignProductModal({ org, opened, onClose, products, ass
     const rows = { ...form.values.featureQuotas };
     for (const feature of features) {
       if (!rows[feature]) {
-        rows[feature] = { quota: '', cycle: 'DAILY' };
+        rows[feature] = { quota: '', cycle: 'DAILY', limit: 'HARD' };
       }
     }
     form.setFieldValue('featureQuotas', rows);
@@ -155,7 +160,7 @@ export default function AssignProductModal({ org, opened, onClose, products, ass
     if (chosen.metered) {
       for (const feature of boughtMeteredFeatures(chosen, values.boughtFeatures)) {
         const row = values.featureQuotas[feature];
-        featureQuotas[feature] = { quota: Number(row.quota), cycle: row.cycle };
+        featureQuotas[feature] = { quota: Number(row.quota), cycle: row.cycle, limit: row.limit };
       }
     }
     assignProduct.mutate(
@@ -165,6 +170,8 @@ export default function AssignProductModal({ org, opened, onClose, products, ass
         request: {
           quota: chosen.metered ? null : Number(values.quota),
           cycle: chosen.metered ? null : values.cycle,
+          // a metered product has its rule per feature: the core refuses a limit at the top level
+          limit: chosen.metered ? null : values.limit,
           boughtFeatures: values.boughtFeatures,
           featureQuotas,
           params,
@@ -224,6 +231,14 @@ export default function AssignProductModal({ org, opened, onClose, products, ass
                   {...form.getInputProps('cycle')}
                 />
               </Input.Wrapper>
+              {/* hard: the API refuses the call past the quota. soft: postpaid, the call goes through */}
+              <Input.Wrapper label={t('orgDetail.assign.limit')} description={t('orgDetail.assign.limitDescription')}>
+                <SegmentedControl
+                  fullWidth
+                  data={LIMITS.map((limit) => ({ value: limit, label: t(`orgDetail.limits.${limit}`) }))}
+                  {...form.getInputProps('limit')}
+                />
+              </Input.Wrapper>
             </>
           )}
 
@@ -271,6 +286,12 @@ export default function AssignProductModal({ org, opened, onClose, products, ass
                   allowDeselect={false}
                   withAsterisk
                   {...form.getInputProps(`featureQuotas.${feature}.cycle`)}
+                />
+                <Select
+                  label={t('orgDetail.assign.limit')}
+                  data={LIMITS.map((limit) => ({ value: limit, label: t(`orgDetail.limits.${limit}`) }))}
+                  allowDeselect={false}
+                  {...form.getInputProps(`featureQuotas.${feature}.limit`)}
                 />
               </Group>
             ))}

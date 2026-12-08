@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { deleteRequest, getJson, postJson, putJson, putRequest } from './http';
 import { SERVICE_ACCOUNTS_KEY, TEAMS_KEY } from './queryKeys';
-import { ORGANISATIONS_KEY, type FeatureQuota, type QuotaCycle } from './organisations';
+import { ORGANISATIONS_KEY, type FeatureQuota, type QuotaCycle, type QuotaLimit } from './organisations';
 
 // The teams of an organisation, managed by its org admins (UserGroupsResource, TeamProductsResource,
 // TeamCatalogRolesResource, AvailableProductsResource and AvailableCatalogsResource in orgkeep-core).
@@ -46,9 +46,11 @@ export interface AvailableFeature {
   name: string;
   displayName: string | null;
   metered: boolean;
-  // metered feature: the quota of the org for it, and its cycle. null otherwise
+  // metered feature: the quota of the org for it, its cycle and its rule (set by the realm owner, read only here).
+  // null otherwise
   quota: number | null;
   cycle: QuotaCycle | null;
+  limit: QuotaLimit | null;
 }
 
 // A product of the org, as the org admin sees it: the org admin cannot read the catalogs of the realm owner,
@@ -62,6 +64,8 @@ export interface AvailableProduct {
   // simple product: the pool of the org, and its cycle (the default cycle of a quota of team). null if metered
   quota: number | null;
   cycle: QuotaCycle | null;
+  // the rule of the quota of the org when it is full, read only: the quotas of team are always hard. null if metered
+  limit: QuotaLimit | null;
   // the most a team can give
   boughtFeatures: AvailableFeature[];
 }

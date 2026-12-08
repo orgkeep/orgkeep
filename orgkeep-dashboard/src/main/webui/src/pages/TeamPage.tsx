@@ -423,7 +423,7 @@ function ProductsSection({ org, team }: SectionProps) {
                         ))
                       )
                     ) : given.quota === null || given.cycle === null ? (
-                      t('team.products.orgPoolOnly')
+                      t('team.products.orgPoolOnly') + (offer(given)?.limit === 'SOFT' ? t('team.softSuffix') : '')
                     ) : (
                       t('team.products.quota', {
                         quota: numberFormat.format(given.quota),

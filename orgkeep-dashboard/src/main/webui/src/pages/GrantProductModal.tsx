@@ -157,6 +157,7 @@ export default function GrantProductModal({ org, team, opened, onClose, availabl
       feature: label,
       quota: numberFormat.format(feature.quota),
       cycle: t(`orgDetail.cycles.${feature.cycle}`),
+      rule: feature.limit === 'SOFT' ? t('team.softSuffix') : '',
     });
   }
 
@@ -281,6 +282,7 @@ export default function GrantProductModal({ org, team, opened, onClose, availabl
                           {t('team.grant.orgQuota', {
                             quota: numberFormat.format(feature.quota),
                             cycle: t(`orgDetail.cycles.${feature.cycle}`),
+                            rule: feature.limit === 'SOFT' ? t('team.softSuffix') : '',
                           })}
                         </Text>
                       )}
@@ -314,6 +316,7 @@ export default function GrantProductModal({ org, team, opened, onClose, availabl
               description={t('team.grant.quotaDescription', {
                 quota: offer?.quota ?? '-',
                 cycle: offer?.cycle ? t(`orgDetail.cycles.${offer.cycle}`) : '-',
+                rule: offer?.limit === 'SOFT' ? t('team.softSuffix') : '',
               })}
               min={1}
               allowDecimal={false}

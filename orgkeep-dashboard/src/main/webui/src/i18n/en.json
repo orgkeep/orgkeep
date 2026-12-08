@@ -151,6 +151,10 @@
       "MONTHLY": "Monthly",
       "YEARLY": "Yearly"
     },
+    "limits": {
+      "HARD": "Hard",
+      "SOFT": "Soft"
+    },
     "delete": {
       "button": "Delete",
       "title": "Delete the organisation {{org}}?",
@@ -232,6 +236,8 @@
       "quota": "Quota",
       "quotaInvalid": "A whole number greater than 0",
       "cycle": "Cycle",
+      "limit": "When the quota is full",
+      "limitDescription": "Hard: the API refuses the call. Soft: the call goes through and the API records the overage (postpaid).",
       "boughtFeatures": "Bought features",
       "boughtFeaturesDescription": "The features of the product the organisation bought: its teams can give these, never more.",
       "boughtFeaturesRequired": "Choose at least one feature: a metered product gives nothing else",
@@ -683,6 +689,7 @@
     }
   },
   "team": {
+    "softSuffix": " (soft)",
     "notFound": "No team {{team}}",
     "backToTeams": "Back to the teams",
     "hint": "What this team gives reaches the tokens of its members at their next login or token refresh.",
@@ -731,14 +738,14 @@
       "featuresDescription": "Among those the organisation bought. None: the product alone.",
       "featuresDescriptionMetered": "Among those the organisation bought. At least one: the product gives nothing else.",
       "featuresRequired": "Choose at least one feature",
-      "meteredOption": "{{feature}} ({{quota}} / {{cycle}})",
+      "meteredOption": "{{feature}} ({{quota}} / {{cycle}}{{rule}})",
       "meteredHint": "The members share the quota of the organisation for each metered feature (pool \"{{pool}}\" in the tokens). No quota of team for the product itself: a feature can have its own.",
       "featureQuotas": "Quotas of team, per metered feature",
       "featureQuotasDescription": "Optional: a budget shared by the members, on top of the pool of the organisation for the feature. Pool \"{{pool}}\" in the tokens. A member in several teams with a quota for the feature gets all their pools.",
       "featureQuotaPlaceholder": "Pool of the organisation only",
-      "orgQuota": "org: {{quota}} / {{cycle}}",
+      "orgQuota": "org: {{quota}} / {{cycle}}{{rule}}",
       "quota": "Quota of team",
-      "quotaDescription": "Optional: a budget shared by the members, on top of the pool of the organisation ({{quota}} / {{cycle}}).",
+      "quotaDescription": "Optional: a budget shared by the members, on top of the pool of the organisation ({{quota}} / {{cycle}}{{rule}}).",
       "quotaInvalid": "A whole number greater than 0, or empty",
       "cycle": "Cycle",
       "poolHint": "Pool \"{{pool}}\" in the tokens. A member in several teams with a quota for the product gets all their pools.",

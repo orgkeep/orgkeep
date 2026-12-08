@@ -838,6 +838,7 @@ function QuotaCell({ product, numberFormat }: { product: OrgProduct; numberForma
               quota: numberFormat.format(quota.quota),
               cycle: t(`orgDetail.cycles.${quota.cycle}`),
             })}
+            {quota.limit === 'SOFT' && <SoftBadge />}
           </Text>
         ))}
       </Stack>
@@ -852,7 +853,18 @@ function QuotaCell({ product, numberFormat }: { product: OrgProduct; numberForma
         quota: numberFormat.format(product.quota),
         cycle: t(`orgDetail.cycles.${product.cycle}`),
       })}
+      {product.limit === 'SOFT' && <SoftBadge />}
     </Text>
+  );
+}
+
+// Shown next to a quota whose rule is soft (postpaid). A hard quota, the default, shows nothing
+function SoftBadge() {
+  const { t } = useTranslation();
+  return (
+    <Badge variant="light" color="orange" ml={6} tt="none">
+      {t('orgDetail.limits.SOFT')}
+    </Badge>
   );
 }
 

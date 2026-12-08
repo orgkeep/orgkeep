@@ -201,10 +201,16 @@ export interface OrgMember {
 // Values of the QuotaCycle enum of the core
 export type QuotaCycle = 'DAILY' | 'MONTHLY' | 'YEARLY';
 
+// Values of the QuotaLimit enum of the core: what the API does when the pool is full. HARD refuses the call (the
+// default), SOFT lets it go through and records the overage (postpaid). In the tokens it is lowercase, and only
+// written when soft
+export type QuotaLimit = 'HARD' | 'SOFT';
+
 // The quota of the org for a metered feature it bought (FeatureQuota in the core)
 export interface FeatureQuota {
   quota: number;
   cycle: QuotaCycle;
+  limit: QuotaLimit;
 }
 
 export interface OrgProduct {
@@ -214,6 +220,8 @@ export interface OrgProduct {
   // simple product: the quota of the org. null for a metered product (or a group changed outside of Orgkeep)
   quota: number | null;
   cycle: QuotaCycle | null;
+  // the rule of the quota when it is full. null when quota is null
+  limit: QuotaLimit | null;
   // features of the product the org bought, sorted
   boughtFeatures: string[];
   // metered product: the quota of the org for each metered feature bought, by feature name. Empty otherwise
@@ -223,11 +231,13 @@ export interface OrgProduct {
 }
 
 // The quotas depend on the kind of the product, checked by the core (400):
-// - simple product: quota and cycle, featureQuotas empty;
-// - metered product: quota and cycle null, one entry of featureQuotas per metered feature bought.
+// - simple product: quota, cycle and limit, featureQuotas empty;
+// - metered product: quota, cycle and limit null (the limit is per feature), one entry of featureQuotas per metered
+//   feature bought.
 export interface AssignProductRequest {
   quota: number | null;
   cycle: QuotaCycle | null;
+  limit: QuotaLimit | null;
   boughtFeatures: string[];
   featureQuotas: Record<string, FeatureQuota>;
   // a parameter left out gets its default in the core

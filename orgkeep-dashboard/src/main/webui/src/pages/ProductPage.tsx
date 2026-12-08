@@ -313,7 +313,7 @@ function TokenHint({ product }: { product: Product }) {
   // defaults of the parameters stand for the values an organisation negotiates
   const claim: Record<string, unknown> = {};
   if (!product.metered) {
-    claim.quotas = [{ pool: '/', limit: 1000, cycle: 'monthly' }];
+    claim.quotas = [{ pool: '/', quota: 1000, cycle: 'monthly' }];
   }
   if (product.params.length > 0) {
     claim.params = Object.fromEntries(product.params.map((param) => [param.name, param.defaultValue ?? '...']));
@@ -325,8 +325,10 @@ function TokenHint({ product }: { product: Product }) {
   if (product.metered) {
     product.features
       .filter((feature) => feature.metered)
-      .forEach((feature) => {
-        token[`${productClaim}.${feature.name}`] = { quotas: [{ pool: '/', limit: 200, cycle: 'daily' }] };
+      .forEach((feature, index) => {
+        // one example of a soft pool (the first feature), the others are hard (no limit written)
+        const pool = { pool: '/', quota: 200, cycle: 'daily' };
+        token[`${productClaim}.${feature.name}`] = { quotas: [index === 0 ? { ...pool, limit: 'soft' } : pool] };
       });
   }
 

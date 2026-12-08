@@ -417,8 +417,8 @@ function TokenHint({ catalog }: { catalog: string }) {
   // "/" is the pool of the org, the root of the org
   const token = {
     resource_access: { [catalog]: { roles: ['billing', 'billing:read', 'shop:write', 'shop:search'] } },
-    [`${catalog}.billing`]: { quotas: [{ pool: '/', limit: 1000, cycle: 'monthly' }] },
-    [`${catalog}.shop.search`]: { quotas: [{ pool: '/', limit: 200, cycle: 'daily' }] },
+    [`${catalog}.billing`]: { quotas: [{ pool: '/', quota: 1000, cycle: 'monthly' }] },
+    [`${catalog}.shop.search`]: { quotas: [{ pool: '/', quota: 200, limit: 'soft', cycle: 'daily' }] },
   };
 
   return (

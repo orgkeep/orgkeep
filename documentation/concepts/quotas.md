@@ -6,8 +6,8 @@ sidebar:
 ---
 
 **Orgkeep does not count usage.** It does not know how many times a user called an API. What it does is put in the
-token the **limits** that apply to the user, and the **names of the counters** those limits belong to. The API of the
-realm owner keeps its own counters, and enforces the limits.
+token the **quotas** that apply to the user, and the **names of the counters** those quotas belong to. The API of the
+realm owner keeps its own counters, and enforces the quotas.
 
 This page explains what is in a token and how an API should use it. The exact JSON is in [The token](../token/).
 
@@ -22,17 +22,40 @@ A quota is not "200 per user": it is the ceiling of a **shared counter**, called
   The members of the team consume it, as well as the pool of the organisation. A team quota of 50 is one member using
   50, or the members together using 50.
 
-Each pool in a token has three fields:
+Each pool in a token has these fields, always in this order:
 
 ```json
-{ "pool": "/sales", "limit": 50, "cycle": "daily" }
+{ "pool": "/sales", "quota": 50, "cycle": "daily" }
+{ "pool": "/",      "quota": 1000, "limit": "soft", "cycle": "monthly" }
 ```
 
 - `pool`: the name of the pool, **relative to the organisation**. `/` is the root of the organisation, that is its own
   pool, and `/sales` is the pool of the team `sales`. The name of the organisation is not repeated;
-- `limit`: the ceiling, a positive integer;
+- `quota`: the ceiling, a positive integer;
+- `limit`: what to do when the quota is reached, `hard` or `soft` (see [below](#hard-and-soft-limits)). It is only
+  written when it is `soft`: without it, the pool is hard;
 - `cycle`: `daily`, `monthly` or `yearly`. Each pool has its own cycle. The one of a team is chosen by the org admin,
   by default the cycle of the organisation for this product.
+
+The cycles are calendar periods **in UTC**: `daily` is the UTC day (00:00 to 24:00 UTC), `monthly` the calendar month and
+`yearly` the calendar year. A counter resets at the next boundary, whatever the time zone of the user.
+
+## Hard and soft limits
+
+The realm owner chooses, for each quota of an organisation, what happens when it is reached:
+
+- **hard** (the default): the API refuses the call past the quota;
+- **soft**: the organisation is **postpaid**. The call goes through and the overage is unlimited. The quota stays in
+  the token so that the API knows when the contractual value is exceeded: it can record the overage, warn, or bill.
+
+Only the pool of the organisation can be soft: it is set on the assignment of the product (the quota of a simple
+product, or the quota of each metered feature). The pools of the teams are **always hard**: the quota of a team is a
+budget that the org admin gives to a team, and billing has no meaning at that level. An org admin sees the rule of his
+organisation but cannot change it. A soft pool of the organisation with a hard pool of a team is a normal case: the team
+is capped, and the organisation as a whole is postpaid.
+
+In the token, a soft pool has `"limit": "soft"`. A hard pool has no `limit` key. The REST API of the realm owner
+uses uppercase values (`"limit": "HARD"` or `"SOFT"`), like `cycle`; the token uses lowercase.
 
 The pool name of a team is stable: a team deleted then created again with the same name gives the same pool `/sales`,
 hence the same counter on the side of the API. This is intended.
@@ -58,26 +81,35 @@ The name of a pool is only unique within an organisation and a product. So an AP
 
 `(acme, prod, billing, search, /)` and `(acme, prod, shop, search, /)` are different counters, and so are those of
 `prod` and of `sandbox`. Each counter follows the `cycle` of its entry in the token, and is reset accordingly.
+`quota`, `limit` and `cycle` are not part of the key: if the realm owner renegotiates them, the counter carries on, and what
+was consumed in the current period still counts. The names that make the key never change during the life of a pool.
+A good practice is to also key each counter by the start of the current UTC period of its `cycle` (`2026-12-08` for a
+daily pool, `2026-12` for a monthly one, `2026` for a yearly one): the reset at the boundary then needs no job, and the
+old periods remain for overage reports and billing.
 
-The organisation is part of the key because two organisations both have a pool `/`. The token tells which one:
+The organisation is part of the key because two organisations both have a pool `/`. The token tells which one, the same
+way for a person and for a service account: the claim `organization`, an array with the organisation (`["acme"]`). It is
+in every full token and in the introspection answer.
 
-- for a **person**, it is the key `org-<org>` of `resource_access` (`org-acme`, with the roles `org-user`, `org-admin` or
-  `org-owner`). It is in every full token of a user and in the introspection answer. No catalog can be named with the
-  prefix `org-`, so such a key is always an organisation;
-- for a **service account**, it is the claim `organization`, an array with the organisation (`["acme"]`): its own
-  client holds no role, so there is no `org-acme` key (see [The token](../token/#a-service-account)).
+A person also has the key `org-<org>` of `resource_access` (`org-acme`, with the roles `org-user`, `org-admin` or
+`org-owner`); no catalog can be named with the prefix `org-`, so such a key is always an organisation. A service account
+has no such key: its own client holds no role (see [The token](../token/#a-service-account)). The claim `organization` is
+therefore the one to key the counters on.
 
 ## How an API counts
 
 For every call that has to be counted, the API reads the entries of the claim of the product (or of the feature) and
 applies the strategy **all**:
 
-1. check that **every** pool of the entry has room left;
-2. if one is full, refuse the call (a `429` for example), and **count nothing**;
-3. otherwise increment **all** the pools.
+1. check that **every hard pool** of the entry has room left (a pool has room when its counter is below `quota`);
+2. if a hard pool is full, refuse the call (a `429` for example), and **count nothing**;
+3. otherwise increment **all** the pools, and record the overage of the soft pools that went past their `quota`.
+
+A soft pool never refuses a call.
 
 Check everything before incrementing anything, so that a refused call consumes nothing. The pool of the organisation
-`/` is always checked and incremented: it is the real ceiling.
+`/` is always checked and incremented: it is the real ceiling (or, when soft, the quota that the organisation is billed
+above).
 
 For a member of `sales`, a call to `search` on `billing` in `prod` has these two entries:
 
@@ -85,8 +117,8 @@ For a member of `sales`, a call to `search` on `billing` in `prod` has these two
 {
   "prod.billing.search": {
     "quotas": [
-      { "pool": "/",      "limit": 200, "cycle": "daily" },
-      { "pool": "/sales", "limit": 50,  "cycle": "daily" }
+      { "pool": "/",      "quota": 200, "cycle": "daily" },
+      { "pool": "/sales", "quota": 50,  "cycle": "daily" }
     ]
   }
 }
@@ -110,9 +142,9 @@ the token lists **both pools of team**, next to the pool of the organisation:
 {
   "prod.billing.search": {
     "quotas": [
-      { "pool": "/",           "limit": 200, "cycle": "daily" },
-      { "pool": "/accounting", "limit": 80,  "cycle": "daily" },
-      { "pool": "/sales",      "limit": 50,  "cycle": "daily" }
+      { "pool": "/",           "quota": 200, "cycle": "daily" },
+      { "pool": "/accounting", "quota": 80,  "cycle": "daily" },
+      { "pool": "/sales",      "quota": 50,  "cycle": "daily" }
     ]
   }
 }

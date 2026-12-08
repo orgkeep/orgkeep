@@ -87,7 +87,7 @@ A **feature** is a real client role named `<product>:<feature>`, so that it reac
   when the feature is created and does not change afterwards. A metered feature bought by an organisation cannot be
   deleted, since removing it would silently cut a negotiated capacity.
 
-The names `params`, `options` and `quotas` are reserved and cannot be used for a feature.
+The names `params`, `options`, `quotas` and `until` are reserved and cannot be used for a feature.
 
 A product without any feature is valid. The user simply has the product, and the catalog roles decide what it can do.
 
@@ -140,6 +140,10 @@ and holds what was negotiated:
   - a simple product has **one quota**;
   - a metered product has **one quota per bought metered feature**, and at least one feature must be bought;
   - the catalog has no default quota;
+- for each quota, a **limit** (optional): `HARD` (the default, the API refuses the call past the quota) or `SOFT`
+  (postpaid: the call goes through and the API records the overage), uppercase in the REST API like the cycle
+  (lowercase in the token). Only the realm owner sets it, see
+  [Hard and soft limits](../quotas/#hard-and-soft-limits);
 - the **values of the parameters**, checked against the schema, with the defaults applied.
 
 ![What acme bought](../images/organisation-products.png)

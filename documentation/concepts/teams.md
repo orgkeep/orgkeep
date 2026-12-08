@@ -66,8 +66,8 @@ be given by a team.
 ## The quota of a team
 
 Without a quota of team, a member of the team consumes the pool of the organisation, like everyone. With one, the team
-gets **its own pool**: a budget shared by all its members, in addition to the pool of the organisation. Both limits
-apply to each call. The size of the team quota is up to the org admin, and the sum of the quotas of the teams may
+gets **its own pool**: a budget shared by all its members, in addition to the pool of the organisation. Both pools
+apply to each call. The pool of a team is always hard, even if the one of the organisation is soft. The size of the team quota is up to the org admin, and the sum of the quotas of the teams may
 exceed the quota of the organisation: the pool of the organisation remains the real ceiling.
 
 A quota of team is a ceiling for the team, not a reservation: it does not guarantee that the team can consume it if the

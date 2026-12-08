@@ -20,6 +20,9 @@ import java.util.Map;
  *
  * @param quota          quota of the org for a simple product
  * @param cycle          its cycle
+ * @param limit          optional, simple product: the rule when the quota is full, {@code hard} (refuse, the default
+ *                       when missing) or {@code soft} (postpaid: the call goes through and the API records the
+ *                       overage). Not allowed for a metered product, whose rule goes in each {@code featureQuotas} entry
  * @param boughtFeatures optional, features of the product the org bought (by name, without the product prefix)
  * @param featureQuotas  metered product: the quota of the org for each metered feature it bought, by feature name
  * @param params         optional, values of the parameters of the product, checked against its schema
@@ -28,6 +31,7 @@ public record AssignProductRequest(
     @Positive
     Long quota,
     QuotaCycle cycle,
+    QuotaLimit limit,
     List<@NotBlank String> boughtFeatures,
     Map<@NotBlank String, @NotNull @Valid FeatureQuota> featureQuotas,
     Map<@NotBlank String, @NotNull @Size(max = 100) String> params){
@@ -38,9 +42,15 @@ public record AssignProductRequest(
         params = params == null ? Map.of() : Map.copyOf(params);
     }
 
+    /** A hard quota, with the features the org bought, the quotas per feature and the values of its parameters. */
+    public AssignProductRequest(Long quota, QuotaCycle cycle, List<String> boughtFeatures,
+                                Map<String, FeatureQuota> featureQuotas, Map<String, String> params) {
+        this(quota, cycle, null, boughtFeatures, featureQuotas, params);
+    }
+
     /** A simple product, with the features the org bought and the values of its parameters. */
     public AssignProductRequest(Long quota, QuotaCycle cycle, List<String> boughtFeatures, Map<String, String> params) {
-        this(quota, cycle, boughtFeatures, Map.of(), params);
+        this(quota, cycle, null, boughtFeatures, Map.of(), params);
     }
 
     /** A simple product without features nor parameters. */
@@ -50,6 +60,6 @@ public record AssignProductRequest(
 
     /** A metered product without parameters: the features bought, and a quota per metered one. */
     public static AssignProductRequest metered(List<String> boughtFeatures, Map<String, FeatureQuota> featureQuotas) {
-        return new AssignProductRequest(null, null, boughtFeatures, featureQuotas, Map.of());
+        return new AssignProductRequest(null, null, null, boughtFeatures, featureQuotas, Map.of());
     }
 }

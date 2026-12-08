@@ -11,6 +11,7 @@ import java.util.Map;
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * Plain unit test: ParamRules has no dependency, no Quarkus nor Keycloak is started (no @QuarkusTest), it runs in
@@ -32,6 +33,10 @@ class ParamRulesTest {
         assertThrows(InvalidRequestException.class, () -> ParamRules.checkSchema(List.of(SEATS, SEATS)));
         assertThrows(InvalidRequestException.class, () -> ParamRules.checkSchema(List.of(
                 new ParamDefinition("quota", ParamType.NUMBER, false, null, List.of()))));
+        // the rule of the quota is a standard attribute too
+        InvalidRequestException standard = assertThrows(InvalidRequestException.class, () -> ParamRules.checkSchema(List.of(
+                new ParamDefinition("quota-limit", ParamType.STRING, false, null, List.of()))));
+        assertTrue(standard.getMessage().contains("quota-limit"), standard.getMessage());
         assertThrows(InvalidRequestException.class, () -> ParamRules.checkSchema(List.of(
                 new ParamDefinition("region", ParamType.ENUM, false, null, List.of()))));
         assertThrows(InvalidRequestException.class, () -> ParamRules.checkSchema(List.of(

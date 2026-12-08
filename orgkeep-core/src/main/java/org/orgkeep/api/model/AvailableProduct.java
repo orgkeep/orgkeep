@@ -10,6 +10,9 @@ import java.util.List;
  *                       (in {@code boughtFeatures}), and no quota of team
  * @param quota          simple product: quota of the org (its pool), the default cycle of a quota of team being
  *                       {@code cycle}. Null for a metered product
+ * @param limit          the rule of the quota of the org when it is full: {@code hard} (refuse) or {@code soft}
+ *                       (postpaid, the call goes through and the API records the overage). Null for a metered product.
+ *                       Read only: the realm owner sets it, the pools of the teams are always hard
  * @param boughtFeatures features of the product the org bought, sorted by name: the most a team can give
  */
 public record AvailableProduct(
@@ -19,4 +22,5 @@ public record AvailableProduct(
     boolean metered,
     Long quota,
     QuotaCycle cycle,
+    QuotaLimit limit,
     List<AvailableFeature> boughtFeatures){ }

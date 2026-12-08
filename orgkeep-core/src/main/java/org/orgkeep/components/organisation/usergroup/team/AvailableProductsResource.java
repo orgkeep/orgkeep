@@ -32,7 +32,9 @@ public class AvailableProductsResource {
     @GET
     @Operation(summary = "List the products of the organisation",
             description = "The products assigned to it, with the quota of the organisation and the features it bought: "
-                    + "what its teams can give.")
+                    + "what its teams can give. The quota of the organisation has a rule when it is full, 'limit': HARD "
+                    + "(refuse the call past the quota) or SOFT (postpaid: the call goes through and the API records the "
+                    + "overage). Only the realm owner sets it; the quotas of the teams are always hard.")
     @APIResponse(responseCode = "404", description = "Unknown organisation")
     public List<AvailableProduct> list(@PathParam("org") @Slug String org){
         return teamService.availableProducts(currentRealm.name(), org);

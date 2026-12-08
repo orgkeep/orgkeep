@@ -5,6 +5,7 @@ import org.orgkeep.api.model.FeatureQuota;
 import org.orgkeep.api.model.OrgGroups;
 import org.orgkeep.api.model.OrgProduct;
 import org.orgkeep.api.model.ParamDefinition;
+import org.orgkeep.api.model.QuotaLimit;
 import org.orgkeep.api.model.TeamGrants;
 import org.orgkeep.components.catalog.CatalogSetup;
 import org.orgkeep.components.catalog.product.ProductMapper;
@@ -233,14 +234,14 @@ public class TeamAlignment {
         Map<String, List<String>> attributes = attributes(team);
         List<String> pools = new ArrayList<>();
         if (orgProduct.quota() != null && orgProduct.cycle() != null) {
-            pools.add(TeamClaims.pool(TeamGrants.ORG_POOL, orgProduct.quota(), orgProduct.cycle()));
+            pools.add(TeamClaims.pool(TeamGrants.ORG_POOL, orgProduct.quota(), orgProduct.limit(), orgProduct.cycle()));
         }
         Long teamQuota = teamMapper.quota(attributes, catalog, product);
         if (teamQuota != null) {
             // a quota of team without cycle (changed outside of Orgkeep) takes the cycle of the org
             var cycle = Optional.ofNullable(teamMapper.quotaCycle(attributes, catalog, product)).orElse(orgProduct.cycle());
             if (cycle != null) {
-                pools.add(TeamClaims.pool(TeamGrants.teamPool(team.getName()), teamQuota, cycle));
+                pools.add(TeamClaims.pool(TeamGrants.teamPool(team.getName()), teamQuota, QuotaLimit.HARD, cycle));
             }
         }
         return Map.of(CatalogRoles.quotasAttribute(catalog, product), pools);
@@ -260,12 +261,12 @@ public class TeamAlignment {
                 return;
             }
             List<String> pools = new ArrayList<>();
-            pools.add(TeamClaims.pool(TeamGrants.ORG_POOL, orgQuota.quota(), orgQuota.cycle()));
+            pools.add(TeamClaims.pool(TeamGrants.ORG_POOL, orgQuota.quota(), orgQuota.limit(), orgQuota.cycle()));
             FeatureQuota teamQuota = teamQuotas.get(feature);
             if (teamQuota != null) {
                 // a quota of team without cycle (changed outside of Orgkeep) takes the cycle of the org
                 var cycle = Optional.ofNullable(teamQuota.cycle()).orElse(orgQuota.cycle());
-                pools.add(TeamClaims.pool(TeamGrants.teamPool(team.getName()), teamQuota.quota(), cycle));
+                pools.add(TeamClaims.pool(TeamGrants.teamPool(team.getName()), teamQuota.quota(), QuotaLimit.HARD, cycle));
             }
             quotas.put(CatalogRoles.featureQuotasAttribute(orgProduct.catalog(), orgProduct.product(), feature), pools);
         });

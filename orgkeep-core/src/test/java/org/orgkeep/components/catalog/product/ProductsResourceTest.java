@@ -101,6 +101,19 @@ class ProductsResourceTest {
         given().contentType(ContentType.JSON).body(new AssignProductRequest(10L, QuotaCycle.DAILY))
                 .when().put(ASSIGNMENT, ORG, CATALOG, "billing")
                 .then().statusCode(403);
+        // the rule of a quota is the realm owner's: an org admin cannot set it
+        given().contentType(ContentType.JSON).body("{\"quota\": 10, \"cycle\": \"DAILY\", \"limit\": \"SOFT\"}")
+                .when().put(ASSIGNMENT, ORG, CATALOG, "billing")
+                .then().statusCode(403);
+    }
+
+    // an org user (no org role) is refused too
+    @Test
+    @TestSecurity(user = "bob", roles = "org-acme:org-user")
+    void orgUserCannotSetALimit() {
+        given().contentType(ContentType.JSON).body("{\"quota\": 10, \"cycle\": \"DAILY\", \"limit\": \"SOFT\"}")
+                .when().put(ASSIGNMENT, ORG, CATALOG, "billing")
+                .then().statusCode(403);
     }
 
     @Test
@@ -226,6 +239,68 @@ class ProductsResourceTest {
                 .when().put(ASSIGNMENT, ORG, CATALOG, "repo")
                 .then().statusCode(400)
                 .body("message", containsString("search"));
+    }
+
+    // the rule of the quota in the JSON, on a simple product and per feature of a metered one; the realm owner only
+    @Test
+    @TestSecurity(user = "owner", roles = "realm-owner")
+    void assignWithALimit() {
+        createBilling();
+
+        given().contentType(ContentType.JSON).body("{\"quota\": 10, \"cycle\": \"DAILY\", \"limit\": \"SOFT\"}")
+                .when().put(ASSIGNMENT, ORG, CATALOG, "billing")
+                .then().statusCode(200)
+                .body("limit", equalTo("SOFT"));
+        given().when().get("/api/admin/organisations/{org}/products", ORG)
+                .then().statusCode(200)
+                .body("limit", contains("SOFT"));
+        // no rule asked: hard, never null for a quota that exists
+        given().contentType(ContentType.JSON).body("{\"quota\": 10, \"cycle\": \"DAILY\"}")
+                .when().put(ASSIGNMENT, ORG, CATALOG, "billing")
+                .then().statusCode(200)
+                .body("limit", equalTo("HARD"));
+
+        given().contentType(ContentType.JSON)
+                .body("{\"name\": \"repo\", \"displayName\": \"Repository\", "
+                        + "\"features\": [{\"name\": \"search\", \"metered\": true}]}")
+                .when().post(PRODUCTS, CATALOG)
+                .then().statusCode(201);
+        given().contentType(ContentType.JSON)
+                .body("{\"boughtFeatures\": [\"search\"], "
+                        + "\"featureQuotas\": {\"search\": {\"quota\": 200, \"cycle\": \"DAILY\", \"limit\": \"SOFT\"}}}")
+                .when().put(ASSIGNMENT, ORG, CATALOG, "repo")
+                .then().statusCode(200)
+                .body("limit", nullValue())
+                .body("featureQuotas.search.limit", equalTo("SOFT"));
+        // the rule of a metered product goes in each feature
+        given().contentType(ContentType.JSON)
+                .body("{\"limit\": \"SOFT\", \"boughtFeatures\": [\"search\"], "
+                        + "\"featureQuotas\": {\"search\": {\"quota\": 200, \"cycle\": \"DAILY\"}}}")
+                .when().put(ASSIGNMENT, ORG, CATALOG, "repo")
+                .then().statusCode(400)
+                .body("message", containsString("featureQuotas"));
+    }
+
+    // an unknown value is a 400 (like an unknown cycle), not a 500
+    @Test
+    @TestSecurity(user = "owner", roles = "realm-owner")
+    void anUnknownLimitReturns400() {
+        createBilling();
+
+        given().contentType(ContentType.JSON).body("{\"quota\": 10, \"cycle\": \"DAILY\", \"limit\": \"MEDIUM\"}")
+                .when().put(ASSIGNMENT, ORG, CATALOG, "billing")
+                .then().statusCode(400);
+    }
+
+    // a feature or a product named "until" would read as the end date of the assignment in the claim of the product
+    @Test
+    @TestSecurity(user = "owner", roles = "realm-owner")
+    void aFeatureNamedUntilReturns400() {
+        given().contentType(ContentType.JSON).body(new CreateProductRequest("billing", "Billing", null,
+                        List.of(new Feature("until", null)), List.of()))
+                .when().post(PRODUCTS, CATALOG)
+                .then().statusCode(400)
+                .body("message", containsString("until"));
     }
 
     @Test

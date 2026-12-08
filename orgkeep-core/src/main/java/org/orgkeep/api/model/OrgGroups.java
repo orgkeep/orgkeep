@@ -30,8 +30,11 @@ public final class OrgGroups {
     /** Attributes of an assignment group of a simple product: the quota of the org and its cycle (see {@link QuotaCycle}). */
     public static final String QUOTA_ATTRIBUTE = "quota";
     public static final String QUOTA_CYCLE_ATTRIBUTE = "quota-cycle";
+    /** The rule of the quota (see {@link QuotaLimit}), written for "soft" only: missing means hard. */
+    public static final String QUOTA_LIMIT_ATTRIBUTE = "quota-limit";
     private static final String FEATURE_QUOTA_PREFIX = QUOTA_ATTRIBUTE + ".";
     private static final String FEATURE_QUOTA_CYCLE_PREFIX = QUOTA_CYCLE_ATTRIBUTE + ".";
+    private static final String FEATURE_QUOTA_LIMIT_PREFIX = QUOTA_LIMIT_ATTRIBUTE + ".";
     /** Multivalued attribute of an assignment group: the features of the product the org bought, without the prefix. */
     public static final String BOUGHT_FEATURES_ATTRIBUTE = "bought-features";
     private static final String PARAM_PREFIX = "param.";
@@ -92,6 +95,11 @@ public final class OrgGroups {
     /** Its cycle, e.g. "quota-cycle.search". */
     public static String featureQuotaCycleAttribute(String feature) {
         return FEATURE_QUOTA_CYCLE_PREFIX + feature;
+    }
+
+    /** The attribute of the rule of the quota of a metered feature ("quota-limit.search"), "soft" only. */
+    public static String featureQuotaLimitAttribute(String feature) {
+        return FEATURE_QUOTA_LIMIT_PREFIX + feature;
     }
 
     /** The feature of a {@link #featureQuotaAttribute} ("quota.search" gives "search"), null for another attribute. */

@@ -14,6 +14,7 @@ import org.orgkeep.api.model.CreateUserGroupRequest;
 import org.orgkeep.api.model.Feature;
 import org.orgkeep.api.model.FeatureQuota;
 import org.orgkeep.api.model.QuotaCycle;
+import org.orgkeep.api.model.QuotaLimit;
 import org.orgkeep.api.exceptions.OrgNotFoundException;
 import org.orgkeep.api.exceptions.ResourceBusyException;
 import org.orgkeep.components.lock.HeldLocks;
@@ -45,6 +46,7 @@ import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 
 import static io.restassured.RestAssured.given;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.equalTo;
@@ -124,6 +126,48 @@ class TeamsResourceTest {
                 .then().statusCode(403);
         given().when().get("/api/organisations/{org}/products", ORG)
                 .then().statusCode(403);
+    }
+
+    // a plain org user (no admin role) does not read the products of the org
+    @Test
+    @TestSecurity(user = "carol", roles = "org-it-teams-org:org-user")
+    void orgUserGets403OnTheProducts() {
+        given().when().get("/api/organisations/{org}/products", ORG)
+                .then().statusCode(403);
+    }
+
+    // the org admin reads the rule of the quota of his org (it is his contract too), hard until the realm owner says
+    // otherwise
+    @Test
+    @TestSecurity(user = "bob", roles = ADMIN)
+    void theOrgAdminSeesTheRuleOfTheQuota() {
+        given().when().get("/api/organisations/{org}/products", ORG)
+                .then().statusCode(200)
+                .body("[0].limit", equalTo("HARD"));
+
+        productService.assign(testRealm.name(), ORG, "prod", "billing",
+                new AssignProductRequest(1000L, QuotaCycle.MONTHLY, QuotaLimit.SOFT, List.of("export"), Map.of(), Map.of()));
+
+        given().when().get("/api/organisations/{org}/products", ORG)
+                .then().statusCode(200)
+                .body("[0].limit", equalTo("SOFT"));
+    }
+
+    // the org admin cannot set a rule for his team: a "limit" in the request is ignored, the pool of the team is hard
+    @Test
+    @TestSecurity(user = "bob", roles = ADMIN)
+    void aLimitInAGrantIsIgnored() {
+        productService.assign(testRealm.name(), ORG, "prod", "billing",
+                new AssignProductRequest(1000L, QuotaCycle.MONTHLY, QuotaLimit.SOFT, List.of("export"), Map.of(), Map.of()));
+
+        given().contentType(ContentType.JSON).body("{\"quota\": 300, \"cycle\": \"MONTHLY\", \"limit\": \"SOFT\"}")
+                .when().put(TEAM_PRODUCT, ORG, "ops", "prod", "billing")
+                .then().statusCode(200);
+
+        List<String> pools = testRealm.resource().getGroupByPath("/" + ORG + "/user-groups/ops")
+                .getAttributes().get("prod.billing.quotas");
+        assertEquals(Set.of("{\"pool\":\"/\",\"quota\":1000,\"limit\":\"soft\",\"cycle\":\"monthly\"}",
+                "{\"pool\":\"/ops\",\"quota\":300,\"cycle\":\"monthly\"}"), Set.copyOf(pools));
     }
 
     // an empty body: every feature the org bought, "features" stays null in the answer (not an empty list)

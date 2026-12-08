@@ -161,7 +161,7 @@ class ServiceAccountTeamsTest {
         assertEquals(Set.of("/", "/ops"), pools(shopQuotas));
         assertEquals(Set.of("prod.shop", "prod.billing.search"), catalogClaimNames(sa));
         assertEquals("/", sa.at("/prod.billing.search/quotas/0/pool").asText());
-        assertEquals(200, sa.at("/prod.billing.search/quotas/0/limit").asInt());
+        assertEquals(200, sa.at("/prod.billing.search/quotas/0/quota").asInt());
         // the very same claims, for the person and for the service account
         JsonNode paulClaims = json.valueToTree(paul.getOtherClaims());
         assertEquals(CatalogClaims.of(paulClaims, "prod"), CatalogClaims.of(sa, "prod"));

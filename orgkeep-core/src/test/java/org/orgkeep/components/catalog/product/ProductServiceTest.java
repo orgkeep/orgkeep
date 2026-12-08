@@ -25,6 +25,7 @@ import org.orgkeep.api.model.ParamDefinition;
 import org.orgkeep.api.model.ParamType;
 import org.orgkeep.api.model.Product;
 import org.orgkeep.api.model.QuotaCycle;
+import org.orgkeep.api.model.QuotaLimit;
 import org.orgkeep.api.model.UpdateFeatureRequest;
 import org.orgkeep.api.model.UpdateProductRequest;
 import org.orgkeep.fixtures.TestRealm;
@@ -49,6 +50,7 @@ import java.util.stream.Collectors;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertThrowsExactly;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -160,8 +162,8 @@ class ProductServiceTest {
 
         GroupRepresentation group = realm().getGroupByPath("/" + ORG + "/catalogs/" + CATALOG + "/" + PRODUCT);
         // the default of region is applied
-        assertEquals(new OrgProduct(CATALOG, PRODUCT, group.getId(), 1000L, QuotaCycle.MONTHLY, List.of("search"),
-                Map.of(), Map.of("region", "eu")), assigned);
+        assertEquals(new OrgProduct(CATALOG, PRODUCT, group.getId(), 1000L, QuotaCycle.MONTHLY, QuotaLimit.HARD,
+                List.of("search"), Map.of(), Map.of("region", "eu")), assigned);
         assertEquals(Map.of("quota", List.of("1000"), "quota-cycle", List.of("monthly"),
                 "bought-features", List.of("search"), "param.region", List.of("eu")), group.getAttributes());
         assertEquals(Set.of(PRODUCT), groupRoles(group.getId()));
@@ -212,7 +214,7 @@ class ProductServiceTest {
                 List.of("stats", "search", "dig"), Map.of("search", DAILY_200, "dig", new FeatureQuota(100L, QuotaCycle.MONTHLY))));
 
         GroupRepresentation group = realm().getGroupByPath("/" + ORG + "/catalogs/" + CATALOG + "/" + BILLING);
-        assertEquals(new OrgProduct(CATALOG, BILLING, group.getId(), null, null, List.of("dig", "search", "stats"),
+        assertEquals(new OrgProduct(CATALOG, BILLING, group.getId(), null, null, null, List.of("dig", "search", "stats"),
                 Map.of("dig", new FeatureQuota(100L, QuotaCycle.MONTHLY), "search", DAILY_200), Map.of()), assigned);
         assertEquals(Map.of("bought-features", List.of("dig", "search", "stats"),
                 "quota.search", List.of("200"), "quota-cycle.search", List.of("daily"),
@@ -220,6 +222,59 @@ class ProductServiceTest {
         // the product role stays on the assignment group: it counts and filters the orgs
         assertEquals(Set.of(BILLING), groupRoles(group.getId()));
         assertEquals(List.of(assigned), productService.listAssigned(realmName(), ORG));
+    }
+
+    // the rule of a simple product: written for soft only, read back, and a renegotiation replaces it
+    @Test
+    void assignStoresTheRuleOfASimpleProductForSoftOnly() {
+        createProduct();
+
+        OrgProduct soft = productService.assign(realmName(), ORG, CATALOG, PRODUCT,
+                new AssignProductRequest(1000L, QuotaCycle.MONTHLY, QuotaLimit.SOFT, List.of(), Map.of(), Map.of("region", "eu")));
+        assertEquals(QuotaLimit.SOFT, soft.limit());
+        assertEquals(List.of("soft"), assignmentAttributes(PRODUCT).get("quota-limit"));
+        assertEquals(QuotaLimit.SOFT, productService.listAssigned(realmName(), ORG).get(0).limit());
+
+        // soft -> hard (asked, or no rule at all) removes the attribute
+        OrgProduct hard = productService.assign(realmName(), ORG, CATALOG, PRODUCT,
+                new AssignProductRequest(1000L, QuotaCycle.MONTHLY, QuotaLimit.HARD, List.of(), Map.of(), Map.of("region", "eu")));
+        assertEquals(QuotaLimit.HARD, hard.limit());
+        assertNull(assignmentAttributes(PRODUCT).get("quota-limit"));
+        productService.assign(realmName(), ORG, CATALOG, PRODUCT,
+                new AssignProductRequest(1000L, QuotaCycle.MONTHLY, QuotaLimit.SOFT, List.of(), Map.of(), Map.of("region", "eu")));
+        OrgProduct noRule = productService.assign(realmName(), ORG, CATALOG, PRODUCT, new AssignProductRequest(1000L, QuotaCycle.MONTHLY));
+        assertEquals(QuotaLimit.HARD, noRule.limit());
+        assertNull(assignmentAttributes(PRODUCT).get("quota-limit"));
+        assertEquals(QuotaLimit.HARD, productService.listAssigned(realmName(), ORG).get(0).limit());
+    }
+
+    // the rule of a metered product is per feature; the other feature stays hard
+    @Test
+    void assignStoresTheRuleOfEachMeteredFeature() {
+        createMeteredProduct();
+
+        OrgProduct assigned = productService.assign(realmName(), ORG, CATALOG, BILLING, AssignProductRequest.metered(
+                List.of("search", "dig"), Map.of("search", new FeatureQuota(200L, QuotaCycle.DAILY, QuotaLimit.SOFT),
+                        "dig", new FeatureQuota(100L, QuotaCycle.DAILY, null))));
+
+        assertEquals(QuotaLimit.SOFT, assigned.featureQuotas().get("search").limit());
+        assertEquals(QuotaLimit.HARD, assigned.featureQuotas().get("dig").limit());
+        Map<String, List<String>> attributes = assignmentAttributes(BILLING);
+        assertEquals(List.of("soft"), attributes.get("quota-limit.search"));
+        assertNull(attributes.get("quota-limit.dig"));
+        assertNull(attributes.get("quota-limit"));
+        // read back from Keycloak: quota-limit.search is not taken for the quota of a feature
+        assertEquals(assigned, productService.listAssigned(realmName(), ORG).get(0));
+    }
+
+    // the rule of a metered product goes in each feature: a rule at the top level is refused, even "hard"
+    @Test
+    void aLimitOnAMeteredProductItselfIsRefused() {
+        createMeteredProduct();
+
+        assertInvalid("featureQuotas", new AssignProductRequest(null, null, QuotaLimit.SOFT, List.of("search"),
+                Map.of("search", DAILY_200), Map.of()));
+        assertEquals(List.of(), productService.listAssigned(realmName(), ORG));
     }
 
     // a renegotiation replaces everything: a metered feature no longer bought leaves with its quota
@@ -361,7 +416,7 @@ class ProductServiceTest {
                 new CreateProductRequest("reports", "Reports", null, List.of(new Feature("params", null)), List.of())));
         createProduct();
 
-        for (String reserved : List.of("params", "options", "quotas")) {
+        for (String reserved : List.of("params", "options", "quotas", "until")) {
             assertThrowsExactly(InvalidRequestException.class, () -> productService.putFeature(realmName(), CATALOG,
                     PRODUCT, reserved, new UpdateFeatureRequest(null, true)));
         }
@@ -489,6 +544,10 @@ class ProductServiceTest {
         return productService.create(realmName(), CATALOG, new CreateProductRequest(BILLING, "Billing", null,
                 List.of(new Feature("stats", null), new Feature("search", "Search engine", true),
                         new Feature("dig", "Dig engine", true)), List.of()));
+    }
+
+    private Map<String, List<String>> assignmentAttributes(String product) {
+        return realm().getGroupByPath("/" + ORG + "/catalogs/" + CATALOG + "/" + product).getAttributes();
     }
 
     private String realmName() {

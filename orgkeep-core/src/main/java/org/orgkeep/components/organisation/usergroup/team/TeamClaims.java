@@ -6,6 +6,7 @@ import org.orgkeep.api.exceptions.InvalidRequestException;
 import org.orgkeep.api.model.ParamDefinition;
 import org.orgkeep.api.model.ParamType;
 import org.orgkeep.api.model.QuotaCycle;
+import org.orgkeep.api.model.QuotaLimit;
 
 import java.math.BigDecimal;
 import java.util.HashMap;
@@ -29,13 +30,15 @@ public final class TeamClaims {
     }
 
     /**
-     * One pool of a simple product or of a metered feature, e.g. {"pool":"/","limit":1000,"cycle":"monthly"}: the API
-     * keys its counter by (org, catalog, product, feature, pool). Always built the same way, fields in the same order:
-     * Keycloak only merges identical values, and the pool of the org is carried by every team giving the product.
-     * Pool names are made of slugs, nothing to escape.
+     * One pool of a simple product or of a metered feature: {"pool":"/","quota":1000,"cycle":"monthly"}, or
+     * {"pool":"/","quota":1000,"limit":"soft","cycle":"monthly"} for a soft one. The rule is only written when soft: a
+     * pool without "limit" is hard. The API keys its counter by (org, catalog, product, feature, pool). Always built
+     * the same way, fields in the same order: Keycloak only merges identical values, and the pool of the org is
+     * carried by every team giving the product. Pool names are made of slugs, nothing to escape.
      */
-    public static String pool(String pool, long limit, QuotaCycle cycle) {
-        return "{\"pool\":\"%s\",\"limit\":%d,\"cycle\":\"%s\"}".formatted(pool, limit, cycle.getValue());
+    public static String pool(String pool, long quota, QuotaLimit limit, QuotaCycle cycle) {
+        String rule = limit == QuotaLimit.SOFT ? ",\"limit\":\"" + QuotaLimit.SOFT.getValue() + "\"" : "";
+        return "{\"pool\":\"%s\",\"quota\":%d%s,\"cycle\":\"%s\"}".formatted(pool, quota, rule, cycle.getValue());
     }
 
     /**

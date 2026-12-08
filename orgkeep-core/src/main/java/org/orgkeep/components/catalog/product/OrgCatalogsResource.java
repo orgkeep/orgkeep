@@ -35,7 +35,12 @@ public class OrgCatalogsResource {
             description = "Assigns the product to the organisation with the features it bought, its quotas and parameters, "
                     + "or replaces them if the product is already assigned. A simple product takes a quota and its cycle; "
                     + "a product with metered features takes no quota of product but one quota per metered feature bought "
-                    + "(featureQuotas), and at least one feature bought.")
+                    + "(featureQuotas), and at least one feature bought. Each quota of the organisation has a rule when it is "
+                    + "full, 'limit' (next to the quota of the product, or in each entry of featureQuotas, never at the top "
+                    + "level of a metered product): HARD (the default) refuses the call past the quota; SOFT is postpaid, "
+                    + "the call goes through, the overage is unlimited and the API of the realm owner records it, to warn or "
+                    + "bill. Orgkeep counts nothing: both rules travel in the token with the quota. The quotas of the teams "
+                    + "are always hard.")
     @APIResponseSchema(value = OrgProduct.class, responseCode = "200", responseDescription = "Product assigned")
     @APIResponse(responseCode = "400", description = "Invalid request, unknown bought feature, quotas that do not fit the kind of the product, or parameters that do not fit the schema")
     @APIResponse(responseCode = "404", description = "Unknown organisation, catalog or product")

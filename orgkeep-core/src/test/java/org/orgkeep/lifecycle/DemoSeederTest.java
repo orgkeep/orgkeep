@@ -129,10 +129,12 @@ class DemoSeederTest {
         assertEquals(Set.of("billing:stats", "billing:search", "shop:write", "shop:search"),
                 strings(claims.at("/resource_access/prod/roles")));
         // two values of a multivalued attribute: compared as a set, Keycloak does not promise their order
-        assertEquals(Set.of(json("{\"pool\":\"/\",\"limit\":200,\"cycle\":\"daily\"}"),
-                        json("{\"pool\":\"/sales\",\"limit\":50,\"cycle\":\"daily\"}")),
+        assertEquals(Set.of(json("{\"pool\":\"/\",\"quota\":200,\"cycle\":\"daily\"}"),
+                        json("{\"pool\":\"/sales\",\"quota\":50,\"cycle\":\"daily\"}")),
                 elements(claims.at("/prod.billing.search/quotas")));
-        assertEquals(json("[{\"pool\":\"/\",\"limit\":100,\"cycle\":\"daily\"}]"), claims.at("/prod.shop.search/quotas"));
+        // the demo shows a postpaid pool: search on shop is soft in prod
+        assertEquals(json("[{\"pool\":\"/\",\"quota\":100,\"limit\":\"soft\",\"cycle\":\"daily\"}]"),
+                claims.at("/prod.shop.search/quotas"));
         // without the scope of sandbox, nothing of it
         assertTrue(claims.at("/resource_access/sandbox").isMissingNode(), claims.toString());
     }
@@ -147,6 +149,21 @@ class DemoSeederTest {
         assertEquals(Set.of("search:200", "dig:100"), limits(claims, "prod.billing"));
         assertEquals(Set.of("search:1000", "dig:1000"), limits(claims, "sandbox.billing"));
         assertTrue(CatalogClaims.of(claims, "prod.shop").isEmpty(), claims.toString());
+    }
+
+    // only search on shop in prod is soft: the other assignments carry no rule attribute (hard)
+    @Test
+    void onlySearchOnShopInProdIsSoft() {
+        for (String catalog : List.of(DemoSeeder.PROD, DemoSeeder.SANDBOX)) {
+            for (String product : List.of(DemoSeeder.BILLING, DemoSeeder.SHOP)) {
+                Map<String, List<String>> attributes = keycloak.realm(REALM)
+                        .getGroupByPath("/" + DemoSeeder.ORG + "/catalogs/" + catalog + "/" + product).getAttributes();
+                boolean soft = DemoSeeder.PROD.equals(catalog) && DemoSeeder.SHOP.equals(product);
+                assertEquals(soft ? List.of("soft") : null, attributes.get("quota-limit.search"), catalog + "/" + product);
+                assertNull(attributes.get("quota-limit"), catalog + "/" + product);
+                assertNull(attributes.get("quota-limit.dig"), catalog + "/" + product);
+            }
+        }
     }
 
     // created by OnPremiseBootstrap when orgkeep.dashboard.url is set (not here): the demo seeds no client of its own
@@ -226,7 +243,7 @@ class DemoSeederTest {
     private static Set<String> limits(JsonNode claims, String product) {
         Set<String> limits = new HashSet<>();
         CatalogClaims.of(claims, product).properties().forEach(claim -> claim.getValue().path("quotas")
-                .forEach(pool -> limits.add(claim.getKey().substring(product.length() + 1) + ":" + pool.path("limit").asInt())));
+                .forEach(pool -> limits.add(claim.getKey().substring(product.length() + 1) + ":" + pool.path("quota").asInt())));
         return limits;
     }
 

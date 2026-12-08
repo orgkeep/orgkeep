@@ -14,6 +14,8 @@ import org.orgkeep.api.model.Slug;
 import org.orgkeep.api.model.CatalogRoles;
 import org.orgkeep.api.model.CreateProductRequest;
 import org.orgkeep.api.model.Feature;
+import org.orgkeep.api.model.FeatureQuota;
+import org.orgkeep.api.model.QuotaLimit;
 import org.orgkeep.api.model.OrgGroups;
 import org.orgkeep.api.model.OrgProduct;
 import org.orgkeep.api.model.ParamDefinition;
@@ -380,8 +382,17 @@ public class ProductServiceImpl implements ProductService {
 
     private OrgProduct orgProduct(String catalog, String product, String groupId, AssignProductRequest request,
                                   Map<String, String> params) {
+        // the rule is always set in the answer for a quota that exists: no rule asked means hard
+        Map<String, FeatureQuota> featureQuotas = new TreeMap<>();
+        request.featureQuotas().forEach((feature, quota) ->
+                featureQuotas.put(feature, new FeatureQuota(quota.quota(), quota.cycle(), orHard(quota.limit()))));
         return new OrgProduct(catalog, product, groupId, request.quota(), request.cycle(),
-                request.boughtFeatures().stream().distinct().sorted().toList(), new TreeMap<>(request.featureQuotas()), params);
+                request.quota() == null ? null : orHard(request.limit()),
+                request.boughtFeatures().stream().distinct().sorted().toList(), featureQuotas, params);
+    }
+
+    private static QuotaLimit orHard(QuotaLimit limit) {
+        return limit == null ? QuotaLimit.HARD : limit;
     }
 
     /**
@@ -406,6 +417,11 @@ public class ProductServiceImpl implements ProductService {
         if (request.quota() != null || request.cycle() != null) {
             throw new InvalidRequestException(
                     "Product '%s' has metered features: no quota of product, a quota per metered feature bought".formatted(product));
+        }
+        if (request.limit() != null) {
+            throw new InvalidRequestException(
+                    "Product '%s' has metered features: no limit of product, the limit goes in each entry of featureQuotas"
+                            .formatted(product));
         }
         // without an access role in the tokens, a product without any feature would give nothing
         if (request.boughtFeatures().isEmpty()) {

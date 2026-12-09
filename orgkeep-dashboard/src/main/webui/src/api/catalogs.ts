@@ -40,6 +40,8 @@ export interface CreateProductRequest {
   description: string | null;
   features: Feature[];
   params: ParamDefinition[];
+  // the product this one replaces (its "v2" link), same catalog. Set when the product is created, never changed
+  replaces?: string;
 }
 
 // The name cannot change, the features are changed one by one (see usePutFeature)

@@ -250,7 +250,8 @@
       "tokenHint": "In the tokens, once a team of the organisation gives the product:",
       "submit": "Assign",
       "save": "Save",
-      "failed": "Product not assigned"
+      "failed": "Product not assigned",
+      "replacesHint": "This product replaces {{product}}, which the organisation has: the teams that give {{product}} will give this one too, with the features they give that the organisation buys here. Their team quotas are kept only if both products are of the same kind. Assign this product before removing {{product}}."
     },
     "attributes": {
       "loadError": "Could not load the attributes",
@@ -445,7 +446,9 @@
       "true": "Yes",
       "false": "No",
       "add": "Add a parameter"
-    }
+    },
+    "versionTitle": "New version of {{product}}",
+    "replaces": "Replaces {{name}} ({{product}}). Its features and parameters are copied: change what you need, then assign this product to the organisations instead of the old one."
   },
   "productDetail": {
     "loadError": "Could not load the product {{product}}",
@@ -487,6 +490,11 @@
       "title": "In the tokens",
       "hint": "For a member of an organisation that bought every feature, with an example quota. The parameters show their defaults.",
       "meteredHint": "For a member of an organisation that bought every feature, with example quotas: no access role, a claim per metered feature with its quotas. The pool \"/\" is the one of the organisation: your API keys its counters by organisation, catalog, product, feature and pool."
+    },
+    "version": {
+      "new": "New version",
+      "create": "Create {{name}}",
+      "replaces": "Replaces"
     }
   },
   "invitation": {

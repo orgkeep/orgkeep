@@ -2,7 +2,8 @@
 // - the session cookie is sent automatically (same origin);
 // - every call carries X-Requested-With: JavaScript. The backend refuses a call authenticated by the session cookie
 //   without it (CSRF protection: a page of another site cannot add this header, see CsrfFilter on the Java side);
-// - the error message of the API is put in the Error, so a component can show error.message as is.
+// - the error message of the API is put in the Error, so a component can show error.message as is;
+//   the status and the code of the error are kept too (ApiError), for a component that reacts to one kind of error.
 
 const CSRF_HEADERS = { 'X-Requested-With': 'JavaScript' };
 
@@ -16,12 +17,28 @@ export class SessionExpiredError extends Error {
   }
 }
 
+// An error answered by the API. Like a Java exception that carries a status and an error code besides its message:
+// it is still an Error, so every component that shows error.message works unchanged. A component that wants to
+// react to one kind of error compares the code (e.g. PRODUCT_KIND_LOCKED in api/products.ts).
+export class ApiError extends Error {
+  readonly status: number;
+  // the machine-readable "code" of the body, null for the errors that have none (most of them)
+  readonly code: string | null;
+
+  constructor(message: string, status: number, code: string | null) {
+    super(message);
+    this.status = status;
+    this.code = code;
+  }
+}
+
 // The two error bodies of the API:
-// - {"message": "..."} for its business errors (404, 409) and the CSRF refusal;
+// - {"message": "...", "code": "..."} for its business errors (404, 409) and the CSRF refusal; the code is optional;
 // - the Bean Validation report of an invalid request (400):
 //   {"violations": [{"field": "create.request.name", "message": "..."}]}
 interface ErrorBody {
   message?: string;
+  code?: string;
   violations?: { field?: string; message?: string }[];
 }
 
@@ -42,15 +59,19 @@ async function errorOf(response: Response): Promise<Error> {
   try {
     const body: ErrorBody = await response.json();
     if (typeof body.message === 'string') {
-      return new Error(body.message);
+      return new ApiError(body.message, response.status, typeof body.code === 'string' ? body.code : null);
     }
     if (body.violations && body.violations.length > 0) {
-      return new Error(body.violations.map((v) => `${fieldName(v.field)}: ${v.message}`).join(', '));
+      return new ApiError(
+        body.violations.map((v) => `${fieldName(v.field)}: ${v.message}`).join(', '),
+        response.status,
+        null,
+      );
     }
   } catch {
     // no JSON body (e.g. a 403 of Quarkus): fall back to the status below
   }
-  return new Error(`${response.status} ${response.statusText}`);
+  return new ApiError(`${response.status} ${response.statusText}`, response.status, null);
 }
 
 // One place for every method: the body, when there is one, is sent as JSON

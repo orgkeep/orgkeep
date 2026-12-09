@@ -18,8 +18,9 @@ import {
 import { useDisclosure } from '@mantine/hooks';
 import { useTranslation } from 'react-i18next';
 import { Link, useNavigate, useParams } from 'react-router';
-import { useDeleteFeature, useDeleteProduct, useProduct } from '../api/catalogs';
-import type { Feature, Product } from '../api/products';
+import { useCatalogProducts, useDeleteFeature, useDeleteProduct, useProduct } from '../api/catalogs';
+import { ApiError } from '../api/http';
+import { type Feature, PRODUCT_KIND_LOCKED, type Product, type ProductTemplate, nextVersion } from '../api/products';
 import ConfirmModal from '../components/ConfirmModal';
 import { OrgCount, ProductKindBadge } from './CatalogPage';
 import FeatureModal from './FeatureModal';
@@ -75,6 +76,7 @@ function ProductHeader({ product }: { product: Product }) {
   const deleteProduct = useDeleteProduct(product.catalog);
   const [editOpened, { open: openEdit, close: closeEdit }] = useDisclosure();
   const [confirmOpened, { open: openConfirm, close: closeConfirm }] = useDisclosure();
+  const [versionOpened, { open: openVersion, close: closeVersion }] = useDisclosure();
 
   function closeDeleteConfirm() {
     deleteProduct.reset();
@@ -95,6 +97,7 @@ function ProductHeader({ product }: { product: Product }) {
           </Code>
           <ProductKindBadge metered={product.metered} />
         </Group>
+        {product.replaces && <ReplacesLine product={product} />}
         {product.description && <Text c="dimmed">{product.description}</Text>}
         <Text size="sm" c="dimmed">
           {product.metered ? t('productDetail.kind.meteredHint') : t('productDetail.kind.simpleHint')}
@@ -105,6 +108,9 @@ function ProductHeader({ product }: { product: Product }) {
       <Group>
         <Button variant="default" onClick={openEdit}>
           {t('common.edit')}
+        </Button>
+        <Button variant="default" onClick={openVersion}>
+          {t('productDetail.version.new')}
         </Button>
         <Button color="red" variant="outline" onClick={openConfirm}>
           {t('common.delete')}
@@ -119,6 +125,18 @@ function ProductHeader({ product }: { product: Product }) {
         onClose={closeEdit}
         current={product}
       />
+
+      {/* a new version: the form starts from this product, and the new product opens on its page once created */}
+      {versionOpened && (
+        <ProductModal
+          catalog={product.catalog}
+          opened
+          onClose={closeVersion}
+          current={null}
+          template={{ replaces: product }}
+          onSaved={(created) => navigate(`/catalogs/${created.catalog}/products/${created.name}`)}
+        />
+      )}
 
       {/* the core refuses while the product is assigned to an organisation */}
       <ConfirmModal
@@ -139,6 +157,28 @@ function ProductHeader({ product }: { product: Product }) {
   );
 }
 
+// "Replaces <product>" under the title of a new version: a link to the old product if it still exists
+function ReplacesLine({ product }: { product: Product }) {
+  const { t } = useTranslation();
+  const { data: products } = useCatalogProducts(product.catalog);
+  const replaced = products?.find((p) => p.name === product.replaces);
+
+  return (
+    <Text size="sm">
+      {t('productDetail.version.replaces')}{' '}
+      {replaced ? (
+        <Anchor component={Link} to={`/catalogs/${product.catalog}/products/${replaced.name}`}>
+          {replaced.displayName ?? replaced.name}
+        </Anchor>
+      ) : (
+        <Text span ff="monospace">
+          {product.replaces}
+        </Text>
+      )}
+    </Text>
+  );
+}
+
 // The features of the product: the permissions an organisation buys, and the capacities it buys with a quota each
 function FeaturesSection({ product }: { product: Product }) {
   const { t } = useTranslation();
@@ -146,6 +186,15 @@ function FeaturesSection({ product }: { product: Product }) {
   // null = closed, 'new' = "Add a feature", a feature = "Edit" of this feature
   const [featureTarget, setFeatureTarget] = useState<Feature | 'new' | null>(null);
   const [removeTarget, setRemoveTarget] = useState<Feature | null>(null);
+  // set: the realm owner chose to create a new version of the product, the change the core refused applied to it
+  const [versionTemplate, setVersionTemplate] = useState<ProductTemplate | null>(null);
+  const navigate = useNavigate();
+  const versionName = nextVersion(product).name;
+
+  function createVersionWithout(feature: Feature) {
+    closeRemoveConfirm();
+    setVersionTemplate({ replaces: product, removeFeature: feature.name });
+  }
 
   function closeRemoveConfirm() {
     deleteFeature.reset();
@@ -229,6 +278,8 @@ function FeaturesSection({ product }: { product: Product }) {
         opened={featureTarget !== null}
         onClose={() => setFeatureTarget(null)}
         current={featureTarget === 'new' ? null : featureTarget}
+        versionName={versionName}
+        onCreateVersion={(feature) => setVersionTemplate({ replaces: product, addFeature: feature })}
       />
 
       {/* the core refuses a metered feature bought by an organisation, or the last one of an assigned product:
@@ -240,9 +291,29 @@ function FeaturesSection({ product }: { product: Product }) {
         confirmLabel={t('common.remove')}
         pending={deleteFeature.isPending}
         error={deleteFeature.error}
+        errorAction={
+          removeTarget &&
+          deleteFeature.error instanceof ApiError &&
+          deleteFeature.error.code === PRODUCT_KIND_LOCKED && (
+            <Button variant="light" onClick={() => createVersionWithout(removeTarget)}>
+              {t('productDetail.version.create', { name: versionName })}
+            </Button>
+          )
+        }
         onConfirm={confirmRemove}
         onClose={closeRemoveConfirm}
       />
+
+      {versionTemplate && (
+        <ProductModal
+          catalog={product.catalog}
+          opened
+          onClose={() => setVersionTemplate(null)}
+          current={null}
+          template={versionTemplate}
+          onSaved={(created) => navigate(`/catalogs/${created.catalog}/products/${created.name}`)}
+        />
+      )}
     </Stack>
   );
 }

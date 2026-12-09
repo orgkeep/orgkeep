@@ -13,6 +13,8 @@ interface ConfirmModalProps {
   // the call runs while the modal stays open: a spinner on the button, and its error below
   pending: boolean;
   error: Error | null;
+  // shown under the error, e.g. a button offering another way out of it
+  errorAction?: ReactNode;
   onConfirm: () => void;
   onClose: () => void;
 }
@@ -27,6 +29,7 @@ export default function ConfirmModal({
   confirmColor = 'red',
   pending,
   error,
+  errorAction,
   onConfirm,
   onClose,
 }: ConfirmModalProps) {
@@ -41,6 +44,7 @@ export default function ConfirmModal({
             {error.message}
           </Alert>
         )}
+        {error && errorAction}
         <Group justify="flex-end">
           <Button variant="default" onClick={onClose}>
             {t('common.cancel')}

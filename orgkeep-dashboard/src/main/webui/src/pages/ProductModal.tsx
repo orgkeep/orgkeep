@@ -18,7 +18,7 @@ import { type UseFormReturnType, useForm } from '@mantine/form';
 import { randomId } from '@mantine/hooks';
 import { useTranslation } from 'react-i18next';
 import { useCreateProduct, useUpdateProduct } from '../api/catalogs';
-import type { ParamDefinition, ParamType, Product } from '../api/products';
+import { type ParamDefinition, type ParamType, type Product, type ProductTemplate, nextVersion } from '../api/products';
 import { isSlug } from './slug';
 
 interface ProductModalProps {
@@ -27,6 +27,8 @@ interface ProductModalProps {
   onClose: () => void;
   // set: "Edit" of this product (display name, description, parameters). Null: "New product"
   current: Product | null;
+  // set (with current null): a new version of this product, the form starts from it, with the change applied
+  template?: ProductTemplate;
   onSaved?: (product: Product) => void;
 }
 
@@ -70,6 +72,14 @@ function toParamRow(param: ParamDefinition): ParamRow {
   return { key: randomId(), ...param, defaultValue: param.defaultValue ?? '' };
 }
 
+// The features of a new version: those of the old product, with the change the core refused applied
+function templateFeatures(template: ProductTemplate): FeatureRow[] {
+  const { replaces, addFeature, removeFeature } = template;
+  const kept = replaces.features.filter((f) => f.name !== removeFeature && f.name !== addFeature?.name);
+  const features = addFeature ? [...kept, addFeature] : kept;
+  return features.map((f) => ({ key: randomId(), name: f.name, displayName: f.displayName ?? '', metered: f.metered }));
+}
+
 function toParamDefinition(row: ParamRow): ParamDefinition {
   return {
     name: row.name.trim(),
@@ -82,20 +92,23 @@ function toParamDefinition(row: ParamRow): ParamDefinition {
 }
 
 // Creates a product with its features and its parameter schema, or edits a product.
-export default function ProductModal({ catalog, opened, onClose, current, onSaved }: ProductModalProps) {
+export default function ProductModal({ catalog, opened, onClose, current, template, onSaved }: ProductModalProps) {
   const { t } = useTranslation();
   const createProduct = useCreateProduct(catalog);
   const updateProduct = useUpdateProduct(catalog, current?.name ?? '');
   const mutation = current ? updateProduct : createProduct;
+  // a new version of a product: the form starts from the old one
+  const replaced = current ? null : (template?.replaces ?? null);
+  const suggestion = replaced ? nextVersion(replaced) : null;
 
   const form = useForm<FormValues>({
     // read once: the parent gives the modal a new key for each product
     initialValues: {
-      name: current?.name ?? '',
-      displayName: current?.displayName ?? '',
-      description: current?.description ?? '',
-      features: [],
-      params: current?.params.map(toParamRow) ?? [],
+      name: current?.name ?? suggestion?.name ?? '',
+      displayName: current?.displayName ?? suggestion?.displayName ?? '',
+      description: current?.description ?? replaced?.description ?? '',
+      features: template && !current ? templateFeatures(template) : [],
+      params: (current ?? replaced)?.params.map(toParamRow) ?? [],
     },
     // Rules of a list: one rule per field, applied to every row (features.0.name, features.1.name...)
     validate: {
@@ -138,7 +151,10 @@ export default function ProductModal({ catalog, opened, onClose, current, onSave
         displayName: emptyToNull(row.displayName),
         metered: row.metered,
       }));
-      createProduct.mutate({ name: values.name.trim(), displayName, description, features, params }, { onSuccess: saved });
+      createProduct.mutate(
+        { name: values.name.trim(), displayName, description, features, params, replaces: replaced?.name },
+        { onSuccess: saved },
+      );
     }
   });
 
@@ -150,7 +166,9 @@ export default function ProductModal({ catalog, opened, onClose, current, onSave
       title={
         current
           ? t('productForm.editTitle', { product: `${catalog}/${current.name}` })
-          : t('productForm.createTitle', { catalog })
+          : replaced
+            ? t('productForm.versionTitle', { product: `${catalog}/${replaced.name}` })
+            : t('productForm.createTitle', { catalog })
       }
       // only Cancel or a successful submit should close this: outside click, Escape and the X button would discard the input
       closeOnClickOutside={false}
@@ -159,6 +177,11 @@ export default function ProductModal({ catalog, opened, onClose, current, onSave
     >
       <form onSubmit={submit}>
         <Stack>
+          {replaced && (
+            <Text size="sm" c="dimmed">
+              {t('productForm.replaces', { name: replaced.displayName ?? replaced.name, product: replaced.name })}
+            </Text>
+          )}
           <SimpleGrid cols={{ base: 1, sm: 2 }}>
             {!current && (
               <TextInput

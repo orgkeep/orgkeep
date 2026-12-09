@@ -250,7 +250,8 @@
       "tokenHint": "Dans les tokens, dès qu'une team de l'organisation donne le produit :",
       "submit": "Assigner",
       "save": "Enregistrer",
-      "failed": "Produit non assigné"
+      "failed": "Produit non assigné",
+      "replacesHint": "Ce produit remplace {{product}}, que l'organisation a : les teams qui donnent {{product}} donneront aussi celui-ci, avec les features qu'elles donnent et que l'organisation achète ici. Leurs quotas d'équipe ne sont gardés que si les deux produits sont du même genre. Assignez ce produit avant de retirer {{product}}."
     },
     "attributes": {
       "loadError": "Impossible de charger les attributs",
@@ -445,7 +446,9 @@
       "true": "Oui",
       "false": "Non",
       "add": "Ajouter un paramètre"
-    }
+    },
+    "versionTitle": "Nouvelle version de {{product}}",
+    "replaces": "Remplace {{name}} ({{product}}). Ses features et ses paramètres sont copiés : changez ce qu'il faut, puis assignez ce produit aux organisations à la place de l'ancien."
   },
   "productDetail": {
     "loadError": "Impossible de charger le produit {{product}}",
@@ -487,6 +490,11 @@
       "title": "Dans les tokens",
       "hint": "Pour un membre d'une organisation qui a acheté toutes les features, avec un quota d'exemple. Les paramètres montrent leur défaut.",
       "meteredHint": "Pour un membre d'une organisation qui a acheté toutes les features, avec des quotas d'exemple : pas de rôle d'accès, un claim par feature mesurée avec ses quotas. Le pool \"/\" est celui de l'organisation : votre API clé ses compteurs par organisation, catalogue, produit, feature et pool."
+    },
+    "version": {
+      "new": "Nouvelle version",
+      "create": "Créer {{name}}",
+      "replaces": "Remplace"
     }
   },
   "invitation": {

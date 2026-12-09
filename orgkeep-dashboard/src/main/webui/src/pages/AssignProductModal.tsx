@@ -242,6 +242,11 @@ export default function AssignProductModal({ org, opened, onClose, products, ass
             </>
           )}
 
+          {/* the core carries the choices of the teams over at the first assignment of a new version */}
+          {current === null && product?.replaces && assignedKeys.includes(productKey(product.catalog, product.replaces)) && (
+            <Alert color="blue">{t('orgDetail.assign.replacesHint', { product: product.replaces })}</Alert>
+          )}
+
           {product?.metered && (
             <Text size="sm" c="dimmed">
               {t('orgDetail.assign.meteredHint')}

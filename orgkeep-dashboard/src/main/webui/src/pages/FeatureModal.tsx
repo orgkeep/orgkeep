@@ -2,7 +2,8 @@ import { Alert, Button, Checkbox, Group, Modal, Stack, TextInput } from '@mantin
 import { useForm } from '@mantine/form';
 import { useTranslation } from 'react-i18next';
 import { usePutFeature } from '../api/catalogs';
-import type { Feature } from '../api/products';
+import { ApiError } from '../api/http';
+import { type Feature, PRODUCT_KIND_LOCKED } from '../api/products';
 import { isSlug } from './slug';
 
 interface FeatureModalProps {
@@ -12,6 +13,10 @@ interface FeatureModalProps {
   onClose: () => void;
   // set: "Edit" of this feature, whose name and "metered" cannot change. Null: "Add a feature"
   current: Feature | null;
+  // the name proposed for a new version of the product (e.g. "billing-v2"), shown on the button that offers it
+  versionName: string;
+  // called with the feature the realm owner wanted to add, when they choose to create a new version instead
+  onCreateVersion: (feature: Feature) => void;
 }
 
 interface FormValues {
@@ -21,8 +26,9 @@ interface FormValues {
 }
 
 // Adds a feature to a product, or changes the display name of one: a single PUT in the core for both.
-// Its 409 is shown as it is: a first metered feature on a product already assigned to organisations, for example.
-export default function FeatureModal({ catalog, product, opened, onClose, current }: FeatureModalProps) {
+// Its 409 is shown as it is. The 409 that says the kind of the product is locked (a first metered feature on a
+// product assigned to organisations) also offers a new version of the product, with the feature in it.
+export default function FeatureModal({ catalog, product, opened, onClose, current, versionName, onCreateVersion }: FeatureModalProps) {
   const { t } = useTranslation();
   const putFeature = usePutFeature(catalog, product);
 
@@ -49,6 +55,18 @@ export default function FeatureModal({ catalog, product, opened, onClose, curren
     // for an existing feature, metered is sent unchanged: the core only renames it
     putFeature.mutate({ feature: values.name.trim(), displayName, metered: values.metered }, { onSuccess: close });
   });
+
+  function createVersion() {
+    const displayName = form.values.displayName.trim();
+    onCreateVersion({
+      name: form.values.name.trim(),
+      displayName: displayName === '' ? null : displayName,
+      metered: form.values.metered,
+    });
+    close();
+  }
+
+  const kindLocked = putFeature.error instanceof ApiError && putFeature.error.code === PRODUCT_KIND_LOCKED;
 
   return (
     <Modal
@@ -92,6 +110,11 @@ export default function FeatureModal({ catalog, product, opened, onClose, curren
             <Alert color="red" title={t('common.failed')}>
               {putFeature.error.message}
             </Alert>
+          )}
+          {kindLocked && (
+            <Button variant="light" onClick={createVersion}>
+              {t('productDetail.version.create', { name: versionName })}
+            </Button>
           )}
 
           <Group justify="flex-end">

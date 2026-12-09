@@ -5,6 +5,7 @@ import org.orgkeep.api.exceptions.FeatureNotFoundException;
 import org.orgkeep.api.exceptions.InvalidRequestException;
 import org.orgkeep.api.exceptions.OperationNotAllowedException;
 import org.orgkeep.api.exceptions.ProductAlreadyAssignedException;
+import org.orgkeep.api.exceptions.ProductKindLockedException;
 import org.orgkeep.api.exceptions.ProductNotAssignedException;
 import org.orgkeep.api.exceptions.ProductNotFoundException;
 import org.orgkeep.api.exceptions.ResourceBusyException;
@@ -29,6 +30,7 @@ import org.orgkeep.components.lock.LockRequest;
 import org.orgkeep.components.lock.ResourceLocks;
 import org.orgkeep.components.organisation.serviceaccount.ServiceAccounts;
 import org.orgkeep.components.organisation.usergroup.team.TeamAlignment;
+import org.orgkeep.components.organisation.usergroup.team.TeamCarryOver;
 import org.orgkeep.components.organisation.usergroup.team.TeamClaims;
 import org.orgkeep.repository.keycloak.KeycloakClientScopes;
 import org.orgkeep.repository.keycloak.KeycloakClients;
@@ -68,6 +70,7 @@ public class ProductServiceImpl implements ProductService {
     private final KeycloakOrgs orgs;
     private final CatalogSetup catalogSetup;
     private final TeamAlignment teamAlignment;
+    private final TeamCarryOver teamCarryOver;
     private final ProductMapper productMapper;
     private final ResourceLocks locks;
     private final ServiceAccounts serviceAccounts;
@@ -83,9 +86,15 @@ public class ProductServiceImpl implements ProductService {
             }
         });
         CatalogSetup.Ids ids = catalogSetup.get(realm, catalog);
+        // checked before anything is created: only a product of this very catalog can be replaced
+        if (request.replaces() != null && clients.findRole(realm, ids.clientUuid(), request.replaces())
+                .filter(productMapper::isProduct).isEmpty()) {
+            throw new InvalidRequestException("Product '%s' replaces '%s', which is not a product of the catalog '%s'"
+                    .formatted(request.name(), request.replaces(), catalog));
+        }
 
         RoleRepresentation product = productMapper.toRoleRepresentation(
-                request.name(), request.displayName(), request.description(), request.params());
+                request.name(), request.displayName(), request.description(), request.params(), request.replaces());
         if (!clients.createRole(realm, ids.clientUuid(), product)) {
             throw new RoleNameTakenException(catalog, request.name());
         }
@@ -141,7 +150,7 @@ public class ProductServiceImpl implements ProductService {
     public Product update(String realm, String catalog, String product, UpdateProductRequest request) {
         ParamRules.checkSchema(request.params());
         CatalogSetup.Ids ids = catalogSetup.get(realm, catalog);
-        getProductRole(realm, catalog, ids, product);
+        RoleRepresentation current = getProductRole(realm, catalog, ids, product);
 
         // the values of the orgs follow the new schema: all checked before anything changes. Not reused by the
         // write loop below, under its own per-org lock, taken later: a renegotiation in between must not be missed
@@ -152,7 +161,7 @@ public class ProductServiceImpl implements ProductService {
         // Keycloak ignores a null field on update: an empty description removes the current one
         clients.updateRole(realm, ids.clientUuid(), product, productMapper.toRoleRepresentation(
                 product, request.displayName(), request.description() == null ? "" : request.description(),
-                request.params()));
+                request.params(), CatalogRoles.firstValue(current.getAttributes(), CatalogRoles.REPLACES)));
         // one organisation at a time, each under its own lock: a busy one is skipped, the others are done, and the
         // same call repeated finishes the job (the writes are idempotent). A 400 from withParams (values of an org
         // changed since the check above) stops the loop: the orgs already done keep the new schema, and the call
@@ -226,7 +235,7 @@ public class ProductServiceImpl implements ProductService {
             // the first metered feature changes the kind of the product: each org would go from a quota of product
             // to quotas per feature. Free while nobody has it, or if the product is already metered
             if (metered && !productMapper.isMetered(roles, product) && isAssigned(realm, catalog, ids, product)) {
-                throw new OperationNotAllowedException(
+                throw new ProductKindLockedException(product,
                         "Product '%s' is assigned to organisations and has no metered feature: a first one would change its quotas. Create a new product instead"
                                 .formatted(product));
             }
@@ -353,17 +362,56 @@ public class ProductServiceImpl implements ProductService {
                 throw e;
             }
             log.info("Product '{}' of catalog '{}' assigned to organisation '{}' in realm '{}'", product, catalog, orgName, realm);
+            carryOverTeams(realm, orgName, catalog, product, productRole, assignmentPath, groupId, request, params);
             // the service accounts of the org can now ask for the catalog (scope=<catalog>): the counterpart of what
             // unassign does with the last product of a catalog
             serviceAccounts.makeCatalogAvailable(realm, orgName, catalog);
             recordAssignment(realm, orgName, catalog, product);
-            // a first assignment needs no alignment: a team can only give a product already assigned, and
-            // unassign erases the choices of the teams
+            // a first assignment needs no alignment, except after the carry-over above (done there): a team can only
+            // give a product already assigned, and unassign erases the choices of the teams
             return orgProduct(catalog, product, groupId, request, params);
         }
         // the teams giving the product follow what the org negotiated: quota, bought features, parameters
         teamAlignment.align(realm, orgName, catalog, product);
         return orgProduct(catalog, product, groupId, request, params);
+    }
+
+    /**
+     * First assignment of a product that replaces another one the org has: the teams giving the replaced product
+     * give this one too (see TeamCarryOver), then they are aligned on what the org negotiated. A failure rolls the
+     * assignment back (teams revoked, group deleted), so that the same call repeated is a first assignment again and
+     * copies again; without it, the group would be found and the call would take the renegotiation path.
+     */
+    private void carryOverTeams(String realm, String orgName, String catalog, String product, RoleRepresentation productRole,
+                                String assignmentPath, String groupId, AssignProductRequest request,
+                                Map<String, String> params) {
+        String replaced = CatalogRoles.firstValue(productRole.getAttributes(), CatalogRoles.REPLACES);
+        if (replaced == null) {
+            return;
+        }
+        Optional<GroupRepresentation> replacedAssignment = groups.find(realm, OrgGroups.assignment(orgName, catalog, replaced));
+        if (replacedAssignment.isEmpty()) {
+            return;
+        }
+        try {
+            // what the org bought is what was just written on the group: no need to read it back
+            teamCarryOver.carryOver(realm, orgName, catalog, replaced, product,
+                    orgProduct(catalog, product, groupId, request, params));
+            teamAlignment.align(realm, orgName, catalog, product);
+        } catch (RuntimeException e) {
+            try {
+                teamAlignment.revoke(realm, orgName, catalog, product);
+                groups.delete(realm, assignmentPath, groupId);
+                log.warn("Carry-over of the teams of organisation '{}' from '{}' to '{}' failed, assignment rolled back",
+                        orgName, replaced, product);
+            } catch (RuntimeException rollbackError) {
+                log.error("Carry-over of the teams of organisation '{}' from '{}' to '{}' failed and the rollback failed too: "
+                        + "the carry-over may be partial, finish it by hand (teams giving '{}', group '{}')",
+                        orgName, replaced, product, product, assignmentPath, rollbackError);
+                e.addSuppressed(rollbackError);
+            }
+            throw e;
+        }
     }
 
     /**
@@ -521,7 +569,7 @@ public class ProductServiceImpl implements ProductService {
                 .filter(role -> productMapper.isFeatureOf(role, product) && !roleName.equals(role.getName()))
                 .noneMatch(role -> productMapper.toFeature(product, role).metered());
         if (last) {
-            throw new OperationNotAllowedException(
+            throw new ProductKindLockedException(product,
                     "Feature '%s' is the last metered feature of the product '%s', which is assigned to organisations: without it, its quotas would change. Create a new product instead"
                             .formatted(feature, product));
         }

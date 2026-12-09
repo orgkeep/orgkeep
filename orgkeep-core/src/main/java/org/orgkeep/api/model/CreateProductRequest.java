@@ -13,6 +13,9 @@ import java.util.List;
  * @param description optional
  * @param features    optional, the features of the product
  * @param params      optional, the parameter schema besides the standard quota and cycle
+ * @param replaces    optional, the product of the same catalog this one replaces (a new version of it): when this
+ *                    product is first assigned to an org that has the replaced one, the choices of the teams giving the
+ *                    replaced product are carried over. Set at creation only
  */
 public record CreateProductRequest(
     @NotBlank
@@ -25,7 +28,10 @@ public record CreateProductRequest(
     @Size(max = 255)
     String description,
     List<@Valid Feature> features,
-    List<@Valid ParamDefinition> params){
+    List<@Valid ParamDefinition> params,
+    @Size(max = 50)
+    @Slug
+    String replaces){
 
     public CreateProductRequest {
         features = features == null ? List.of() : List.copyOf(features);
@@ -34,6 +40,12 @@ public record CreateProductRequest(
 
     /** A product without features nor parameters: the simplest case. */
     public CreateProductRequest(String name, String displayName, String description) {
-        this(name, displayName, description, List.of(), List.of());
+        this(name, displayName, description, List.of(), List.of(), null);
+    }
+
+    /** A product with features and parameters that replaces no other. */
+    public CreateProductRequest(String name, String displayName, String description, List<Feature> features,
+                                List<ParamDefinition> params) {
+        this(name, displayName, description, features, params, null);
     }
 }

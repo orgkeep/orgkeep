@@ -41,9 +41,10 @@ public class ProductsResource {
     @POST
     @ResponseStatus(201)
     @Operation(summary = "Create a product",
-            description = "Adds the product and its features to the catalog client, and the claims of its quotas and parameters to the scope of the catalog.")
+            description = "Adds the product and its features to the catalog client, and the claims of its quotas and parameters to the scope of the catalog. "
+                    + "'replaces' (optional) names the product of the catalog this one is a new version of, set here only.")
     @APIResponseSchema(value = Product.class, responseCode = "201", responseDescription = "Product created")
-    @APIResponse(responseCode = "400", description = "Invalid request or inconsistent parameter schema")
+    @APIResponse(responseCode = "400", description = "Invalid request, inconsistent parameter schema, or 'replaces' is not a product of the catalog")
     @APIResponse(responseCode = "404", description = "Unknown catalog")
     @APIResponse(responseCode = "409", description = "A product or a catalog role already has this name")
     public Product create(@PathParam("catalog") @Slug String catalog, @Valid @NotNull CreateProductRequest request){
@@ -100,7 +101,7 @@ public class ProductsResource {
     @APIResponseSchema(value = Product.class, responseCode = "200", responseDescription = "The product, with its features")
     @APIResponse(responseCode = "400", description = "Invalid feature name")
     @APIResponse(responseCode = "404", description = "Unknown catalog or product")
-    @APIResponse(responseCode = "409", description = "Another \"metered\" for an existing feature, or a first metered feature on a product assigned to organisations")
+    @APIResponse(responseCode = "409", description = "Another \"metered\" for an existing feature, or a first metered feature on a product assigned to organisations (the latter has \"code\": \"product-kind-locked\")")
     public Product putFeature(@PathParam("catalog") @Slug String catalog, @PathParam("product") @Slug String product,
                               @PathParam("feature") @Slug String feature, @Valid UpdateFeatureRequest request){
         return productService.putFeature(currentRealm.name(), catalog, product, feature, request);
@@ -111,8 +112,8 @@ public class ProductsResource {
     @Operation(summary = "Remove a feature of the product", description = "The organisations that bought it lose it.")
     @APIResponseSchema(value = Product.class, responseCode = "200", responseDescription = "The product, with its features")
     @APIResponse(responseCode = "404", description = "Unknown catalog, product or feature")
-    @APIResponse(responseCode = "409", description = "A metered feature bought by an organisation, the last metered feature of an assigned product, "
-            + "or a change in progress on some organisations (the feature is kept: repeat the call)")
+    @APIResponse(responseCode = "409", description = "A metered feature bought by an organisation, the last metered feature of an assigned product "
+            + "(\"code\": \"product-kind-locked\"), or a change in progress on some organisations (the feature is kept: repeat the call)")
     public Product deleteFeature(@PathParam("catalog") @Slug String catalog, @PathParam("product") @Slug String product,
                                  @PathParam("feature") @Slug String feature){
         return productService.deleteFeature(currentRealm.name(), catalog, product, feature);

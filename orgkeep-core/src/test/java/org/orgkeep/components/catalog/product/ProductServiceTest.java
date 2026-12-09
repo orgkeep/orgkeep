@@ -8,6 +8,7 @@ import org.orgkeep.api.exceptions.CatalogNotFoundException;
 import org.orgkeep.api.exceptions.FeatureNotFoundException;
 import org.orgkeep.api.exceptions.InvalidRequestException;
 import org.orgkeep.api.exceptions.OperationNotAllowedException;
+import org.orgkeep.api.exceptions.ProductKindLockedException;
 import org.orgkeep.api.exceptions.OrgNotFoundException;
 import org.orgkeep.api.exceptions.ProductNotAssignedException;
 import org.orgkeep.api.exceptions.ProductNotFoundException;
@@ -119,7 +120,7 @@ class ProductServiceTest {
         Product product = createProduct();
 
         assertEquals(new Product(CATALOG, PRODUCT, "Shop repository", "Repositories",
-                List.of(new Feature("dig", null), new Feature("search", "Search engine")), false, List.of(REGION), 0), product);
+                List.of(new Feature("dig", null), new Feature("search", "Search engine")), false, List.of(REGION), null, 0), product);
         Set<String> roles = catalogRoles().stream().map(RoleRepresentation::getName).collect(Collectors.toSet());
         assertEquals(Set.of(PRODUCT, PRODUCT + ":search", PRODUCT + ":dig"), roles);
         assertEquals(Set.of(PRODUCT, PRODUCT + ":search", PRODUCT + ":dig"), rolesInScope());
@@ -446,7 +447,7 @@ class ProductServiceTest {
         createProduct();
         productService.assign(realmName(), ORG, CATALOG, PRODUCT, new AssignProductRequest(10L, QuotaCycle.DAILY));
 
-        assertThrowsExactly(OperationNotAllowedException.class, () -> productService.putFeature(realmName(), CATALOG,
+        assertThrowsExactly(ProductKindLockedException.class, () -> productService.putFeature(realmName(), CATALOG,
                 PRODUCT, "engine", new UpdateFeatureRequest(null, true)));
 
         Product product = productService.putFeature(realmName(), CATALOG, PRODUCT, "export", new UpdateFeatureRequest(null));
@@ -488,7 +489,7 @@ class ProductServiceTest {
                 List.of(new Feature("stats", null), new Feature("search", null, true)), List.of()));
         productService.assign(realmName(), ORG, CATALOG, BILLING, AssignProductRequest.metered(List.of("stats"), Map.of()));
 
-        assertThrowsExactly(OperationNotAllowedException.class,
+        assertThrowsExactly(ProductKindLockedException.class,
                 () -> productService.deleteFeature(realmName(), CATALOG, BILLING, "search"));
 
         productService.deleteFeature(realmName(), CATALOG, BILLING, "stats");

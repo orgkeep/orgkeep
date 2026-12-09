@@ -34,6 +34,8 @@ import java.util.Set;
 
 import static io.restassured.RestAssured.given;
 import static org.hamcrest.Matchers.contains;
+import static org.hamcrest.Matchers.hasKey;
+import static org.hamcrest.Matchers.not;
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.equalTo;
 import static org.hamcrest.Matchers.nullValue;
@@ -74,7 +76,7 @@ class ProductsResourceTest {
 
     @AfterEach
     void cleanUp() {
-        for (String product : List.of("billing", "repo")) {
+        for (String product : List.of("billing-v2", "billing", "repo")) {
             try {
                 productService.unassign(testRealm.name(), ORG, CATALOG, product);
             } catch (ResourceNotFoundException ignored) {
@@ -324,6 +326,132 @@ class ProductsResourceTest {
         given().contentType(ContentType.JSON).body(new AssignProductRequest(10L, QuotaCycle.DAILY))
                 .when().put(ASSIGNMENT, ORG, CATALOG, "unknown")
                 .then().statusCode(404);
+    }
+
+    @Test
+    @TestSecurity(user = "owner", roles = "realm-owner")
+    void createWithReplaces() {
+        createBilling();
+
+        given().contentType(ContentType.JSON).body(v2Request("billing"))
+                .when().post(PRODUCTS, CATALOG)
+                .then().statusCode(201)
+                .body("replaces", equalTo("billing"));
+        given().when().get(PRODUCTS + "/{product}", CATALOG, "billing-v2")
+                .then().statusCode(200)
+                .body("replaces", equalTo("billing"));
+    }
+
+    @Test
+    @TestSecurity(user = "owner", roles = "realm-owner")
+    void aBadReplacesReturns400() {
+        // not a product of the catalog
+        given().contentType(ContentType.JSON).body(v2Request("unknown"))
+                .when().post(PRODUCTS, CATALOG)
+                .then().statusCode(400)
+                .body("message", containsString("unknown"));
+        createBilling();
+        // a feature of a product
+        given().contentType(ContentType.JSON).body(v2Request("billing:read"))
+                .when().post(PRODUCTS, CATALOG)
+                .then().statusCode(400);
+        // not a slug
+        given().contentType(ContentType.JSON).body(v2Request("Billing"))
+                .when().post(PRODUCTS, CATALOG)
+                .then().statusCode(400);
+        given().when().get(PRODUCTS + "/{product}", CATALOG, "billing-v2")
+                .then().statusCode(404);
+    }
+
+    // the other 409s of these endpoints have no "code" key at all (omitted, not null)
+    @Test
+    @TestSecurity(user = "owner", roles = "realm-owner")
+    void otherConflictsCarryNoCode() {
+        createBilling();
+        given().contentType(ContentType.JSON).body("{\"metered\": true}")
+                .when().put(PRODUCTS + "/{product}/features/{feature}", CATALOG, "billing", "search")
+                .then().statusCode(200);
+        given().contentType(ContentType.JSON).body("{\"metered\": true}")
+                .when().put(PRODUCTS + "/{product}/features/{feature}", CATALOG, "billing", "dig")
+                .then().statusCode(200);
+        given().contentType(ContentType.JSON).body(AssignProductRequest.metered(List.of("search"),
+                        Map.of("search", new org.orgkeep.api.model.FeatureQuota(10L, QuotaCycle.DAILY))))
+                .when().put(ASSIGNMENT, ORG, CATALOG, "billing")
+                .then().statusCode(200);
+
+        // metered mismatch on an existing feature, metered feature bought, name taken
+        given().contentType(ContentType.JSON).body("{\"metered\": false}")
+                .when().put(PRODUCTS + "/{product}/features/{feature}", CATALOG, "billing", "search")
+                .then().statusCode(409)
+                .body("$", not(hasKey("code")));
+        given().when().delete(PRODUCTS + "/{product}/features/{feature}", CATALOG, "billing", "search")
+                .then().statusCode(409)
+                .body("$", not(hasKey("code")));
+        createBillingRequest().then().statusCode(409).body("$", not(hasKey("code")));
+    }
+
+    @Test
+    @TestSecurity(user = "owner", roles = "realm-owner")
+    void theKindLockedConflictsOfAnAssignedProduct() {
+        createBilling();
+        given().contentType(ContentType.JSON).body(new AssignProductRequest(10L, QuotaCycle.DAILY))
+                .when().put(ASSIGNMENT, ORG, CATALOG, "billing")
+                .then().statusCode(200);
+
+        // a first metered feature on an assigned simple product
+        given().contentType(ContentType.JSON).body("{\"metered\": true}")
+                .when().put(PRODUCTS + "/{product}/features/{feature}", CATALOG, "billing", "search")
+                .then().statusCode(409)
+                .body("code", equalTo("product-kind-locked"))
+                .body("message", containsString("billing"));
+    }
+
+    @Test
+    @TestSecurity(user = "owner", roles = "realm-owner")
+    void theLastMeteredFeatureOfAnAssignedProductIsKindLocked() {
+        given().contentType(ContentType.JSON)
+                .body("{\"name\": \"billing\", \"displayName\": \"Billing\", "
+                        + "\"features\": [{\"name\": \"read\"}, {\"name\": \"search\", \"metered\": true}]}")
+                .when().post(PRODUCTS, CATALOG)
+                .then().statusCode(201);
+        given().contentType(ContentType.JSON).body(AssignProductRequest.metered(List.of("read"), Map.of()))
+                .when().put(ASSIGNMENT, ORG, CATALOG, "billing")
+                .then().statusCode(200);
+
+        given().when().delete(PRODUCTS + "/{product}/features/{feature}", CATALOG, "billing", "search")
+                .then().statusCode(409)
+                .body("code", equalTo("product-kind-locked"));
+    }
+
+    // only the realm owner creates a product, sets replaces, or assigns a v2
+    @Test
+    @TestSecurity(user = "alice", roles = "org-acme:org-admin")
+    void anOrgAdminCannotCreateAV2NorAssignIt() {
+        given().contentType(ContentType.JSON).body(v2Request("billing"))
+                .when().post(PRODUCTS, CATALOG)
+                .then().statusCode(403);
+        given().contentType(ContentType.JSON).body(new AssignProductRequest(10L, QuotaCycle.DAILY))
+                .when().put(ASSIGNMENT, ORG, CATALOG, "billing-v2")
+                .then().statusCode(403);
+    }
+
+    @Test
+    @TestSecurity(user = "bob", roles = "org-acme:org-user")
+    void aPlainUserCannotCreateAV2() {
+        given().contentType(ContentType.JSON).body(v2Request("billing"))
+                .when().post(PRODUCTS, CATALOG)
+                .then().statusCode(403);
+    }
+
+    @Test
+    void withoutATokenCreatingAV2Is401() {
+        given().contentType(ContentType.JSON).body(v2Request("billing"))
+                .when().post(PRODUCTS, CATALOG)
+                .then().statusCode(401);
+    }
+
+    private CreateProductRequest v2Request(String replaces) {
+        return new CreateProductRequest("billing-v2", "Billing v2", null, List.of(), List.of(), replaces);
     }
 
     private void createBilling() {

@@ -350,6 +350,30 @@ class TeamTokenTest {
         assertFalse(strings(logIn("stan", "openid prod").at("/resource_access/prod/roles")).contains("billing:dig"));
     }
 
+    // a new version of a product (here metered, replacing the simple one): the teams giving the old one give it too,
+    // so a member has both during the transition and only the new one once the old one is unassigned
+    @Test
+    void aNewVersionOfAProductIsCarriedOverToTheTeams() throws Exception {
+        String realm = testRealm.name();
+        productService.create(realm, "prod", new CreateProductRequest(PRODUCT + "-v2", "Shop repository v2", null,
+                List.of(new Feature("search", null, true), new Feature("dig", null)), List.of(), PRODUCT));
+        productService.assign(realm, ORG, "prod", PRODUCT + "-v2", AssignProductRequest.metered(List.of("search"),
+                Map.of("search", new FeatureQuota(200L, QuotaCycle.DAILY))));
+
+        JsonNode claims = logIn("paul", "openid prod");
+        assertEquals(Set.of(PRODUCT, PRODUCT + ":search", PRODUCT + "-v2:search", "searcher"),
+                strings(claims.at("/resource_access/prod/roles")));
+        assertFalse(claims.at("/prod.shop-repository-v2.search/quotas").isMissingNode(), claims.toString());
+        assertFalse(claims.at("/prod.shop-repository/quotas").isMissingNode(), claims.toString());
+
+        productService.unassign(realm, ORG, "prod", PRODUCT);
+
+        claims = logIn("paul", "openid prod");
+        assertEquals(Set.of(PRODUCT + "-v2:search", "searcher"), strings(claims.at("/resource_access/prod/roles")));
+        assertFalse(claims.at("/prod.shop-repository-v2.search/quotas").isMissingNode(), claims.toString());
+        assertTrue(claims.at("/prod.shop-repository/quotas").isMissingNode(), claims.toString());
+    }
+
     private void setUpBilling() {
         String realm = testRealm.name();
         productService.create(realm, "prod", new CreateProductRequest(BILLING, "Billing", null, List.of(

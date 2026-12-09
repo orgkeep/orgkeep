@@ -21,7 +21,8 @@ public interface ProductService {
      * Creates the product role, its features, and the mappers of its claims on the scope of the catalog.
      *
      * @throws org.orgkeep.api.exceptions.RoleNameTakenException if a product or a catalog role has this name
-     * @throws org.orgkeep.api.exceptions.InvalidRequestException if the parameter schema is inconsistent
+     * @throws org.orgkeep.api.exceptions.InvalidRequestException if the parameter schema is inconsistent, or
+     *                                                             {@code replaces} is not a product of the catalog
      */
     Product create(String realm, String catalog, CreateProductRequest request);
 
@@ -52,9 +53,9 @@ public interface ProductService {
     /**
      * Creates the feature of the product, or updates its display name. Whether it is metered is set at creation.
      *
-     * @throws org.orgkeep.api.exceptions.OperationNotAllowedException for another metered value on an existing feature,
-     *                                                               or a first metered feature on an assigned product
-     *                                                               (its kind would change)
+     * @throws org.orgkeep.api.exceptions.ProductKindLockedException for a first metered feature on an assigned product
+     *                                                              (its kind would change)
+     * @throws org.orgkeep.api.exceptions.OperationNotAllowedException for another metered value on an existing feature
      */
     Product putFeature(String realm, String catalog, String product, String feature, UpdateFeatureRequest request);
 
@@ -62,8 +63,9 @@ public interface ProductService {
      * Deletes the feature of the product: the orgs that bought it lose it.
      *
      * @throws org.orgkeep.api.exceptions.FeatureNotFoundException if the product has no such feature
-     * @throws org.orgkeep.api.exceptions.OperationNotAllowedException for a metered feature bought by an org, or the last
-     *                                                               metered feature of an assigned product
+     * @throws org.orgkeep.api.exceptions.ProductKindLockedException for the last metered feature of an assigned product
+     *                                                              (its kind would change)
+     * @throws org.orgkeep.api.exceptions.OperationNotAllowedException for a metered feature bought by an org
      * @throws org.orgkeep.api.exceptions.ResourceBusyException if a change is in progress on some of the orgs the
      *                                                         product is assigned to: the others are done and the
      *                                                         feature is kept, repeat the call
@@ -74,6 +76,11 @@ public interface ProductService {
      * Assigns the product to the org with what it negotiated. Idempotent: assigning it again replaces these values.
      * A simple product takes a quota of product; a metered product a quota per metered feature bought, and at least
      * one feature bought.
+     * <p>
+     * First assignment of a product that replaces another one (see {@link CreateProductRequest#replaces()}) to an org
+     * that has the replaced product: the choices of the teams of the org giving the replaced product are carried over
+     * to this one, within what the org bought, and the teams are aligned. A failure rolls the assignment back. A
+     * renegotiation never copies.
      *
      * @throws org.orgkeep.api.exceptions.OrgNotFoundException if no organisation has this name
      * @throws org.orgkeep.api.exceptions.InvalidRequestException if a bought feature is not a feature of the product,

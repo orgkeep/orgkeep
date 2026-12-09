@@ -11,6 +11,9 @@ import java.util.List;
  * @param metered  true if at least one of its features is metered: no access role nor quota of product in the tokens,
  *                 a quota per metered feature bought. Derived from the features, never stored
  * @param params   parameter schema, sorted by name, besides the standard quota and cycle
+ * @param replaces the product of the same catalog this one replaces, set at creation, null if none; its team grants are
+ *                 carried over when this product is first assigned to an org. Returned as stored, even if that product
+ *                 was deleted since
  * @param orgCount number of organisations the product is assigned to
  */
 public record Product(
@@ -21,4 +24,5 @@ public record Product(
     List<Feature> features,
     boolean metered,
     List<ParamDefinition> params,
+    String replaces,
     int orgCount){ }

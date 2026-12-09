@@ -34,12 +34,19 @@ import static org.orgkeep.api.model.CatalogRoles.firstValue;
 @Mapper(componentModel = "cdi", unmappedTargetPolicy = ReportingPolicy.WARN)
 public interface ProductMapper {
 
-    /** The role of a product: its name, description, display name and parameter schema. */
+    /**
+     * The role of a product: its name, description, display name, parameter schema and the product it replaces.
+     *
+     * @param replaces null: no such attribute
+     */
     default RoleRepresentation toRoleRepresentation(String name, String displayName, String description,
-                                                    List<ParamDefinition> params) {
+                                                    List<ParamDefinition> params, String replaces) {
         Map<String, List<String>> attributes = new HashMap<>();
         attributes.put(CatalogRoles.TYPE, List.of(CatalogRoles.TYPE_PRODUCT));
         attributes.put(CatalogRoles.DISPLAY_NAME, List.of(displayName));
+        if (replaces != null) {
+            attributes.put(CatalogRoles.REPLACES, List.of(replaces));
+        }
         for (ParamDefinition param : params) {
             attributes.put(CatalogRoles.paramAttribute(param.name(), CatalogRoles.PARAM_TYPE), List.of(param.type().getValue()));
             attributes.put(CatalogRoles.paramAttribute(param.name(), CatalogRoles.PARAM_REQUIRED), List.of(String.valueOf(param.required())));
@@ -81,7 +88,7 @@ public interface ProductMapper {
                 .toList();
         return new Product(catalog, product.getName(), firstValue(product.getAttributes(), CatalogRoles.DISPLAY_NAME),
                 blankToNull(product.getDescription()), features, features.stream().anyMatch(Feature::metered),
-                params(product.getAttributes()), orgCount);
+                params(product.getAttributes()), firstValue(product.getAttributes(), CatalogRoles.REPLACES), orgCount);
     }
 
     /**

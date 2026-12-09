@@ -73,9 +73,27 @@ is for capabilities that are bought and counted separately: in the demo, `search
 repository, and an organisation buys a daily quota for each of them.
 
 The kind of a product **cannot change while it is assigned to an organisation** (`409`): every assignment and every
-team would have to switch from a quota of product to quotas of features. To change the kind, create `billing-v2`,
-assign it, then unassign the old one: a user who refreshes a token in between never loses access. Adding a metered
-feature to a product that already is metered is free, since no organisation has bought it yet.
+team would have to switch from a quota of product to quotas of features. The refusal carries the code
+`product-kind-locked`, so that a client can tell it from the other `409`s. To change the kind, create `billing-v2` with
+`replaces: "billing"` (the product of the same catalog it is a new version of, set at creation only), assign it to each
+organisation, then unassign the old one: a user who refreshes a token in between never loses access.
+
+When `billing-v2` is first assigned to an organisation that has `billing`, the teams of that organisation that give
+`billing` also give `billing-v2`, so the organisation admins have nothing to redo:
+
+- a team that gives every feature keeps giving every feature the organisation bought for `billing-v2`; a team with a
+  list keeps the listed features that the organisation bought for `billing-v2` (matched by name);
+- the quota of a team is kept between two simple products, and per feature between two metered products. Between a
+  simple and a metered product it is dropped: a quota of product does not split into quotas of features;
+- a team left with nothing to give of a metered product is skipped (it is logged), and an organisation admin gives it
+  the product by hand if wanted;
+- the old product is left as it is, and a later `PUT` on the assignment (a renegotiation) never copies again.
+
+The dashboard offers to create the new version, prefilled: a "New version" button on the product page, and the same offer when a change would alter the kind and gets the `409`.
+
+Assign `billing-v2` **before** unassigning `billing`: unassigning erases the choices of the teams, and there would be
+nothing left to copy. Meanwhile the members have both products in their token. Adding a metered feature to a product
+that already is metered is free, since no organisation has bought it yet.
 
 ### Features
 

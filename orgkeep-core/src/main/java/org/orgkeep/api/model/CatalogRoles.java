@@ -9,7 +9,8 @@ import java.util.Set;
  * by the attribute {@value #TYPE}:
  * <ul>
  *   <li>a <b>product</b> ("shop-repository"): its presence in resource_access.&lt;catalog&gt; says the user has the
- *       product. Its parameter schema is in its attributes ({@link #paramAttribute});</li>
+ *       product. Its parameter schema is in its attributes ({@link #paramAttribute}), and
+ *       the product it replaces, if any ({@value #REPLACES});</li>
  *   <li>a <b>feature</b> ("shop-repository:search"): a permission, or a capacity an org buys with a quota if it is
  *       {@value #METERED}. A real client role, named after its product, so that it reaches resource_access natively;</li>
  *   <li>a <b>catalog role</b> ("searcher"): valid for every product of the catalog, granted by the org admins
@@ -31,6 +32,8 @@ public final class CatalogRoles {
     public static final String TYPE_CATALOG_ROLE = "catalog-role";
 
     public static final String DISPLAY_NAME = "display-name";
+    /** Attribute of a product: the name of the product of the catalog it replaces, set at creation only. */
+    public static final String REPLACES = "replaces";
     /** Attribute of a feature: the name of its product. */
     public static final String PRODUCT = "product";
     /** Attribute of a feature: "true" if the org buys it with its own quota. */

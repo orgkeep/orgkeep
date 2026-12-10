@@ -1,4 +1,4 @@
-import { Alert, Button, Code, Group, Paper, Stack, TagsInput, Text } from '@mantine/core';
+import { Alert, Code, Group, Paper, Stack, TagsInput, Text } from '@mantine/core';
 import { useForm } from '@mantine/form';
 import { useTranslation } from 'react-i18next';
 import {
@@ -8,6 +8,7 @@ import {
   useUpdateOrgkeepApiClient,
 } from '../../api/loginClient';
 import CopyValue from '../../components/CopyValue';
+import FormFooter from '../../components/FormFooter';
 
 // The client orgkeep-api, for an integrator who builds its own screens on the API of Orgkeep instead of this
 // dashboard: its client ID, and the URIs of those screens.
@@ -90,21 +91,14 @@ function OrgkeepApiClientForm({ apiClient }: { apiClient: OrgkeepApiClient }) {
           {...form.getInputProps('webOrigins')}
         />
 
-        {update.error && (
-          <Alert color="red" title={t('common.failed')}>
-            {update.error.message}
-          </Alert>
-        )}
-        {update.isSuccess && !form.isDirty() && <Alert color="green">{t('loginClient.settings.saved')}</Alert>}
-
-        <Group justify="flex-end">
-          <Button variant="default" onClick={form.reset} disabled={!form.isDirty()}>
-            {t('common.cancel')}
-          </Button>
-          <Button type="submit" loading={update.isPending} disabled={!form.isDirty()}>
-            {t('common.save')}
-          </Button>
-        </Group>
+        <FormFooter
+          error={update.error}
+          isSuccess={update.isSuccess}
+          isPending={update.isPending}
+          isDirty={form.isDirty()}
+          onCancel={form.reset}
+          savedMessage={t('loginClient.settings.saved')}
+        />
       </Stack>
     </form>
   );

@@ -26,7 +26,7 @@ import {
   useRegenerateSecret,
 } from '../api/catalogs';
 import ConfirmModal from '../components/ConfirmModal';
-import CopyValue from '../components/CopyValue';
+import CopyValueTable from '../components/CopyValueTable';
 import CatalogModal from './CatalogModal';
 import CatalogRoleModal from './CatalogRoleModal';
 import ProductModal from './ProductModal';
@@ -367,29 +367,13 @@ function IntrospectionSection({ catalog }: { catalog: string }) {
         {credentials && (
           <>
             <Alert color="yellow">{t('catalogDetail.introspection.shownOnce')}</Alert>
-            <Table>
-              <Table.Tbody>
-                {[
-                  { label: t('catalogDetail.introspection.clientId'), value: credentials.clientId },
-                  { label: t('catalogDetail.introspection.clientSecret'), value: credentials.clientSecret },
-                  { label: t('catalogDetail.introspection.url'), value: credentials.introspectionUrl },
-                ].map((row) => (
-                  <Table.Tr key={row.label}>
-                    <Table.Td w={180}>
-                      <Text size="sm" c="dimmed">
-                        {row.label}
-                      </Text>
-                    </Table.Td>
-                    <Table.Td>
-                      <Group gap="xs" wrap="nowrap">
-                        <Code>{row.value}</Code>
-                        <CopyValue value={row.value} />
-                      </Group>
-                    </Table.Td>
-                  </Table.Tr>
-                ))}
-              </Table.Tbody>
-            </Table>
+            <CopyValueTable
+              rows={[
+                { label: t('catalogDetail.introspection.clientId'), value: credentials.clientId },
+                { label: t('catalogDetail.introspection.clientSecret'), value: credentials.clientSecret },
+                { label: t('catalogDetail.introspection.url'), value: credentials.introspectionUrl },
+              ]}
+            />
           </>
         )}
       </Stack>

@@ -8,8 +8,8 @@ import AppLayout from './layout/AppLayout';
 import CatalogPage from './pages/CatalogPage';
 import CatalogRolePage from './pages/CatalogRolePage';
 import CatalogsPage from './pages/CatalogsPage';
+import ConfigurationPage from './pages/ConfigurationPage';
 import HomePage from './pages/HomePage';
-import LoginClientPage from './pages/LoginClientPage';
 import NotFoundPage from './pages/NotFoundPage';
 import OrganisationPage from './pages/OrganisationPage';
 import OrganisationsPage from './pages/OrganisationsPage';
@@ -18,9 +18,7 @@ import OrgServiceAccountsPage from './pages/OrgServiceAccountsPage';
 import OrgTeamsPage from './pages/OrgTeamsPage';
 import ProductPage from './pages/ProductPage';
 import ServiceAccountPage from './pages/ServiceAccountPage';
-import SmtpPage from './pages/SmtpPage';
 import TeamPage from './pages/TeamPage';
-import TwoFactorPage from './pages/TwoFactorPage';
 
 // Nobody is logged in: straight to the Keycloak login page (its theme looks like the dashboard), no page of our own.
 // A full page navigation, not a fetch: the backend redirects the browser to Keycloak, which sends it back to / once
@@ -82,9 +80,7 @@ export default function App() {
         {isRealmOwner(user) && <Route path="/catalogs/:catalog" element={<CatalogPage />} />}
         {isRealmOwner(user) && <Route path="/catalogs/:catalog/products/:product" element={<ProductPage />} />}
         {isRealmOwner(user) && <Route path="/catalogs/:catalog/roles/:role" element={<CatalogRolePage />} />}
-        {isRealmOwner(user) && <Route path="/login-client" element={<LoginClientPage />} />}
-        {isRealmOwner(user) && <Route path="/smtp" element={<SmtpPage />} />}
-        {isRealmOwner(user) && <Route path="/two-factor" element={<TwoFactorPage />} />}
+        {isRealmOwner(user) && <Route path="/configuration" element={<ConfigurationPage />} />}
         {administeredOrgs(user).length > 0 && <Route path="/orgs/:org/members" element={<OrgMembersPage />} />}
         {administeredOrgs(user).length > 0 && <Route path="/orgs/:org/teams" element={<OrgTeamsPage />} />}
         {administeredOrgs(user).length > 0 && <Route path="/orgs/:org/teams/:team" element={<TeamPage />} />}

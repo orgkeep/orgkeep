@@ -11,7 +11,7 @@ type Schemas = components['schemas'];
 // sets this realm's server: PUT and DELETE then answer 409
 export type SmtpServer = Schemas['SmtpServer'];
 
-// password left out of the request = keep the stored password (see SmtpPage); a value replaces it, ignored
+// password left out of the request = keep the stored password (see EmailServerTab); a value replaces it, ignored
 // without username. fromDisplayName and username left out or blank = removed (no authentication for username).
 export type UpdateSmtpRequest = Schemas['UpdateSmtpRequest'];
 

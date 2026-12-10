@@ -11,18 +11,17 @@ import {
   Switch,
   Text,
   TextInput,
-  Title,
 } from '@mantine/core';
 import { useForm } from '@mantine/form';
 import { useDisclosure } from '@mantine/hooks';
 import { useTranslation } from 'react-i18next';
-import { type SmtpServer, type UpdateSmtpRequest, useDeleteSmtp, useSmtp, useUpdateSmtp } from '../api/smtp';
+import { type SmtpServer, type UpdateSmtpRequest, useDeleteSmtp, useSmtp, useUpdateSmtp } from '../../api/smtp';
 import type { UseMutationResult } from '@tanstack/react-query';
-import ConfirmModal from '../components/ConfirmModal';
+import ConfirmModal from '../../components/ConfirmModal';
 
 // The SMTP server of the realm (realm owner): what Keycloak sends invitations, password resets and email
 // verifications through. Read-only while it is set by the configuration of Orgkeep (ORGKEEP_SMTP_HOST).
-export default function SmtpPage() {
+export default function EmailServerTab() {
   const { t } = useTranslation();
   const { data: smtp, isPending, error } = useSmtp();
   // owned here, not by SmtpForm: the form remounts (see the key below) on every save that changes the host, which
@@ -46,10 +45,7 @@ export default function SmtpPage() {
 
   return (
     <Stack maw={700}>
-      <div>
-        <Title order={2}>{t('smtp.title')}</Title>
-        <Text c="dimmed">{t('smtp.subtitle')}</Text>
-      </div>
+      <Text c="dimmed">{t('smtp.subtitle')}</Text>
       {smtp.managedByConfiguration && <Alert color="blue">{t('smtp.managedByConfiguration')}</Alert>}
       {!smtp.managedByConfiguration && smtp.host === null && <Alert color="yellow">{t('smtp.noServer')}</Alert>}
       {/* key: the form reads its initial values once, and starts over if the server changes underneath it */}

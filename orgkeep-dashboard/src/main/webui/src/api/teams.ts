@@ -1,14 +1,13 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { deleteRequest, getJson, postJson, putJson, putRequest } from './http';
 import { SERVICE_ACCOUNTS_KEY, TEAMS_KEY } from './queryKeys';
-import { ORGANISATIONS_KEY, type QuotaCycle, type QuotaLimit } from './organisations';
+import { ORGANISATIONS_KEY } from './organisations';
 import type { components } from './schema';
 
 // The teams of an organisation, managed by its org admins (UserGroupsResource, TeamProductsResource,
 // TeamCatalogRolesResource, AvailableProductsResource and AvailableCatalogsResource in orgkeep-core).
 // A team is a user group of the org: it gives products of the org and catalog roles to its members.
-// The records of org.orgkeep.api.model the contract describes are aliases of the generated types (schema.d.ts, see
-// `npm run api:generate`); the other answers keep a hand-written type.
+// The records of org.orgkeep.api.model are aliases of the generated types (schema.d.ts, see `npm run api:generate`).
 type Schemas = components['schemas'];
 
 // A product given by a team. features: the features asked for by the org admin, null = every feature the org bought,
@@ -17,52 +16,16 @@ type Schemas = components['schemas'];
 // quotas of team by metered feature, a feature missing there only uses the pool of the org
 export type TeamProduct = Schemas['TeamProduct'];
 
-export interface TeamCatalogRole {
-  catalog: string;
-  role: string;
-}
+export type TeamCatalogRole = Schemas['TeamCatalogRole'];
 
-export interface UserGroup {
-  id: string;
-  name: string;
-  // admin and users come with the org: they cannot be deleted
-  predefined: boolean;
-  // the people (not the service accounts)
-  memberIds: string[];
-  // names of the service accounts of the org in the team
-  serviceAccounts: string[];
-  products: TeamProduct[];
-  catalogRoles: TeamCatalogRole[];
-}
+export type UserGroup = Schemas['UserGroup'];
 
 // A feature the org bought, as the org admin sees it
-export interface AvailableFeature {
-  name: string;
-  displayName: string | null;
-  metered: boolean;
-  // metered feature: the quota of the org for it, its cycle and its rule (set by the realm owner, read only here).
-  // null otherwise
-  quota: number | null;
-  cycle: QuotaCycle | null;
-  limit: QuotaLimit | null;
-}
+export type AvailableFeature = Schemas['AvailableFeature'];
 
 // A product of the org, as the org admin sees it: the org admin cannot read the catalogs of the realm owner,
 // the display names come with it
-export interface AvailableProduct {
-  catalog: string;
-  product: string;
-  displayName: string | null;
-  // true: no quota of product, a quota per metered feature, and no quota of team
-  metered: boolean;
-  // simple product: the pool of the org, and its cycle (the default cycle of a quota of team). null if metered
-  quota: number | null;
-  cycle: QuotaCycle | null;
-  // the rule of the quota of the org when it is full, read only: the quotas of team are always hard. null if metered
-  limit: QuotaLimit | null;
-  // the most a team can give
-  boughtFeatures: AvailableFeature[];
-}
+export type AvailableProduct = Schemas['AvailableProduct'];
 
 // A catalog role the org admins can give through their teams (CatalogRole in the core)
 export type GrantableRole = Schemas['CatalogRole'];

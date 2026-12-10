@@ -9,6 +9,7 @@ import jakarta.ws.rs.Path;
 import lombok.RequiredArgsConstructor;
 import org.eclipse.microprofile.openapi.annotations.Operation;
 import org.eclipse.microprofile.openapi.annotations.responses.APIResponse;
+import org.eclipse.microprofile.openapi.annotations.responses.APIResponseSchema;
 import org.eclipse.microprofile.openapi.annotations.tags.Tag;
 import org.orgkeep.api.ServiceAccountSettingsService;
 import org.orgkeep.api.model.ServiceAccountSettings;
@@ -33,6 +34,7 @@ public class ServiceAccountDefaultsResource {
     @PUT
     @Operation(summary = "Set the default settings of the new service accounts",
             description = "The default of the service accounts created afterwards. The existing ones do not change.")
+    @APIResponseSchema(value = ServiceAccountSettings.class, responseCode = "200", responseDescription = "Defaults updated")
     @APIResponse(responseCode = "400", description = "The body or lightweightTokens is missing")
     public ServiceAccountSettings update(@Valid @NotNull UpdateServiceAccountSettingsRequest request) {
         return settingsService.updateRealmDefaults(currentRealm.name(), request);

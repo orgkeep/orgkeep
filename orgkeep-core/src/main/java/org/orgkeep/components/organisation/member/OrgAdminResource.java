@@ -26,6 +26,9 @@ import jakarta.ws.rs.Path;
 import jakarta.ws.rs.PathParam;
 import jakarta.ws.rs.QueryParam;
 import lombok.RequiredArgsConstructor;
+import org.orgkeep.web.openapi.PageSchemas;
+import org.eclipse.microprofile.openapi.annotations.media.Schema;
+import org.eclipse.microprofile.openapi.annotations.media.Content;
 import org.eclipse.microprofile.jwt.JsonWebToken;
 import org.eclipse.microprofile.openapi.annotations.Operation;
 import org.eclipse.microprofile.openapi.annotations.responses.APIResponse;
@@ -60,6 +63,8 @@ public class OrgAdminResource {
                     + "users. With search: every member whose username, email or first name matches. With team: "
                     + "the members of this user group (admin and users accepted). search and team cannot be "
                     + "combined. Never a service account.")
+    @APIResponse(responseCode = "200", description = "A page of members",
+            content = @Content(mediaType = "application/json", schema = @Schema(implementation = PageSchemas.OrgMemberPage.class)))
     @APIResponse(responseCode = "400", description = "search and team are both given")
     @APIResponse(responseCode = "404", description = "Unknown organisation, or unknown team")
     public Page<OrgMember> list(@PathParam("org") @Slug String org,
@@ -82,7 +87,8 @@ public class OrgAdminResource {
                     + "added: either the member was disabled with it (201, the member is disabled and comes back "
                     + "when the organisation is enabled again), or the call answers 409 and the user is not a member. "
                     + "A user created by a refused call is kept and still gets the invitation email.")
-    @APIResponseSchema(value = OrgMember.class, responseCode = "201", responseDescription = "Member added")
+    @APIResponse(responseCode = "201", description = "Member added",
+            content = @Content(mediaType = "application/json", schema = @Schema(implementation = OrgMember.class)))
     @APIResponse(responseCode = "400", description = "Invalid request")
     @APIResponse(responseCode = "404", description = "Unknown organisation")
     @APIResponse(responseCode = "409", description = "The user is already a member, cannot be added to this "

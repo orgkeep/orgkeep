@@ -6,35 +6,19 @@ import type { components } from './schema';
 // The organisations endpoints of the API of the core (OrganisationsResource, OrgProductsResource,
 // OrgCatalogsResource and OrgAdminResource in orgkeep-core), called directly by the front.
 // The types of the records of org.orgkeep.api.model are generated from the OpenAPI contract (schema.d.ts, see
-// `npm run api:generate`): the exports below are aliases of them. The responses the contract does not describe yet
-// (the paged lists, the org list...) keep a hand-written type.
+// `npm run api:generate`): the exports below are aliases of them.
 type Schemas = components['schemas'];
 
 // An owner of an organisation is an OrgMember of the core
 export type OrgOwner = Schemas['OrgMember'];
 
-export interface OrgSummary {
-  id: string;
-  name: string;
-  emailDomains: string[];
-  enabled: boolean;
-  // sorted by username, empty when the org has no owner yet
-  owners: OrgOwner[];
-  // owners included
-  memberCount: number;
-  // the assigned products as "catalog/product", sorted
-  products: string[];
-  // the seat limits set by the realm owner, null = no limit
-  maxMembers: number | null;
-  maxServiceAccounts: number | null;
-}
+export type OrgSummary = Schemas['OrgSummary'];
 
-// The envelope of every paged list of the core (Page<T>): the items of the page, and the total number of elements
-// matching the request (search and filters applied), whatever the page.
-export interface Page<T> {
-  items: T[];
-  total: number;
-}
+// The paged lists of the core (Page<T>): the items of the page, and the total number of elements matching the request
+// (search and filters applied), whatever the page. The contract names each page type (a generic cannot be described
+// in it), so each page type is generated from its own schema of the contract.
+export type OrgSummaryPage = Schemas['OrgSummaryPage'];
+export type OrgMemberPage = Schemas['OrgMemberPage'];
 
 // Lists are paged at 20: a page of the organisation list or of a member list.
 export const PAGE_SIZE = 20;
@@ -44,12 +28,7 @@ export const PAGE_SIZE = 20;
 // with an ownerEmail: the owner takes a seat
 export type CreateOrgRequest = Schemas['CreateOrgRequest'];
 
-export interface CreateOrgResponse {
-  id: string;
-  name: string;
-  emailDomains: string[];
-  ownerId: string | null;
-}
+export type CreateOrgResponse = Schemas['CreateOrgResponse'];
 
 // Every query of this file starts with this key: invalidating it refreshes all of them at once.
 // Exported for teams.ts: adding or removing a member of a team must also refresh the member list of the org.
@@ -73,7 +52,7 @@ export interface OrganisationFilters {
 function fetchOrganisations(
   { search, catalog, product, attributeKey, attributeValue }: OrganisationFilters,
   page: number,
-): Promise<Page<OrgSummary>> {
+): Promise<OrgSummaryPage> {
   // URLSearchParams escapes the values, like @QueryParam on the Java side. Empty filters are left out.
   const params = new URLSearchParams();
   if (search) {
@@ -244,7 +223,7 @@ export interface OrgMembersFilters {
   enabled?: boolean;
 }
 
-function fetchOrgMembers(org: string, { search, team, page = 1, max = PAGE_SIZE }: OrgMembersFilters): Promise<Page<OrgMember>> {
+function fetchOrgMembers(org: string, { search, team, page = 1, max = PAGE_SIZE }: OrgMembersFilters): Promise<OrgMemberPage> {
   const params = new URLSearchParams();
   if (search) {
     params.set('search', search);

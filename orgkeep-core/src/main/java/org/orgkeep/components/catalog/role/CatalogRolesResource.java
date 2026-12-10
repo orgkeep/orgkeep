@@ -17,6 +17,9 @@ import jakarta.ws.rs.PUT;
 import jakarta.ws.rs.Path;
 import jakarta.ws.rs.PathParam;
 import lombok.RequiredArgsConstructor;
+import org.eclipse.microprofile.openapi.annotations.enums.SchemaType;
+import org.eclipse.microprofile.openapi.annotations.media.Schema;
+import org.eclipse.microprofile.openapi.annotations.media.Content;
 import org.eclipse.microprofile.openapi.annotations.Operation;
 import org.eclipse.microprofile.openapi.annotations.responses.APIResponse;
 import org.eclipse.microprofile.openapi.annotations.responses.APIResponseSchema;
@@ -42,7 +45,8 @@ public class CatalogRolesResource {
     @ResponseStatus(201)
     @Operation(summary = "Create a catalog role",
             description = "orgGrantable: the org admins grant it through their teams. Otherwise reserved to the realm owner, who grants it directly.")
-    @APIResponseSchema(value = CatalogRole.class, responseCode = "201", responseDescription = "Catalog role created")
+    @APIResponse(responseCode = "201", description = "Catalog role created",
+            content = @Content(mediaType = "application/json", schema = @Schema(implementation = CatalogRole.class)))
     @APIResponse(responseCode = "400", description = "Invalid request")
     @APIResponse(responseCode = "404", description = "Unknown catalog")
     @APIResponse(responseCode = "409", description = "A product or a catalog role already has this name")
@@ -52,6 +56,8 @@ public class CatalogRolesResource {
 
     @GET
     @Operation(summary = "List the catalog roles", description = "Sorted by name.")
+    @APIResponse(responseCode = "200", description = "The catalog roles",
+            content = @Content(mediaType = "application/json", schema = @Schema(type = SchemaType.ARRAY, implementation = CatalogRole.class)))
     @APIResponse(responseCode = "404", description = "Unknown catalog")
     public List<CatalogRole> list(@PathParam("catalog") @Slug String catalog){
         return catalogRoleService.list(currentRealm.name(), catalog);
@@ -89,6 +95,8 @@ public class CatalogRolesResource {
     @GET
     @Path("/{role}/users")
     @Operation(summary = "List the users holding the role directly", description = "Sorted by username. Not those getting it through a team.")
+    @APIResponse(responseCode = "200", description = "The users and service accounts",
+            content = @Content(mediaType = "application/json", schema = @Schema(type = SchemaType.ARRAY, implementation = RoleHolder.class)))
     @APIResponse(responseCode = "404", description = "Unknown catalog or role")
     public List<RoleHolder> holders(@PathParam("catalog") @Slug String catalog, @PathParam("role") @Slug String role){
         return catalogRoleService.holders(currentRealm.name(), catalog, role);

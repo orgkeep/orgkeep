@@ -17,6 +17,9 @@ import jakarta.ws.rs.PUT;
 import jakarta.ws.rs.Path;
 import jakarta.ws.rs.PathParam;
 import lombok.RequiredArgsConstructor;
+import org.eclipse.microprofile.openapi.annotations.enums.SchemaType;
+import org.eclipse.microprofile.openapi.annotations.media.Content;
+import org.eclipse.microprofile.openapi.annotations.media.Schema;
 import org.eclipse.microprofile.openapi.annotations.Operation;
 import org.eclipse.microprofile.openapi.annotations.responses.APIResponse;
 import org.eclipse.microprofile.openapi.annotations.responses.APIResponseSchema;
@@ -43,7 +46,8 @@ public class ProductsResource {
     @Operation(summary = "Create a product",
             description = "Adds the product and its features to the catalog client, and the claims of its quotas and parameters to the scope of the catalog. "
                     + "'replaces' (optional) names the product of the catalog this one is a new version of, set here only.")
-    @APIResponseSchema(value = Product.class, responseCode = "201", responseDescription = "Product created")
+    @APIResponse(responseCode = "201", description = "Product created",
+            content = @Content(mediaType = "application/json", schema = @Schema(implementation = Product.class)))
     @APIResponse(responseCode = "400", description = "Invalid request, inconsistent parameter schema, or 'replaces' is not a product of the catalog")
     @APIResponse(responseCode = "404", description = "Unknown catalog")
     @APIResponse(responseCode = "409", description = "A product or a catalog role already has this name")
@@ -53,6 +57,8 @@ public class ProductsResource {
 
     @GET
     @Operation(summary = "List the products of the catalog", description = "Sorted by name, with the number of organisations each is assigned to.")
+    @APIResponse(responseCode = "200", description = "The products",
+            content = @Content(mediaType = "application/json", schema = @Schema(type = SchemaType.ARRAY, implementation = Product.class)))
     @APIResponse(responseCode = "404", description = "Unknown catalog")
     public List<Product> list(@PathParam("catalog") @Slug String catalog){
         return productService.list(currentRealm.name(), catalog);

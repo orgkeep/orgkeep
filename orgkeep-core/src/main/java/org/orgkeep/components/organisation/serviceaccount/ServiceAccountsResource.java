@@ -11,6 +11,9 @@ import jakarta.ws.rs.PUT;
 import jakarta.ws.rs.Path;
 import jakarta.ws.rs.PathParam;
 import lombok.RequiredArgsConstructor;
+import org.eclipse.microprofile.openapi.annotations.media.Content;
+import org.eclipse.microprofile.openapi.annotations.media.Schema;
+import org.eclipse.microprofile.openapi.annotations.enums.SchemaType;
 import org.eclipse.microprofile.openapi.annotations.Operation;
 import org.eclipse.microprofile.openapi.annotations.responses.APIResponse;
 import org.eclipse.microprofile.openapi.annotations.responses.APIResponseSchema;
@@ -53,7 +56,8 @@ public class ServiceAccountsResource {
     @ResponseStatus(201)
     @Operation(summary = "Create a service account",
             description = "The secret is in this answer only, with the token URL. Give it again with POST .../secret.")
-    @APIResponseSchema(value = ServiceAccountCreated.class, responseCode = "201", responseDescription = "Service account created")
+    @APIResponse(responseCode = "201", description = "Service account created",
+            content = @Content(mediaType = "application/json", schema = @Schema(implementation = ServiceAccountCreated.class)))
     @APIResponse(responseCode = "400", description = "Invalid name, or a catalog that is unknown or has no product of the organisation")
     @APIResponse(responseCode = "404", description = "Unknown organisation")
     @APIResponse(responseCode = "409", description = "The name is taken, the organisation is disabled, "
@@ -64,6 +68,8 @@ public class ServiceAccountsResource {
 
     @GET
     @Operation(summary = "List the service accounts of the organisation", description = "Sorted by name. Never with a secret.")
+    @APIResponse(responseCode = "200", description = "The service accounts",
+            content = @Content(mediaType = "application/json", schema = @Schema(type = SchemaType.ARRAY, implementation = ServiceAccount.class)))
     @APIResponse(responseCode = "404", description = "Unknown organisation")
     public List<ServiceAccount> list(@PathParam("org") @Slug String org) {
         boolean realmOwner = identity.hasRole("realm-owner");
@@ -75,6 +81,7 @@ public class ServiceAccountsResource {
     @GET
     @Path("/{sa}")
     @Operation(summary = "Get a service account")
+    @APIResponseSchema(value = ServiceAccount.class, responseCode = "200", responseDescription = "The service account")
     @APIResponse(responseCode = "400", description = "Invalid name")
     @APIResponse(responseCode = "404", description = "Unknown organisation or service account")
     public ServiceAccount get(@PathParam("org") @Slug String org, @PathParam("sa") @Slug String sa) {
@@ -86,6 +93,7 @@ public class ServiceAccountsResource {
     @Path("/{sa}")
     @Operation(summary = "Update a service account",
             description = "Replaces the description and the default catalogs. A catalog leaving the list becomes optional again.")
+    @APIResponseSchema(value = ServiceAccount.class, responseCode = "200", responseDescription = "Service account updated")
     @APIResponse(responseCode = "400", description = "Invalid name, or a catalog that is unknown or has no product of the organisation")
     @APIResponse(responseCode = "404", description = "Unknown organisation or service account")
     @APIResponse(responseCode = "409", description = "A change is in progress on the organisation or the service account")
@@ -99,6 +107,7 @@ public class ServiceAccountsResource {
     @Path("/{sa}/secret")
     @Operation(summary = "Rotate the secret",
             description = "The old secret stops working at once. The new one is in this answer only.")
+    @APIResponseSchema(value = ServiceAccountCredentials.class, responseCode = "200", responseDescription = "The new credentials")
     @APIResponse(responseCode = "400", description = "Invalid name")
     @APIResponse(responseCode = "404", description = "Unknown organisation or service account")
     @APIResponse(responseCode = "409", description = "A change is in progress on the organisation or the service account")
@@ -112,6 +121,7 @@ public class ServiceAccountsResource {
             description = "Disabled: no new token, the sessions are closed and an API that introspects the tokens "
                     + "issued before sees them inactive for good (also after enabling again). An API that only checks the "
                     + "signature of a JWT accepts it until it expires.")
+    @APIResponseSchema(value = ServiceAccount.class, responseCode = "200", responseDescription = "The service account, up to date")
     @APIResponse(responseCode = "400", description = "Invalid name")
     @APIResponse(responseCode = "404", description = "Unknown organisation or service account")
     @APIResponse(responseCode = "409", description = "The organisation is disabled or being enabled again, the "

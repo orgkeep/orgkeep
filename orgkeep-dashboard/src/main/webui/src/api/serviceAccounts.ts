@@ -6,8 +6,7 @@ import type { components } from './schema';
 // The service accounts of an organisation, managed by its org admins and by the realm owner
 // (ServiceAccountsResource in orgkeep-core). A service account is an application of the org that gets tokens
 // with the client credentials grant. Its rights come from its teams, like a user.
-// The records of org.orgkeep.api.model the contract describes are aliases of the generated types (schema.d.ts, see
-// `npm run api:generate`); the other answers keep a hand-written type.
+// The records of org.orgkeep.api.model are aliases of the generated types (schema.d.ts, see `npm run api:generate`).
 type Schemas = components['schemas'];
 
 // name is a slug, unique in the org. clientId is what the application authenticates with, e.g. "org-acme.billing".
@@ -19,16 +18,9 @@ export type ServiceAccount = Schemas['ServiceAccount'];
 
 // What the application needs to get a token. The secret is only in the answers of the creation and of a rotation:
 // the core never gives it again
-export interface ServiceAccountCredentials {
-  clientId: string;
-  clientSecret: string;
-  tokenUrl: string;
-}
+export type ServiceAccountCredentials = Schemas['ServiceAccountCredentials'];
 
-export interface ServiceAccountCreated {
-  serviceAccount: ServiceAccount;
-  credentials: ServiceAccountCredentials;
-}
+export type ServiceAccountCreated = Schemas['ServiceAccountCreated'];
 
 export type CreateServiceAccountRequest = Schemas['CreateServiceAccountRequest'];
 

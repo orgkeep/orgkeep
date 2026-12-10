@@ -148,7 +148,9 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["Catalog"];
+                    };
                 };
                 /** @description Invalid or reserved name */
                 400: {
@@ -375,6 +377,15 @@ export interface paths {
             };
             requestBody?: never;
             responses: {
+                /** @description The products */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Product"][];
+                    };
+                };
                 /** @description Not Authorized */
                 401: {
                     headers: {
@@ -423,7 +434,9 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["Product"];
+                    };
                 };
                 /** @description Invalid request, inconsistent parameter schema, or 'replaces' is not a product of the catalog */
                 400: {
@@ -804,6 +817,15 @@ export interface paths {
             };
             requestBody?: never;
             responses: {
+                /** @description The catalog roles */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["CatalogRole"][];
+                    };
+                };
                 /** @description Not Authorized */
                 401: {
                     headers: {
@@ -852,7 +874,9 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["CatalogRole"];
+                    };
                 };
                 /** @description Invalid request */
                 400: {
@@ -1083,6 +1107,15 @@ export interface paths {
             };
             requestBody?: never;
             responses: {
+                /** @description The users and service accounts */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["RoleHolder"][];
+                    };
+                };
                 /** @description Not Authorized */
                 401: {
                     headers: {
@@ -1891,6 +1924,15 @@ export interface paths {
             };
             requestBody?: never;
             responses: {
+                /** @description A page of organisations */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["OrgSummaryPage"];
+                    };
+                };
                 /** @description Invalid paging, or a malformed 'attribute' parameter combined with 'search' */
                 400: {
                     headers: {
@@ -1937,7 +1979,9 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["CreateOrgResponse"];
+                    };
                 };
                 /** @description Invalid request */
                 400: {
@@ -2991,6 +3035,15 @@ export interface paths {
             };
             requestBody?: never;
             responses: {
+                /** @description The assigned products */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["OrgProduct"][];
+                    };
+                };
                 /** @description Not Authorized */
                 401: {
                     headers: {
@@ -3264,6 +3317,15 @@ export interface paths {
             };
             requestBody?: never;
             responses: {
+                /** @description The settings */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ServiceAccountSettings"];
+                    };
+                };
                 /** @description Invalid name */
                 400: {
                     headers: {
@@ -3314,6 +3376,15 @@ export interface paths {
                 };
             };
             responses: {
+                /** @description Settings updated */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ServiceAccountSettings"];
+                    };
+                };
                 /** @description Invalid name, or lightweightTokens is missing */
                 400: {
                     headers: {
@@ -3758,6 +3829,15 @@ export interface paths {
                 };
             };
             responses: {
+                /** @description Defaults updated */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ServiceAccountSettings"];
+                    };
+                };
                 /** @description The body or lightweightTokens is missing */
                 400: {
                     headers: {
@@ -4253,6 +4333,15 @@ export interface paths {
             };
             requestBody?: never;
             responses: {
+                /** @description The catalog names */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": string[];
+                    };
+                };
                 /** @description Unknown organisation */
                 404: {
                     headers: {
@@ -4293,6 +4382,15 @@ export interface paths {
             };
             requestBody?: never;
             responses: {
+                /** @description The grantable catalog roles */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["CatalogRole"][];
+                    };
+                };
                 /** @description Unknown organisation or catalog, or no product of the organisation in it */
                 404: {
                     headers: {
@@ -4337,6 +4435,15 @@ export interface paths {
             };
             requestBody?: never;
             responses: {
+                /** @description A page of members */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["OrgMemberPage"];
+                    };
+                };
                 /** @description search and team are both given */
                 400: {
                     headers: {
@@ -4378,7 +4485,9 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["OrgMember"];
+                    };
                 };
                 /** @description Invalid request */
                 400: {
@@ -4768,6 +4877,15 @@ export interface paths {
             };
             requestBody?: never;
             responses: {
+                /** @description The products */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["AvailableProduct"][];
+                    };
+                };
                 /** @description Unknown organisation */
                 404: {
                     headers: {
@@ -4869,6 +4987,15 @@ export interface paths {
             };
             requestBody?: never;
             responses: {
+                /** @description The service accounts */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ServiceAccount"][];
+                    };
+                };
                 /** @description Unknown organisation */
                 404: {
                     headers: {
@@ -4903,7 +5030,9 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["ServiceAccountCreated"];
+                    };
                 };
                 /** @description Invalid name, or a catalog that is unknown or has no product of the organisation */
                 400: {
@@ -4954,6 +5083,15 @@ export interface paths {
             };
             requestBody?: never;
             responses: {
+                /** @description The service account */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ServiceAccount"];
+                    };
+                };
                 /** @description Invalid name */
                 400: {
                     headers: {
@@ -4990,6 +5128,15 @@ export interface paths {
                 };
             };
             responses: {
+                /** @description Service account updated */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ServiceAccount"];
+                    };
+                };
                 /** @description Invalid name, or a catalog that is unknown or has no product of the organisation */
                 400: {
                     headers: {
@@ -5093,6 +5240,15 @@ export interface paths {
                 };
             };
             responses: {
+                /** @description The service account, up to date */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ServiceAccount"];
+                    };
+                };
                 /** @description Invalid name */
                 400: {
                     headers: {
@@ -5148,6 +5304,15 @@ export interface paths {
             };
             requestBody?: never;
             responses: {
+                /** @description The new credentials */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ServiceAccountCredentials"];
+                    };
+                };
                 /** @description Invalid name */
                 400: {
                     headers: {
@@ -5329,6 +5494,15 @@ export interface paths {
             };
             requestBody?: never;
             responses: {
+                /** @description The user groups */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["UserGroup"][];
+                    };
+                };
                 /** @description Unknown organisation */
                 404: {
                     headers: {
@@ -5363,7 +5537,9 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["UserGroup"];
+                    };
                 };
                 /** @description Invalid request */
                 400: {
@@ -5883,6 +6059,26 @@ export interface components {
                 [key: string]: string;
             };
         };
+        AvailableFeature: {
+            name: string;
+            displayName: string | null;
+            metered: boolean;
+            /** Format: int64 */
+            quota: number | null;
+            cycle: components["schemas"]["QuotaCycle"] | null;
+            limit: components["schemas"]["QuotaLimit"] | null;
+        };
+        AvailableProduct: {
+            catalog: string;
+            product: string;
+            displayName: string | null;
+            metered: boolean;
+            /** Format: int64 */
+            quota: number | null;
+            cycle: components["schemas"]["QuotaCycle"] | null;
+            limit: components["schemas"]["QuotaLimit"] | null;
+            boughtFeatures: components["schemas"]["AvailableFeature"][];
+        };
         Catalog: {
             name: string;
             displayName: string | null;
@@ -5930,6 +6126,15 @@ export interface components {
             /** Format: int32 */
             maxServiceAccounts?: number | null;
         };
+        CreateOrgResponse: {
+            id: string;
+            name: string;
+            emailDomains: string[];
+            clientId: string;
+            clientUuid: string;
+            groupId: string;
+            ownerId: string | null;
+        };
         CreateProductRequest: {
             name: string;
             displayName: string;
@@ -5962,13 +6167,13 @@ export interface components {
         Feature: {
             name: string;
             displayName?: string | null;
-            metered?: boolean;
+            metered: boolean;
         };
         FeatureQuota: {
             /** Format: int64 */
             quota: number;
             cycle: components["schemas"]["QuotaCycle"];
-            limit?: components["schemas"]["QuotaLimit"];
+            limit: components["schemas"]["QuotaLimit"];
         };
         GrantProductRequest: {
             features: string[] | null;
@@ -6034,6 +6239,11 @@ export interface components {
             accountId: string | null;
             twoFactor: boolean | null;
         };
+        OrgMemberPage: {
+            items: components["schemas"]["OrgMember"][];
+            /** Format: int64 */
+            total: number;
+        };
         OrgProduct: {
             catalog: string;
             product: string;
@@ -6052,6 +6262,25 @@ export interface components {
         };
         /** @enum {string} */
         OrgRole: "ORG_OWNER" | "ORG_ADMIN" | "ORG_USER";
+        OrgSummary: {
+            id: string;
+            name: string;
+            emailDomains: string[];
+            enabled: boolean;
+            owners: components["schemas"]["OrgMember"][];
+            /** Format: int64 */
+            memberCount: number;
+            products: string[];
+            /** Format: int32 */
+            maxMembers: number | null;
+            /** Format: int32 */
+            maxServiceAccounts: number | null;
+        };
+        OrgSummaryPage: {
+            items: components["schemas"]["OrgSummary"][];
+            /** Format: int64 */
+            total: number;
+        };
         OrgkeepApiClient: {
             clientId: string;
             issuer: string;
@@ -6062,9 +6291,9 @@ export interface components {
         ParamDefinition: {
             name: string;
             type: components["schemas"]["ParamType"];
-            required?: boolean;
+            required: boolean;
             defaultValue?: string | null;
-            values?: string[];
+            values: string[];
         };
         /** @enum {string} */
         ParamType: "NUMBER" | "STRING" | "ENUM" | "BOOLEAN";
@@ -6084,6 +6313,13 @@ export interface components {
         QuotaCycle: "DAILY" | "MONTHLY" | "YEARLY";
         /** @enum {string} */
         QuotaLimit: "HARD" | "SOFT";
+        RoleHolder: {
+            userId: string;
+            username: string;
+            email: string | null;
+            serviceAccount: string | null;
+            org: string | null;
+        };
         SeatCount: {
             /** Format: int64 */
             used: number;
@@ -6109,6 +6345,15 @@ export interface components {
             suspension: components["schemas"]["Suspension"] | null;
             accountId: string | null;
         };
+        ServiceAccountCreated: {
+            serviceAccount: components["schemas"]["ServiceAccount"];
+            credentials: components["schemas"]["ServiceAccountCredentials"];
+        };
+        ServiceAccountCredentials: {
+            clientId: string;
+            clientSecret: string;
+            tokenUrl: string;
+        };
         ServiceAccountSettings: {
             lightweightTokens: boolean;
         };
@@ -6129,8 +6374,13 @@ export interface components {
         };
         Suspension: {
             reason: string;
-            suspendedAt: ((string | components["schemas"]["Instant"] | null) | null) | components["schemas"]["Instant"] | null;
+            /** Format: date-time */
+            suspendedAt: string | null;
             suspendedBy: string | null;
+        };
+        TeamCatalogRole: {
+            catalog: string;
+            role: string;
         };
         TeamFeatureQuota: {
             /** Format: int64 */
@@ -6259,6 +6509,15 @@ export interface components {
             password?: string;
             starttls?: boolean;
             ssl?: boolean;
+        };
+        UserGroup: {
+            id: string;
+            name: string;
+            predefined: boolean;
+            memberIds: string[];
+            serviceAccounts: string[];
+            products: components["schemas"]["TeamProduct"][];
+            catalogRoles: components["schemas"]["TeamCatalogRole"][];
         };
     };
     responses: never;

@@ -69,14 +69,13 @@ function emptyToNull(value: string): string | null {
 }
 
 function toParamRow(param: ParamDefinition): ParamRow {
-  // required and values are not in the "required" list of the contract: a parameter written by the core always has them
   return {
     key: randomId(),
     name: param.name,
     type: param.type,
-    required: param.required ?? false,
+    required: param.required,
     defaultValue: param.defaultValue ?? '',
-    values: param.values ?? [],
+    values: param.values,
   };
 }
 
@@ -85,7 +84,7 @@ function templateFeatures(template: ProductTemplate): FeatureRow[] {
   const { replaces, addFeature, removeFeature } = template;
   const kept = replaces.features.filter((f) => f.name !== removeFeature && f.name !== addFeature?.name);
   const features = addFeature ? [...kept, addFeature] : kept;
-  return features.map((f) => ({ key: randomId(), name: f.name, displayName: f.displayName ?? '', metered: f.metered ?? false }));
+  return features.map((f) => ({ key: randomId(), name: f.name, displayName: f.displayName ?? '', metered: f.metered }));
 }
 
 function toParamDefinition(row: ParamRow): ParamDefinition {

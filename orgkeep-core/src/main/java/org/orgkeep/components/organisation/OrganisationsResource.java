@@ -23,6 +23,9 @@ import jakarta.ws.rs.Path;
 import jakarta.ws.rs.PathParam;
 import jakarta.ws.rs.QueryParam;
 import lombok.RequiredArgsConstructor;
+import org.orgkeep.web.openapi.PageSchemas;
+import org.eclipse.microprofile.openapi.annotations.media.Schema;
+import org.eclipse.microprofile.openapi.annotations.media.Content;
 import org.eclipse.microprofile.openapi.annotations.Operation;
 import org.eclipse.microprofile.openapi.annotations.responses.APIResponse;
 import org.eclipse.microprofile.openapi.annotations.responses.APIResponseSchema;
@@ -48,7 +51,8 @@ public class OrganisationsResource {
     @Operation(summary = "Create an organisation",
             description = "Creates the organisation, its client org-{name} with the org roles, its group tree "
                     + "and, if an owner email is given, makes that user its owner.")
-    @APIResponseSchema(value = CreateOrgResponse.class, responseCode = "201", responseDescription = "Organisation created")
+    @APIResponse(responseCode = "201", description = "Organisation created",
+            content = @Content(mediaType = "application/json", schema = @Schema(implementation = CreateOrgResponse.class)))
     @APIResponse(responseCode = "400", description = "Invalid request")
     @APIResponse(responseCode = "409", description = "An organisation or a client with this name already exists, "
             + "the existing user given as owner cannot be added to this organisation, "
@@ -64,6 +68,8 @@ public class OrganisationsResource {
                     + "on integrator attributes (repeatable attribute=key:value, AND; cannot be combined with "
                     + "search). An unknown catalog or product gives an empty list. The total counts every "
                     + "organisation matching the filters, whatever first and max.")
+    @APIResponse(responseCode = "200", description = "A page of organisations",
+            content = @Content(mediaType = "application/json", schema = @Schema(implementation = PageSchemas.OrgSummaryPage.class)))
     @APIResponse(responseCode = "400", description = "Invalid paging, or a malformed 'attribute' parameter "
             + "combined with 'search'")
     public Page<OrgSummary> list(@QueryParam("search") String search,

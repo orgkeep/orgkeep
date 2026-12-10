@@ -1,19 +1,17 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { getJson, putJson } from './http';
+import type { components } from './schema';
 
 // Login theme endpoints (LoginThemeResource in orgkeep-core): the theme Keycloak shows on the login pages of the
 // login client, picked by the realm owner among the themes installed on this Keycloak server. This is the realm
 // owner's own branding, not Orgkeep's: white label only requires that it never reveal Orgkeep.
 
-// Mirrors org.orgkeep.api.model.LoginTheme
-export interface LoginTheme {
-  // null: Keycloak's own theme applies
-  theme: string | null;
-}
+type Schemas = components['schemas'];
 
-export interface UpdateLoginThemeRequest {
-  theme: string;
-}
+// theme null: Keycloak's own theme applies
+export type LoginTheme = Schemas['LoginTheme'];
+
+export type UpdateLoginThemeRequest = Schemas['UpdateLoginThemeRequest'];
 
 const INSTALLED_LOGIN_THEMES_KEY = 'installed-login-themes';
 const INSTALLED_LOGIN_THEMES_URL = '/api/admin/login-theme/installed';

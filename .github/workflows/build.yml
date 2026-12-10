@@ -39,6 +39,20 @@ jobs:
       - name: Build and test
         run: mvn -B install
 
+      # The TypeScript types of the API (schema.d.ts) are committed: generated again here from the OpenAPI contract
+      # the build above just wrote (orgkeep-dashboard/target/openapi), they must not differ from the committed file,
+      # otherwise a record changed without `npm run api:generate`. Node.js and node_modules are the ones Quinoa
+      # installed during the build.
+      - name: Check the generated API types are up to date
+        working-directory: orgkeep-dashboard/src/main/webui
+        run: |
+          export PATH="$GITHUB_WORKSPACE/orgkeep-dashboard/.quinoa/node:$PATH"
+          npm run api:generate
+          if ! git diff --exit-code -- src/api/schema.d.ts; then
+            echo "::error file=orgkeep-dashboard/src/main/webui/src/api/schema.d.ts::schema.d.ts is out of date with the API contract: build the dashboard (mvn package -DskipTests -pl orgkeep-dashboard -am), then run 'npm run api:generate' in orgkeep-dashboard/src/main/webui and commit it"
+            exit 1
+          fi
+
       # One SonarQube Cloud project per module (sonar.projectKey in each module's pom): a reactor-wide sonar:sonar
       # would collapse all three into one project. Each analysis is scoped with -f <module>/pom.xml, not -pl: -pl
       # still loads the whole aggregator reactor before filtering it down to the selected module, and the Sonar

@@ -1,56 +1,33 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { deleteRequest, getJson, postJson, putJson, putRequest } from './http';
-import type { Feature, ParamDefinition, Product } from './products';
+import type { Product } from './products';
+import type { components } from './schema';
+
+type Schemas = components['schemas'];
 
 // The catalogs endpoints of the API of the core (CatalogsResource, ProductsResource and CatalogRolesResource in orgkeep-core),
-// called directly by the front. Mirror the records of org.orgkeep.api.model.
-// Written by hand for now: to be replaced by types generated from /q/openapi.
+// called directly by the front. The types of the records of org.orgkeep.api.model are aliases of the generated
+// ones (schema.d.ts, see `npm run api:generate`).
 
-export interface Catalog {
-  // the clientId of the catalog client, also the name of its claim in the tokens
-  name: string;
-  displayName: string | null;
-  description: string | null;
-  productCount: number;
-}
+// name: the clientId of the catalog client, also the name of its claim in the tokens
+export type Catalog = Schemas['Catalog'];
 
 // What the APIs of a catalog introspect the tokens with (RFC 7662): the credentials of the catalog client.
 // The secret is only in the answer of useRegenerateSecret: the core never gives it back afterwards.
-export interface CatalogCredentials {
-  clientId: string;
-  clientSecret: string;
-  introspectionUrl: string;
-}
+export type CatalogCredentials = Schemas['CatalogCredentials'];
 
-export interface CreateCatalogRequest {
-  name: string;
-  displayName: string;
-  description: string | null;
-}
+export type CreateCatalogRequest = Schemas['CreateCatalogRequest'];
 
 // the name of a catalog cannot change
-export interface UpdateCatalogRequest {
-  displayName: string;
-  description: string | null;
-}
+export type UpdateCatalogRequest = Schemas['UpdateCatalogRequest'];
 
-export interface CreateProductRequest {
-  name: string;
-  displayName: string;
-  description: string | null;
-  features: Feature[];
-  params: ParamDefinition[];
-  // the product this one replaces (its "v2" link), same catalog. Set when the product is created, never changed
-  replaces?: string;
-}
+// replaces: the product this one replaces (its "v2" link), same catalog. Set when the product is created, never
+// changed
+export type CreateProductRequest = Schemas['CreateProductRequest'];
 
-// The name cannot change, the features are changed one by one (see usePutFeature)
-export interface UpdateProductRequest {
-  displayName: string;
-  description: string | null;
-  // the whole schema: a parameter left out is removed
-  params: ParamDefinition[];
-}
+// The name cannot change, the features are changed one by one (see usePutFeature). params is the whole schema: a
+// parameter left out is removed
+export type UpdateProductRequest = Schemas['UpdateProductRequest'];
 
 // Every query of this file starts with this key: invalidating it refreshes all of them at once.
 const CATALOGS_KEY = 'catalogs';
@@ -174,28 +151,14 @@ export function useDeleteProduct(catalog: string) {
 // ---- Catalog roles (CatalogRolesResource) ----
 
 // A role valid for the whole catalog (searcher, beta-tester...), in resource_access.<catalog>.roles of the tokens
-export interface CatalogRole {
-  catalog: string;
-  name: string;
-  displayName: string | null;
-  description: string | null;
-  // true: the org admins give it through their teams. False: reserved, only the realm owner gives it, to a user
-  orgGrantable: boolean;
-}
+// orgGrantable true: the org admins give it through their teams. False: reserved, only the realm owner gives it, to a
+// user
+export type CatalogRole = Schemas['CatalogRole'];
 
-export interface CreateCatalogRoleRequest {
-  name: string;
-  displayName: string | null;
-  description: string | null;
-  orgGrantable: boolean;
-}
+export type CreateCatalogRoleRequest = Schemas['CreateCatalogRoleRequest'];
 
 // the name of a role cannot change
-export interface UpdateCatalogRoleRequest {
-  displayName: string | null;
-  description: string | null;
-  orgGrantable: boolean;
-}
+export type UpdateCatalogRoleRequest = Schemas['UpdateCatalogRoleRequest'];
 
 // A user or a service account holding the role directly (given by the realm owner), not through a team
 export interface RoleHolder {

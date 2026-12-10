@@ -1,49 +1,28 @@
 import { useQuery } from '@tanstack/react-query';
 import { type Catalog, CATALOGS_URL, catalogUrl } from './catalogs';
 import { getJson } from './http';
+import type { components } from './schema';
 
-// Mirror the records of org.orgkeep.api.model in orgkeep-core.
-// Written by hand for now: to be replaced by types generated from /q/openapi.
+// The records of org.orgkeep.api.model in orgkeep-core are aliases of the generated types (schema.d.ts, see
+// `npm run api:generate`).
+type Schemas = components['schemas'];
 
 // A feature of a product: a permission ("read", "stats") or, if metered, a capacity an org buys with its own quota
-// ("search"). In the tokens: "<product>:search"
-export interface Feature {
-  name: string;
-  displayName: string | null;
-  // set when the feature is created, never changed afterwards
-  metered: boolean;
-}
+// ("search"). In the tokens: "<product>:search". metered is set when the feature is created, never changed afterwards
+export type Feature = Schemas['Feature'];
 
 // Values of the ParamType enum of the core
-export type ParamType = 'NUMBER' | 'STRING' | 'ENUM' | 'BOOLEAN';
+export type ParamType = Schemas['ParamType'];
 
-// A parameter of a product, whose value each org negotiates (e.g. "region")
-export interface ParamDefinition {
-  name: string;
-  type: ParamType;
-  required: boolean;
-  // applied by the core when the org gives no value
-  defaultValue: string | null;
-  // the allowed values of an enum, empty otherwise
-  values: string[];
-}
+// A parameter of a product, whose value each org negotiates (e.g. "region"). defaultValue is applied by the core when
+// the org gives no value; values are the allowed values of an enum, empty otherwise
+export type ParamDefinition = Schemas['ParamDefinition'];
 
-export interface Product {
-  // the same product name may exist in several catalogs: a product is identified by both
-  catalog: string;
-  // e.g. "billing": the role name in resource_access.<catalog>
-  name: string;
-  displayName: string | null;
-  description: string | null;
-  features: Feature[];
-  // derived by the core: true if at least one feature is metered. Then no access role nor quota of product in the
-  // tokens, a quota per metered feature bought
-  metered: boolean;
-  params: ParamDefinition[];
-  // the name of the product (same catalog) this one is the new version of, null if none
-  replaces: string | null;
-  orgCount: number;
-}
+// name is e.g. "billing": the role name in resource_access.<catalog>. The same product name may exist in several
+// catalogs: a product is identified by both. metered is derived by the core: true if at least one feature is
+// metered, then no access role nor quota of product in the tokens, a quota per metered feature bought. replaces is
+// the name of the product (same catalog) this one is the new version of, null if none
+export type Product = Schemas['Product'];
 
 // The code of the 409 of the core when a change would turn an assigned product from simple to metered or back:
 // the realm owner then creates a new version of the product (see ProductModal, "template")

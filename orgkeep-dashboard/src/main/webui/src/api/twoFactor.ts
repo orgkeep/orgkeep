@@ -1,23 +1,19 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { getJson, putJson } from './http';
+import type { components } from './schema';
 
 // The second factor required by an organisation (TwoFactorPolicyResource, TwoFactorEnforcementResource and
-// TwoFactorRealmResource in orgkeep-core). Mirrors the records of org.orgkeep.api.model.
+// TwoFactorRealmResource in orgkeep-core). The types of the records of org.orgkeep.api.model are aliases of the
+// generated ones (schema.d.ts, see `npm run api:generate`).
+type Schemas = components['schemas'];
 
-// The policy of one organisation
-export interface TwoFactorPolicy {
-  // the effective policy: members must have a second factor
-  required: boolean;
-  // imposed by the realm owner: an org admin cannot turn it off
-  enforced: boolean;
-  // the realm owner imposes it on every organisation: "enforced" cannot be turned off for one org
-  allOrganisations: boolean;
-}
+// The policy of one organisation. required: the effective policy, members must have a second factor. enforced:
+// imposed by the realm owner, an org admin cannot turn it off. allOrganisations: the realm owner imposes it on every
+// organisation, "enforced" cannot be turned off for one org
+export type TwoFactorPolicy = Schemas['TwoFactorPolicy'];
 
 // The setting of the realm owner for all the organisations
-export interface TwoFactorRealmPolicy {
-  allOrganisations: boolean;
-}
+export type TwoFactorRealmPolicy = Schemas['TwoFactorRealmPolicy'];
 
 const TWO_FACTOR_KEY = 'two-factor';
 const REALM_TWO_FACTOR_URL = '/api/admin/two-factor';

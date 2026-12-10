@@ -1,22 +1,18 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { deleteRequest, getJson, putJson } from './http';
+import type { components } from './schema';
 
 // The integrator attributes of an organisation (customer id, billing id...) and the keys exposed realm-wide in
 // the tokens of the organisations' members and service accounts (OrgAttributesResource, AttributesResource and
-// ExposedAttributesResource in orgkeep-core). Mirror the records of org.orgkeep.api.model. Written by hand for
-// now: to be replaced by types generated from /q/openapi.
+// ExposedAttributesResource in orgkeep-core). The types of the records of org.orgkeep.api.model are aliases
+// of the generated ones (schema.d.ts, see `npm run api:generate`).
+type Schemas = components['schemas'];
 
-export interface OrgAttribute {
-  key: string;
-  value: string;
-  // true when this key is exposed realm-wide: claim "org.<key>" in the member and service account tokens
-  exposed: boolean;
-}
+// exposed: true when this key is exposed realm-wide: claim "org.<key>" in the member and service account tokens
+export type OrgAttribute = Schemas['OrgAttribute'];
 
 // The integrator attribute keys exposed realm-wide, sorted
-export interface ExposedAttributes {
-  keys: string[];
-}
+export type ExposedAttributes = Schemas['ExposedAttributes'];
 
 const ATTRIBUTES_KEY = 'orgAttributes';
 

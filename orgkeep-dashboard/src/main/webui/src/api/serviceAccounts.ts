@@ -1,33 +1,21 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { deleteJson, deleteRequest, getJson, postJson, putJson } from './http';
 import { SEATS_KEY, SERVICE_ACCOUNTS_KEY, TEAMS_KEY } from './queryKeys';
-import { type Suspension } from './organisations';
+import type { components } from './schema';
 
 // The service accounts of an organisation, managed by its org admins and by the realm owner
 // (ServiceAccountsResource in orgkeep-core). A service account is an application of the org that gets tokens
 // with the client credentials grant. Its rights come from its teams, like a user.
-// Mirror the records of org.orgkeep.api.model. Written by hand for now: to be replaced by types generated from /q/openapi.
+// The records of org.orgkeep.api.model the contract describes are aliases of the generated types (schema.d.ts, see
+// `npm run api:generate`); the other answers keep a hand-written type.
+type Schemas = components['schemas'];
 
-export interface ServiceAccount {
-  // a slug, unique in the org
-  name: string;
-  // what the application authenticates with, e.g. "org-acme.billing"
-  clientId: string;
-  // the id of the user behind the client: what a reserved catalog role is granted to
-  userId: string;
-  description: string | null;
-  // false: no new token is issued
-  enabled: boolean;
-  // the catalogs in every token. The others are asked with the scope parameter
-  defaultCatalogs: string[];
-  // names of the teams it belongs to
-  teams: string[];
-  // null when not suspended. Set and lifted by the realm owner only
-  suspension: Suspension | null;
-  // set by the realm owner only, null when none is set. Blanked (null) for any other caller by the core, including
-  // this organisation's own admins and owners
-  accountId: string | null;
-}
+// name is a slug, unique in the org. clientId is what the application authenticates with, e.g. "org-acme.billing".
+// userId is the id of the user behind the client: what a reserved catalog role is granted to. enabled false: no new
+// token is issued. defaultCatalogs are the catalogs in every token, the others are asked with the scope parameter.
+// teams are the names of the teams it belongs to. suspension: null when not suspended, set and lifted by the realm
+// owner only. accountId: set by the realm owner only, null when none is set, blanked (null) for any other caller
+export type ServiceAccount = Schemas['ServiceAccount'];
 
 // What the application needs to get a token. The secret is only in the answers of the creation and of a rotation:
 // the core never gives it again
@@ -42,24 +30,14 @@ export interface ServiceAccountCreated {
   credentials: ServiceAccountCredentials;
 }
 
-export interface CreateServiceAccountRequest {
-  name: string;
-  description: string | null;
-  defaultCatalogs: string[];
-}
+export type CreateServiceAccountRequest = Schemas['CreateServiceAccountRequest'];
 
 // Replaces both values
-export interface UpdateServiceAccountRequest {
-  description: string | null;
-  defaultCatalogs: string[];
-}
+export type UpdateServiceAccountRequest = Schemas['UpdateServiceAccountRequest'];
 
 // The settings of one service account, for the realm owner only (ServiceAccountSettingsResource in orgkeep-core):
-// the org admins never see them
-export interface ServiceAccountSettings {
-  // lightweight access tokens: the APIs receiving them must introspect them first
-  lightweightTokens: boolean;
-}
+// the org admins never see them. lightweightTokens: the APIs receiving them must introspect them first
+export type ServiceAccountSettings = Schemas['ServiceAccountSettings'];
 
 // Every query of this file starts with this key and the org. The teams show the service accounts too
 // (api/teams.ts invalidates this key when a team changes)

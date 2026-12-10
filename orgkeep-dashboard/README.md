@@ -42,6 +42,20 @@ code live reload. Keycloak runs on http://localhost:8280 and Mailpit on http://l
 
 Tests: `mvn test`.
 
+## The TypeScript types of the API
+
+The types the front uses for the records of the core (`src/main/webui/src/api/schema.d.ts`) are generated from the
+OpenAPI contract of the app (the core and the dashboard), and committed. After a change of a record or of an endpoint of the core, regenerate
+them: build the dashboard (it writes the contract to `target/openapi`), then generate and commit the result:
+
+```
+mvn package -DskipTests -pl orgkeep-dashboard -am          # from the root of the repository
+cd orgkeep-dashboard/src/main/webui
+npm run api:generate
+```
+
+The CI builds the project, generates the file again and fails if it differs from the committed one.
+
 ## Run it with Docker
 
 From the root of the repository, which builds the core first:

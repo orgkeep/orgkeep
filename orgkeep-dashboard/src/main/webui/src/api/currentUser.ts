@@ -1,18 +1,12 @@
 import { useQuery } from '@tanstack/react-query';
 import { getJson } from './http';
+import type { components } from './schema';
 
-// Mirrors CurrentUserResource.CurrentUser on the Java side.
-// Written by hand for now: to be replaced by types generated from /q/openapi.
-export interface CurrentUser {
-  authenticated: boolean;
-  // null when not authenticated
-  username: string | null;
-  fullName: string | null;
-  email: string | null;
-  realmRoles: string[];
-  // org name -> roles in that org, e.g. { acme: ['org-admin', 'org-owner', 'org-user'] }
-  orgRoles: Record<string, string[]>;
-}
+type Schemas = components['schemas'];
+
+// CurrentUserResource.CurrentUser on the Java side. username, fullName and email are null when not authenticated;
+// orgRoles maps an org name to the roles in that org, e.g. { acme: ['org-admin', 'org-owner', 'org-user'] }
+export type CurrentUser = Schemas['CurrentUser'];
 
 export function useCurrentUser() {
   return useQuery({

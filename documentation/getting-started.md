@@ -6,7 +6,7 @@ sidebar:
 ---
 
 The quickest way to see Orgkeep working is the demo stack: Keycloak, PostgreSQL, Orgkeep (the dashboard and the REST
-API), a mail catcher and three demo APIs, with demo organisations, accounts and catalogs. Nothing to build, only
+API), a mail catcher and demo APIs, with demo organisations, accounts and catalogs. Nothing to build, only
 [Docker](https://docs.docker.com/get-docker/) with Compose.
 
 :::caution
@@ -39,6 +39,7 @@ Then open http://localhost:8284.
 | `mailpit` | http://localhost:8025 | Catches every email of the realm (invitations, password resets) |
 | `greetings-api-spring` | http://localhost:8290/greetings | A demo API of a realm owner, Spring Boot |
 | `greetings-api-vertx` | http://localhost:8291/greetings | The same API in Vert.x |
+| `greetings-api-quarkus` | http://localhost:8293/greetings | The same API in Quarkus |
 | `gateway-go` | http://localhost:8292/greetings | A demo API gateway in Go, in front of `greetings-api-spring` |
 
 ## Demo accounts
@@ -98,6 +99,8 @@ is kept between restarts.
 
 - The [concepts](../concepts/organisations/) explain what you just saw: organisations, catalogs and products, teams,
   quotas and pools, and what a [token](../concepts/token/) looks like, with the tokens of `paul` and `emma`.
+- The [guide for integrators](../guides/integrators/) shows how your applications get their tokens and how your APIs
+  check a feature, count against the pools and read the parameters.
 - Every setting of the `orgkeep` service is in the [configuration reference](../reference/configuration/).
 - The demo README in
   [orgkeep-examples](https://github.com/orgkeep/orgkeep-examples/tree/main/docker-compose) explains how the services

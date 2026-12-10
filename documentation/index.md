@@ -47,7 +47,13 @@ The model behind Orgkeep, in the order it is easiest to read:
 - [The token](concepts/token/): the claims of an access token with concrete examples, the rules on which catalogs are
   in it, and lightweight tokens.
 
-More is coming: guides for the realm owner, the org admins and the integrators of the APIs.
+## Guides
+
+- [Integrating your applications and APIs](guides/integrators/): how an application gets its tokens, and how an API
+  verifies them, checks a feature, counts against the pools and reads the parameters, with the Java library
+  [orgkeep-token](https://github.com/orgkeep/orgkeep-token) for Spring Boot, Quarkus and plain Java.
+
+More is coming: guides for the realm owner and the org admins.
 
 ## Links
 

@@ -321,7 +321,7 @@ Each catalog is an **optional client scope**: the token holds a catalog (`resour
 - the application asks for it with `scope=<catalog>`.
 
 For the **login client** of the realm (the one named after the realm, shared by all the organisations) the defaults are
-chosen by the realm owner, on the **Login client** page of the dashboard. A new realm has `products` as the only default;
+chosen by the realm owner, on the **Configuration** page of the dashboard, **Applications** tab. A new realm has `products` as the only default;
 a new catalog is added as optional. A service account has the defaults that its org admin chose, among the catalogs
 where the organisation has a product, and can ask for the others of those catalogs with `scope`. With no default at all, the application
 has to ask for every catalog it needs.
@@ -355,7 +355,7 @@ A full token grows with the rights of the user. Orgkeep can instead issue **ligh
 size, with no roles, no catalogs, no profile, that the APIs of the realm owner exchange for the full content by
 **introspection** (RFC 7662).
 
-The realm owner turns this on for every API at once, with **Lightweight tokens** on the **Login client** page of the
+The realm owner turns this on for every API at once, with **Lightweight tokens** on the **Configuration** page (**Tokens** tab) of the
 dashboard (`lightweightTokens` in `PUT /api/admin/login-client`). It applies to the **tokens of the login client** (the
 tokens of the users of the organisations): the tokens of the service accounts stay full unless the realm owner switches
 them (see below), and the ones used to call the REST API of Orgkeep always stay full. Every API that receives user tokens must then introspect. A lightweight token carries the claim
@@ -376,7 +376,7 @@ The tokens of a **service account** have their own switch, which only the realm 
 tokens** switch on the page of the service account in the dashboard (the name in the list of the service accounts of
 the organisation), or `PUT /api/admin/organisations/{org}/service-accounts/{sa}/settings` with `lightweightTokens`. The
 org admins neither see nor change it. The realm owner also sets a **default for the new service accounts**, in the
-**Service accounts** section of the **Login client** page, or with `PUT /api/admin/service-accounts/settings`: it
+**Service accounts** section of the **Tokens** tab of **Configuration**, or with `PUT /api/admin/service-accounts/settings`: it
 applies to the service accounts created afterwards and leaves the existing ones unchanged. Once switched, the
 tokens of a service account are lightweight like the users' ones, so the roles and the `organization` claim are only in the introspection.
 

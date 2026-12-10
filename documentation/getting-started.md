@@ -47,7 +47,7 @@ The realm is `demo`, and every password is `password`.
 
 | Account | Who | What to look at |
 |---|---|---|
-| `realm-owner` | The realm owner | The dashboard: organisations, catalogs, products, login client |
+| `realm-owner` | The realm owner | The dashboard: organisations, catalogs, products, Configuration |
 | `org-owner` | Owner of the organisation `acme` | The dashboard: members and teams of `acme` |
 | `org-user` | A plain member of `acme` | Gets the product `billing` of the catalog `products` |
 | `paul` | Member of the team `sales` of `acme` | Tokens for the demo APIs: catalogs `prod` and `sandbox` |
@@ -79,7 +79,7 @@ The realm is `demo`, and every password is `password`.
 
    The answer shows the rights and the quotas of Paul in the catalog `prod`, as read from his token (what it means is
    in [The token](../concepts/token/)). The password grant is enabled for the demo only.
-6. As `realm-owner`, open the **Login client** page and turn on **Lightweight tokens**. Ask for a new token and call
+6. As `realm-owner`, open **Configuration**, **Tokens** tab, and turn on **Lightweight tokens**. Ask for a new token and call
    again: the token is much smaller, and the API reads the same rights by introspection.
 
 The REST API has its own documentation in Swagger UI, http://localhost:8284/q/swagger-ui (**Authorize** with

@@ -62,6 +62,39 @@ class OpenApiNullabilityTest {
         assertFalse(required.contains("description"), "required: " + required);
     }
 
+    @Test
+    void fieldAlwaysWrittenOfARequestAndResponseRecordIsRequired() {
+        assertTrue(required("Feature").contains("metered"));
+        assertTrue(required("ParamDefinition").containsAll(List.of("required", "values")));
+        assertTrue(required("FeatureQuota").contains("limit"));
+        // still optional in the contract: it can be null
+        assertFalse(required("Feature").contains("displayName"));
+    }
+
+    @Test
+    void suspensionDateIsAStringOrNull() {
+        assertEquals(List.of("string", "null"), types("Suspension", "suspendedAt"));
+        assertEquals("date-time", schemas.path("Suspension").path("properties").path("suspendedAt").path("format").asText());
+    }
+
+    @Test
+    void rawResponseEndpointsAreTypedInTheContract() {
+        assertTrue(schemas.has("OrgSummary"));
+        assertTrue(schemas.has("OrgSummaryPage"));
+        assertTrue(schemas.has("OrgMemberPage"));
+        assertTrue(schemas.has("UserGroup"));
+        assertTrue(schemas.has("AvailableProduct"));
+        assertTrue(schemas.has("RoleHolder"));
+        assertTrue(schemas.has("ServiceAccountCredentials"));
+        assertTrue(schemas.has("CreateOrgResponse"));
+    }
+
+    private static List<String> required(String schema) {
+        List<String> required = new ArrayList<>();
+        schemas.path(schema).path("required").forEach(n -> required.add(n.asText()));
+        return required;
+    }
+
     private static List<String> types(String schema, String property) {
         JsonNode type = schemas.path(schema).path("properties").path(property).path("type");
         List<String> types = new ArrayList<>();
@@ -74,6 +107,33 @@ class OpenApiNullabilityTest {
     }
 
     /** For a property that is a reference (enum, record): nullable shows as an anyOf / oneOf with a null type. */
+    // Every operation of the contract declares a success response, and a typed one (a schema) unless it has no body.
+    // No exception today: the core has no redirect or non-JSON endpoint.
+    @Test
+    void everyOperationHasATypedSuccessResponse() throws Exception {
+        String json = RestAssured.get("/q/openapi?format=json").then().statusCode(200).extract().asString();
+        JsonNode paths = new ObjectMapper().readTree(json).path("paths");
+        List<String> problems = new ArrayList<>();
+        paths.properties().forEach(path -> path.getValue().properties().forEach(operation -> {
+            String name = operation.getKey().toUpperCase() + " " + path.getKey();
+            List<String> successCodes = new ArrayList<>();
+            operation.getValue().path("responses").properties().forEach(response -> {
+                if (response.getKey().startsWith("2")) {
+                    successCodes.add(response.getKey());
+                    boolean typed = response.getValue().path("content").properties().stream()
+                            .anyMatch(media -> media.getValue().has("schema"));
+                    if (!"204".equals(response.getKey()) && !typed) {
+                        problems.add(name + ": " + response.getKey() + " without a schema");
+                    }
+                }
+            });
+            if (successCodes.isEmpty()) {
+                problems.add(name + ": no 2xx response");
+            }
+        }));
+        assertTrue(problems.isEmpty(), "untyped operations: " + problems);
+    }
+
     private static boolean nullable(String schema, String property) {
         JsonNode node = schemas.path(schema).path("properties").path(property);
         if (types(schema, property).contains("null")) {

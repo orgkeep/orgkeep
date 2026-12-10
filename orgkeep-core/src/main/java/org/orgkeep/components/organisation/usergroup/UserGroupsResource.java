@@ -16,9 +16,11 @@ import jakarta.ws.rs.PUT;
 import jakarta.ws.rs.Path;
 import jakarta.ws.rs.PathParam;
 import lombok.RequiredArgsConstructor;
+import org.eclipse.microprofile.openapi.annotations.enums.SchemaType;
+import org.eclipse.microprofile.openapi.annotations.media.Schema;
+import org.eclipse.microprofile.openapi.annotations.media.Content;
 import org.eclipse.microprofile.openapi.annotations.Operation;
 import org.eclipse.microprofile.openapi.annotations.responses.APIResponse;
-import org.eclipse.microprofile.openapi.annotations.responses.APIResponseSchema;
 import org.eclipse.microprofile.openapi.annotations.security.SecurityRequirement;
 import org.eclipse.microprofile.openapi.annotations.tags.Tag;
 import org.jboss.resteasy.reactive.ResponseStatus;
@@ -41,6 +43,8 @@ public class UserGroupsResource {
 
     @GET
     @Operation(summary = "List the user groups of the organisation", description = "With their members.")
+    @APIResponse(responseCode = "200", description = "The user groups",
+            content = @Content(mediaType = "application/json", schema = @Schema(type = SchemaType.ARRAY, implementation = UserGroup.class)))
     @APIResponse(responseCode = "404", description = "Unknown organisation")
     public List<UserGroup> list(@PathParam("org") @Slug String org){
         return userGroupService.list(currentRealm.name(), org);
@@ -49,7 +53,8 @@ public class UserGroupsResource {
     @POST
     @ResponseStatus(201)
     @Operation(summary = "Create a user group", description = "An empty group, granting no product.")
-    @APIResponseSchema(value = UserGroup.class, responseCode = "201", responseDescription = "User group created")
+    @APIResponse(responseCode = "201", description = "User group created",
+            content = @Content(mediaType = "application/json", schema = @Schema(implementation = UserGroup.class)))
     @APIResponse(responseCode = "400", description = "Invalid request")
     @APIResponse(responseCode = "404", description = "Unknown organisation")
     @APIResponse(responseCode = "409", description = "The organisation has a user group with this name, "

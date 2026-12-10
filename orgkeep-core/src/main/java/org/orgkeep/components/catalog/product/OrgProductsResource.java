@@ -9,6 +9,9 @@ import jakarta.ws.rs.GET;
 import jakarta.ws.rs.Path;
 import jakarta.ws.rs.PathParam;
 import lombok.RequiredArgsConstructor;
+import org.eclipse.microprofile.openapi.annotations.enums.SchemaType;
+import org.eclipse.microprofile.openapi.annotations.media.Content;
+import org.eclipse.microprofile.openapi.annotations.media.Schema;
 import org.eclipse.microprofile.openapi.annotations.Operation;
 import org.eclipse.microprofile.openapi.annotations.responses.APIResponse;
 import org.eclipse.microprofile.openapi.annotations.tags.Tag;
@@ -31,6 +34,8 @@ public class OrgProductsResource {
 
     @GET
     @Operation(summary = "List the products of the organisation", description = "Every assignment, in every catalog, sorted by catalog then product.")
+    @APIResponse(responseCode = "200", description = "The assigned products",
+            content = @Content(mediaType = "application/json", schema = @Schema(type = SchemaType.ARRAY, implementation = OrgProduct.class)))
     @APIResponse(responseCode = "404", description = "Unknown organisation")
     public List<OrgProduct> list(@PathParam("org") @Slug String org){
         return productService.listAssigned(currentRealm.name(), org);

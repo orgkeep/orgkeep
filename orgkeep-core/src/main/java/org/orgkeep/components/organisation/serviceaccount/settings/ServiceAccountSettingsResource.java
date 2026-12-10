@@ -10,6 +10,7 @@ import jakarta.ws.rs.PathParam;
 import lombok.RequiredArgsConstructor;
 import org.eclipse.microprofile.openapi.annotations.Operation;
 import org.eclipse.microprofile.openapi.annotations.responses.APIResponse;
+import org.eclipse.microprofile.openapi.annotations.responses.APIResponseSchema;
 import org.eclipse.microprofile.openapi.annotations.tags.Tag;
 import org.orgkeep.api.ServiceAccountSettingsService;
 import org.orgkeep.api.model.ServiceAccountSettings;
@@ -31,6 +32,7 @@ public class ServiceAccountSettingsResource {
 
     @GET
     @Operation(summary = "Get the settings of a service account")
+    @APIResponseSchema(value = ServiceAccountSettings.class, responseCode = "200", responseDescription = "The settings")
     @APIResponse(responseCode = "400", description = "Invalid name")
     @APIResponse(responseCode = "404", description = "Unknown organisation or service account")
     public ServiceAccountSettings get(@PathParam("org") @Slug String org, @PathParam("sa") @Slug String sa) {
@@ -42,6 +44,7 @@ public class ServiceAccountSettingsResource {
             description = "With lightweightTokens, every API receiving the tokens of this service account gets "
                     + "lightweight tokens (marked \"lightweight\": true): each must introspect them first, with the "
                     + "credentials of its catalog.")
+    @APIResponseSchema(value = ServiceAccountSettings.class, responseCode = "200", responseDescription = "Settings updated")
     @APIResponse(responseCode = "400", description = "Invalid name, or lightweightTokens is missing")
     @APIResponse(responseCode = "404", description = "Unknown organisation or service account")
     @APIResponse(responseCode = "409", description = "A change is in progress on the organisation or the service account")

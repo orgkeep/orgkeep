@@ -161,14 +161,7 @@ export type CreateCatalogRoleRequest = Schemas['CreateCatalogRoleRequest'];
 export type UpdateCatalogRoleRequest = Schemas['UpdateCatalogRoleRequest'];
 
 // A user or a service account holding the role directly (given by the realm owner), not through a team
-export interface RoleHolder {
-  userId: string;
-  username: string;
-  email: string | null;
-  // the clientId and the org of a service account, null for a user
-  serviceAccount: string | null;
-  org: string | null;
-}
+export type RoleHolder = Schemas['RoleHolder'];
 
 function rolesUrl(catalog: string): string {
   return `${catalogUrl(catalog)}/roles`;

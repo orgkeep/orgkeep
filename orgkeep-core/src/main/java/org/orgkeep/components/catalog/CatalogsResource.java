@@ -17,6 +17,8 @@ import jakarta.ws.rs.PUT;
 import jakarta.ws.rs.Path;
 import jakarta.ws.rs.PathParam;
 import lombok.RequiredArgsConstructor;
+import org.eclipse.microprofile.openapi.annotations.media.Content;
+import org.eclipse.microprofile.openapi.annotations.media.Schema;
 import org.eclipse.microprofile.openapi.annotations.Operation;
 import org.eclipse.microprofile.openapi.annotations.responses.APIResponse;
 import org.eclipse.microprofile.openapi.annotations.responses.APIResponseSchema;
@@ -39,7 +41,8 @@ public class CatalogsResource {
     @POST
     @ResponseStatus(201)
     @Operation(summary = "Create a catalog", description = "Creates a client of this name, container of the product roles, and a client scope of the same name, which will carry the claim of the catalog in the access tokens.")
-    @APIResponseSchema(value = Catalog.class, responseCode = "201", responseDescription = "Catalog created")
+    @APIResponse(responseCode = "201", description = "Catalog created",
+            content = @Content(mediaType = "application/json", schema = @Schema(implementation = Catalog.class)))
     @APIResponse(responseCode = "400", description = "Invalid or reserved name")
     @APIResponse(responseCode = "409", description = "A client or a client scope already has this name")
     public Catalog create(@Valid @NotNull CreateCatalogRequest request){

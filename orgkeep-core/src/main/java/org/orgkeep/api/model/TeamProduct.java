@@ -1,5 +1,7 @@
 package org.orgkeep.api.model;
 
+import org.eclipse.microprofile.openapi.annotations.media.Schema;
+
 import java.util.List;
 import java.util.Map;
 
@@ -16,8 +18,8 @@ import java.util.Map;
 public record TeamProduct(
     String catalog,
     String product,
-    List<String> features,
+    @Schema(nullable = true) List<String> features,
     List<String> effectiveFeatures,
-    Long quota,
-    QuotaCycle cycle,
+    @Schema(nullable = true) Long quota,
+    @Schema(nullable = true) QuotaCycle cycle,
     Map<String, FeatureQuota> featureQuotas){ }

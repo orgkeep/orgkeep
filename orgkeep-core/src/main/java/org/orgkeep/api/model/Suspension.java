@@ -1,5 +1,7 @@
 package org.orgkeep.api.model;
 
+import org.eclipse.microprofile.openapi.annotations.media.Schema;
+
 import java.time.Instant;
 
 /**
@@ -13,4 +15,4 @@ import java.time.Instant;
  * @param suspendedBy user id (sub) of the realm owner who suspended; null for an org admin, shown to the realm
  *                    owner only (see SuspensionViews)
  */
-public record Suspension(String reason, Instant suspendedAt, String suspendedBy) { }
+public record Suspension(String reason, @Schema(nullable = true, implementation = String.class, format = "date-time") Instant suspendedAt, @Schema(nullable = true) String suspendedBy) { }

@@ -1,5 +1,7 @@
 package org.orgkeep.api.model;
 
+import org.eclipse.microprofile.openapi.annotations.media.Schema;
+
 import java.util.List;
 
 /**
@@ -18,9 +20,9 @@ import java.util.List;
 public record AvailableProduct(
     String catalog,
     String product,
-    String displayName,
+    @Schema(nullable = true) String displayName,
     boolean metered,
-    Long quota,
-    QuotaCycle cycle,
-    QuotaLimit limit,
+    @Schema(nullable = true) Long quota,
+    @Schema(nullable = true) QuotaCycle cycle,
+    @Schema(nullable = true) QuotaLimit limit,
     List<AvailableFeature> boughtFeatures){ }

@@ -1,5 +1,7 @@
 package org.orgkeep.api.model;
 
+import org.eclipse.microprofile.openapi.annotations.media.Schema;
+
 /**
  * @param id   Keycloak user id
  * @param role highest role of the member in the organisation, as Orgkeep grants it: org-owner if the role is
@@ -17,12 +19,12 @@ package org.orgkeep.api.model;
 public record OrgMember(
     String id,
     String username,
-    String email,
-    String firstName,
-    String lastName,
-    Boolean enabled,
+    @Schema(nullable = true) String email,
+    @Schema(nullable = true) String firstName,
+    @Schema(nullable = true) String lastName,
+    @Schema(nullable = true) Boolean enabled,
     OrgRole role,
-    Boolean invitationPending,
-    Suspension suspension,
-    String accountId,
-    Boolean twoFactor){ }
+    @Schema(nullable = true) Boolean invitationPending,
+    @Schema(nullable = true) Suspension suspension,
+    @Schema(nullable = true) String accountId,
+    @Schema(nullable = true) Boolean twoFactor){ }

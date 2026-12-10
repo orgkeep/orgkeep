@@ -1,5 +1,7 @@
 package org.orgkeep.api.model;
 
+import org.eclipse.microprofile.openapi.annotations.media.Schema;
+
 import java.util.List;
 import java.util.Set;
 
@@ -22,5 +24,5 @@ public record OrgSummary(
     List<OrgMember> owners,
     long memberCount,
     List<String> products,
-    Integer maxMembers,
-    Integer maxServiceAccounts){ }
+    @Schema(nullable = true) Integer maxMembers,
+    @Schema(nullable = true) Integer maxServiceAccounts){ }

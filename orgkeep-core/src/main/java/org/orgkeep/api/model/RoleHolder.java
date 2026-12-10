@@ -1,5 +1,7 @@
 package org.orgkeep.api.model;
 
+import org.eclipse.microprofile.openapi.annotations.media.Schema;
+
 /**
  * A user or a service account holding a role directly (not through a group).
  *
@@ -10,6 +12,6 @@ package org.orgkeep.api.model;
 public record RoleHolder(
     String userId,
     String username,
-    String email,
-    String serviceAccount,
-    String org){ }
+    @Schema(nullable = true) String email,
+    @Schema(nullable = true) String serviceAccount,
+    @Schema(nullable = true) String org){ }

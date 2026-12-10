@@ -2,6 +2,7 @@ package org.orgkeep.api.model;
 
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
+import org.eclipse.microprofile.openapi.annotations.media.Schema;
 
 /**
  * @param name         role name in the catalog client, shared with the products: a lowercase slug
@@ -15,7 +16,7 @@ public record CreateCatalogRoleRequest(
     @Slug
     String name,
     @Size(max = 255)
-    String displayName,
+    @Schema(nullable = true) String displayName,
     @Size(max = 255)
-    String description,
+    @Schema(nullable = true) String description,
     boolean orgGrantable){ }

@@ -2,6 +2,7 @@ package org.orgkeep.api.model;
 
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
+import org.eclipse.microprofile.openapi.annotations.media.Schema;
 
 /**
  * @param name        clientId of the catalog client, name of its client scope and of its claim in the access tokens,
@@ -17,4 +18,4 @@ public record CreateCatalogRequest(
     String name,
     @NotBlank
     String displayName,
-    String description){ }
+    @Schema(nullable = true) String description){ }

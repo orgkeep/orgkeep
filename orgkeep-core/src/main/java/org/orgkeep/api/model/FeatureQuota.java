@@ -1,5 +1,7 @@
 package org.orgkeep.api.model;
 
+import org.eclipse.microprofile.openapi.annotations.media.Schema;
+
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Positive;
 
@@ -16,7 +18,8 @@ public record FeatureQuota(
     Long quota,
     @NotNull
     QuotaCycle cycle,
-    QuotaLimit limit){
+    // always written in a response (a request without it reads HARD): required in the contract
+    @Schema(required = true) QuotaLimit limit){
 
     /** A hard quota. */
     public FeatureQuota(Long quota, QuotaCycle cycle) {

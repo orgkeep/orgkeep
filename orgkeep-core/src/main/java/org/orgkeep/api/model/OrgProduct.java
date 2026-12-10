@@ -1,5 +1,7 @@
 package org.orgkeep.api.model;
 
+import org.eclipse.microprofile.openapi.annotations.media.Schema;
+
 import java.util.List;
 import java.util.Map;
 
@@ -21,9 +23,9 @@ public record OrgProduct(
     String catalog,
     String product,
     String groupId,
-    Long quota,
-    QuotaCycle cycle,
-    QuotaLimit limit,
+    @Schema(nullable = true) Long quota,
+    @Schema(nullable = true) QuotaCycle cycle,
+    @Schema(nullable = true) QuotaLimit limit,
     List<String> boughtFeatures,
     Map<String, FeatureQuota> featureQuotas,
     Map<String, String> params){ }

@@ -1,5 +1,7 @@
 package org.orgkeep.api.model;
 
+import org.eclipse.microprofile.openapi.annotations.media.Schema;
+
 import java.util.List;
 
 /**
@@ -23,10 +25,10 @@ import java.util.List;
 public record LoginClient(
     String clientId,
     String issuer,
-    String consoleUrl,
+    @Schema(nullable = true) String consoleUrl,
     List<String> redirectUris,
     List<String> postLogoutRedirectUris,
     List<String> webOrigins,
     List<String> defaultCatalogs,
     boolean lightweightTokens,
-    String homeUrl){ }
+    @Schema(nullable = true) String homeUrl){ }

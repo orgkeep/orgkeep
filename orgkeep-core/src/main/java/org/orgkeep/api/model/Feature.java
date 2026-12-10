@@ -1,5 +1,7 @@
 package org.orgkeep.api.model;
 
+import org.eclipse.microprofile.openapi.annotations.media.Schema;
+
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 
@@ -17,8 +19,9 @@ public record Feature(
     @Slug
     String name,
     @Size(max = 255)
-    String displayName,
-    boolean metered){
+    @Schema(nullable = true) String displayName,
+    // always written in a response: required in the contract, although a request without it reads false
+    @Schema(required = true) boolean metered){
 
     /** A feature without quota: a permission. */
     public Feature(String name, String displayName) {

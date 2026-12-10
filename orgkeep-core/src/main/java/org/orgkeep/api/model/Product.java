@@ -1,5 +1,7 @@
 package org.orgkeep.api.model;
 
+import org.eclipse.microprofile.openapi.annotations.media.Schema;
+
 import java.util.List;
 
 /**
@@ -19,10 +21,10 @@ import java.util.List;
 public record Product(
     String catalog,
     String name,
-    String displayName,
-    String description,
+    @Schema(nullable = true) String displayName,
+    @Schema(nullable = true) String description,
     List<Feature> features,
     boolean metered,
     List<ParamDefinition> params,
-    String replaces,
+    @Schema(nullable = true) String replaces,
     int orgCount){ }

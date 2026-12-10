@@ -1,5 +1,7 @@
 package org.orgkeep.api.model;
 
+import org.eclipse.microprofile.openapi.annotations.media.Schema;
+
 /**
  * A catalog of products.
  *
@@ -8,6 +10,6 @@ package org.orgkeep.api.model;
  */
 public record Catalog(
     String name,
-    String displayName,
-    String description,
+    @Schema(nullable = true) String displayName,
+    @Schema(nullable = true) String description,
     int productCount){ }

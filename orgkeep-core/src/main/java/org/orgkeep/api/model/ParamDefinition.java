@@ -1,5 +1,7 @@
 package org.orgkeep.api.model;
 
+import org.eclipse.microprofile.openapi.annotations.media.Schema;
+
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
@@ -22,10 +24,12 @@ public record ParamDefinition(
     String name,
     @NotNull
     ParamType type,
-    boolean required,
+    // required and values: always written in a response, so required in the contract (a request without them reads
+    // false and empty)
+    @Schema(required = true) boolean required,
     @Size(max = 100)
-    String defaultValue,
-    List<@NotBlank @Size(max = 100) String> values){
+    @Schema(nullable = true) String defaultValue,
+    @Schema(required = true) List<@NotBlank @Size(max = 100) String> values){
 
     public ParamDefinition {
         values = values == null ? List.of() : List.copyOf(values);

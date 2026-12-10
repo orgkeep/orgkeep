@@ -1,5 +1,7 @@
 package org.orgkeep.api.model;
 
+import org.eclipse.microprofile.openapi.annotations.media.Schema;
+
 import java.util.Set;
 
 /**
@@ -16,4 +18,4 @@ public record CreateOrgResponse(
     String clientId,
     String clientUuid,
     String groupId,
-    String ownerId){ }
+    @Schema(nullable = true) String ownerId){ }

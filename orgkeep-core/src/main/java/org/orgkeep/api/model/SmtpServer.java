@@ -1,5 +1,7 @@
 package org.orgkeep.api.model;
 
+import org.eclipse.microprofile.openapi.annotations.media.Schema;
+
 /**
  * SMTP server of the realm, through which Keycloak sends every email of the realm (invitations, password resets,
  * email verifications). Read-only when {@code managedByConfiguration}: the configuration of Orgkeep
@@ -18,11 +20,11 @@ package org.orgkeep.api.model;
  *                               answer 409
  */
 public record SmtpServer(
-    String host,
-    Integer port,
-    String from,
-    String fromDisplayName,
-    String username,
+    @Schema(nullable = true) String host,
+    @Schema(nullable = true) Integer port,
+    @Schema(nullable = true) String from,
+    @Schema(nullable = true) String fromDisplayName,
+    @Schema(nullable = true) String username,
     boolean passwordSet,
     boolean starttls,
     boolean ssl,

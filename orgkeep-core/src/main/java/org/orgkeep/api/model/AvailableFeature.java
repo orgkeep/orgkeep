@@ -1,5 +1,7 @@
 package org.orgkeep.api.model;
 
+import org.eclipse.microprofile.openapi.annotations.media.Schema;
+
 /**
  * A feature an organisation bought, as its org admins see it to configure their teams.
  *
@@ -10,8 +12,8 @@ package org.orgkeep.api.model;
  */
 public record AvailableFeature(
     String name,
-    String displayName,
+    @Schema(nullable = true) String displayName,
     boolean metered,
-    Long quota,
-    QuotaCycle cycle,
-    QuotaLimit limit){ }
+    @Schema(nullable = true) Long quota,
+    @Schema(nullable = true) QuotaCycle cycle,
+    @Schema(nullable = true) QuotaLimit limit){ }

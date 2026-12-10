@@ -1,5 +1,7 @@
 package org.orgkeep.api.model;
 
+import org.eclipse.microprofile.openapi.annotations.media.Schema;
+
 import java.util.List;
 
 /**
@@ -21,9 +23,9 @@ public record ServiceAccount(
     String name,
     String clientId,
     String userId,
-    String description,
+    @Schema(nullable = true) String description,
     boolean enabled,
     List<String> defaultCatalogs,
     List<String> teams,
-    Suspension suspension,
-    String accountId){ }
+    @Schema(nullable = true) Suspension suspension,
+    @Schema(nullable = true) String accountId){ }

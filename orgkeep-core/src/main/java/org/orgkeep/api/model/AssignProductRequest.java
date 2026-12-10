@@ -5,6 +5,7 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Positive;
 import jakarta.validation.constraints.Size;
+import org.eclipse.microprofile.openapi.annotations.media.Schema;
 
 import java.util.List;
 import java.util.Map;
@@ -29,9 +30,9 @@ import java.util.Map;
  */
 public record AssignProductRequest(
     @Positive
-    Long quota,
-    QuotaCycle cycle,
-    QuotaLimit limit,
+    @Schema(nullable = true) Long quota,
+    @Schema(nullable = true) QuotaCycle cycle,
+    @Schema(nullable = true) QuotaLimit limit,
     List<@NotBlank String> boughtFeatures,
     Map<@NotBlank String, @NotNull @Valid FeatureQuota> featureQuotas,
     Map<@NotBlank String, @NotNull @Size(max = 100) String> params){

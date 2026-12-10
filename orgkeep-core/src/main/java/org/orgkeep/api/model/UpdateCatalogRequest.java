@@ -1,6 +1,7 @@
 package org.orgkeep.api.model;
 
 import jakarta.validation.constraints.NotBlank;
+import org.eclipse.microprofile.openapi.annotations.media.Schema;
 
 /**
  * Replaces what the realm owner may change of a catalog. Its name cannot change: it is the clientId, the client scope
@@ -12,4 +13,4 @@ import jakarta.validation.constraints.NotBlank;
 public record UpdateCatalogRequest(
     @NotBlank
     String displayName,
-    String description){ }
+    @Schema(nullable = true) String description){ }

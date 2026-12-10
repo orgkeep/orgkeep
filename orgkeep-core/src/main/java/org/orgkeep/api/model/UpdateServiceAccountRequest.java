@@ -1,6 +1,7 @@
 package org.orgkeep.api.model;
 
 import jakarta.validation.constraints.Size;
+import org.eclipse.microprofile.openapi.annotations.media.Schema;
 
 import java.util.List;
 
@@ -12,5 +13,5 @@ import java.util.List;
  */
 public record UpdateServiceAccountRequest(
     @Size(max = 255)
-    String description,
+    @Schema(nullable = true) String description,
     List<String> defaultCatalogs){ }

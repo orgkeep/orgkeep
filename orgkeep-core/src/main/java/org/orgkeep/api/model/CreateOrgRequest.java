@@ -31,16 +31,16 @@ public record CreateOrgRequest (
     String name,
     Set<@NotBlank String> emailDomains,
     @Email
-    String ownerEmail,
+    @Schema(nullable = true) String ownerEmail,
     String ownerPassword,
     @Size(max = 255)
-    String ownerFirstName,
+    @Schema(nullable = true) String ownerFirstName,
     @Size(max = 255)
-    String ownerLastName,
+    @Schema(nullable = true) String ownerLastName,
     @PositiveOrZero
-    Integer maxMembers,
+    @Schema(nullable = true) Integer maxMembers,
     @PositiveOrZero
-    Integer maxServiceAccounts){
+    @Schema(nullable = true) Integer maxServiceAccounts){
 
     /** Without owner names: only valid without an owner (ownerEmail null), or for an owner who already exists. */
     public CreateOrgRequest(String name, Set<String> emailDomains, String ownerEmail, String ownerPassword) {

@@ -87,7 +87,10 @@ export default function AssignProductModal({ org, opened, onClose, products, ass
       cycle: current?.cycle ?? 'MONTHLY',
       limit: current?.limit ?? 'HARD',
       boughtFeatures: current?.boughtFeatures ?? [],
-      featureQuotas: current?.featureQuotas ?? {},
+      // limit is not in the "required" list of the contract, but the core always writes it
+      featureQuotas: Object.fromEntries(
+        Object.entries(current?.featureQuotas ?? {}).map(([feature, row]) => [feature, { ...row, limit: row.limit ?? 'HARD' }]),
+      ),
       params: current?.params ?? {},
     },
     // A function rather than one rule per field: what is required depends on the kind of the chosen product.

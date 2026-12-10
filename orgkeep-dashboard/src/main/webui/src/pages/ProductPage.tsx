@@ -352,9 +352,9 @@ function ParamsSection({ product }: { product: Product }) {
                   <Table.Td>{param.required ? t('productForm.params.true') : t('productForm.params.false')}</Table.Td>
                   <Table.Td ff="monospace">{param.defaultValue ?? '-'}</Table.Td>
                   <Table.Td>
-                    {param.values.length === 0
+                    {(param.values ?? []).length === 0
                       ? '-'
-                      : param.values.map((value) => (
+                      : (param.values ?? []).map((value) => (
                           <Badge key={value} variant="light" mr={4} tt="none">
                             {value}
                           </Badge>

@@ -1,12 +1,11 @@
 import { useQuery } from '@tanstack/react-query';
 import { getJson } from './http';
+import type { components } from './schema';
 
-// Mirrors ServerInfoResource.ServerInfo on the Java side.
-// Written by hand for now: to be replaced by types generated from /q/openapi.
-export interface ServerInfo {
-  application: string;
-  version: string;
-}
+type Schemas = components['schemas'];
+
+// ServerInfoResource.ServerInfo on the Java side
+export type ServerInfo = Schemas['ServerInfo'];
 
 // TanStack Query calls the function, caches the result under the key
 // and exposes loading / error states, so components never deal with fetch directly.

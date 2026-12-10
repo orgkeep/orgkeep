@@ -11,6 +11,7 @@ import jakarta.ws.rs.GET;
 import jakarta.ws.rs.Path;
 import lombok.RequiredArgsConstructor;
 import org.eclipse.microprofile.jwt.JsonWebToken;
+import org.eclipse.microprofile.openapi.annotations.media.Schema;
 
 import java.util.List;
 import java.util.Map;
@@ -79,9 +80,9 @@ public class CurrentUserResource {
      *                   Keycloak gives the effective roles: an org owner also has org-admin and org-user.
      */
     public record CurrentUser(boolean authenticated,
-                              String username,
-                              String fullName,
-                              String email,
+                              @Schema(nullable = true) String username,
+                              @Schema(nullable = true) String fullName,
+                              @Schema(nullable = true) String email,
                               Set<String> realmRoles,
                               Map<String, List<String>> orgRoles) {
 

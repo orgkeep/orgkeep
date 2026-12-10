@@ -1,27 +1,21 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { deleteRequest, getJson, postJson, putJson, putRequest } from './http';
 import { SERVICE_ACCOUNTS_KEY, TEAMS_KEY } from './queryKeys';
-import { ORGANISATIONS_KEY, type FeatureQuota, type QuotaCycle, type QuotaLimit } from './organisations';
+import { ORGANISATIONS_KEY, type QuotaCycle, type QuotaLimit } from './organisations';
+import type { components } from './schema';
 
 // The teams of an organisation, managed by its org admins (UserGroupsResource, TeamProductsResource,
 // TeamCatalogRolesResource, AvailableProductsResource and AvailableCatalogsResource in orgkeep-core).
 // A team is a user group of the org: it gives products of the org and catalog roles to its members.
-// Mirror the records of org.orgkeep.api.model. Written by hand for now: to be replaced by types generated from /q/openapi.
+// The records of org.orgkeep.api.model the contract describes are aliases of the generated types (schema.d.ts, see
+// `npm run api:generate`); the other answers keep a hand-written type.
+type Schemas = components['schemas'];
 
-// A product given by a team
-export interface TeamProduct {
-  catalog: string;
-  product: string;
-  // the features asked for by the org admin. null: every feature the org bought, also those it buys later
-  features: string[] | null;
-  // what the members really get: the features asked for that the org bought
-  effectiveFeatures: string[];
-  // null: no quota of team, the members only use the pool of the org (always null for a metered product)
-  quota: number | null;
-  cycle: QuotaCycle | null;
-  // metered product: the quotas of team by metered feature. A feature missing here only uses the pool of the org
-  featureQuotas: Record<string, FeatureQuota>;
-}
+// A product given by a team. features: the features asked for by the org admin, null = every feature the org bought,
+// also those it buys later. effectiveFeatures: what the members really get. quota: null = no quota of team, the
+// members only use the pool of the org (always null for a metered product). featureQuotas (metered product): the
+// quotas of team by metered feature, a feature missing there only uses the pool of the org
+export type TeamProduct = Schemas['TeamProduct'];
 
 export interface TeamCatalogRole {
   catalog: string;
@@ -71,24 +65,13 @@ export interface AvailableProduct {
 }
 
 // A catalog role the org admins can give through their teams (CatalogRole in the core)
-export interface GrantableRole {
-  catalog: string;
-  name: string;
-  displayName: string | null;
-  description: string | null;
-}
+export type GrantableRole = Schemas['CatalogRole'];
 
-export interface GrantProductRequest {
-  // null: every feature the org bought. [] : the product without any feature (refused for a metered product)
-  features: string[] | null;
-  // null: no quota of team (always null for a metered product)
-  quota: number | null;
-  // null: the cycle of the org
-  cycle: QuotaCycle | null;
-  // metered product only: quotas of team by metered feature given (TeamFeatureQuota in the core). Cycle null: the
-  // cycle of the org for the feature
-  featureQuotas: Record<string, { quota: number; cycle: QuotaCycle | null }>;
-}
+// features null: every feature the org bought. []: the product without any feature (refused for a metered product).
+// quota null: no quota of team (always null for a metered product). cycle null: the cycle of the org.
+// featureQuotas (metered product only): quotas of team by metered feature given (TeamFeatureQuota in the core),
+// cycle null: the cycle of the org for the feature
+export type GrantProductRequest = Schemas['GrantProductRequest'];
 
 // Every query of this file starts with this key and the org: invalidating them refreshes the whole team screens
 

@@ -3,20 +3,18 @@ import { deleteJson, getJson, putJson } from './http';
 import { ORGANISATIONS_KEY, type OrgMember } from './organisations';
 import { SERVICE_ACCOUNTS_KEY } from './queryKeys';
 import type { ServiceAccount } from './serviceAccounts';
+import type { components } from './schema';
 
 // The account id endpoints of the API of the core (AccountIdsResource, AccountsResource in orgkeep-core): the
 // realm owner's own reference for a member's or a service account's customer account, unique in the realm. Realm
 // owner only: the core blanks accountId (null) for any other caller (see OrgMember / ServiceAccount).
 
+type Schemas = components['schemas'];
+
 // What an account id is found to hold (AccountLookup in the core). serviceAccount is the name of the service
 // account, null for a person. organisation is never null: a holder in no organisation answers 404, like an
 // unknown value.
-export interface AccountLookup {
-  accountId: string;
-  organisation: string;
-  userId: string;
-  serviceAccount: string | null;
-}
+export type AccountLookup = Schemas['AccountLookup'];
 
 function memberAccountIdUrl(org: string, userId: string): string {
   return `/api/admin/organisations/${encodeURIComponent(org)}/members/${encodeURIComponent(userId)}/account-id`;

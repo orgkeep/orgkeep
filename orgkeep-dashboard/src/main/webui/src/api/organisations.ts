@@ -1,19 +1,17 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { deleteJson, deleteRequest, getJson, postJson, postRequest, putJson, putRequest } from './http';
 import { SEATS_KEY, SERVICE_ACCOUNTS_KEY } from './queryKeys';
+import type { components } from './schema';
 
 // The organisations endpoints of the API of the core (OrganisationsResource, OrgProductsResource,
 // OrgCatalogsResource and OrgAdminResource in orgkeep-core), called directly by the front.
-// Mirror the records of org.orgkeep.api.model, with the fields the screens use: the core may send more, they are
-// ignored. Written by hand for now: to be replaced by types generated from /q/openapi.
-export interface OrgOwner {
-  id: string;
-  username: string;
-  email: string | null;
-  // null when the owner was created without a name
-  firstName: string | null;
-  lastName: string | null;
-}
+// The types of the records of org.orgkeep.api.model are generated from the OpenAPI contract (schema.d.ts, see
+// `npm run api:generate`): the exports below are aliases of them. The responses the contract does not describe yet
+// (the paged lists, the org list...) keep a hand-written type.
+type Schemas = components['schemas'];
+
+// An owner of an organisation is an OrgMember of the core
+export type OrgOwner = Schemas['OrgMember'];
 
 export interface OrgSummary {
   id: string;
@@ -41,17 +39,10 @@ export interface Page<T> {
 // Lists are paged at 20: a page of the organisation list or of a member list.
 export const PAGE_SIZE = 20;
 
-export interface CreateOrgRequest {
-  name: string;
-  emailDomains: string[];
-  // null when the organisation is created without an owner. With an owner, the names are required
-  ownerEmail: string | null;
-  ownerFirstName: string | null;
-  ownerLastName: string | null;
-  // optional seat limits, null = no limit. The core refuses maxMembers=0 with an ownerEmail: the owner takes a seat
-  maxMembers: number | null;
-  maxServiceAccounts: number | null;
-}
+// ownerEmail, ownerFirstName and ownerLastName are null when the organisation is created without an owner. With an
+// owner, the names are required. maxMembers and maxServiceAccounts: null = no limit. The core refuses maxMembers=0
+// with an ownerEmail: the owner takes a seat
+export type CreateOrgRequest = Schemas['CreateOrgRequest'];
 
 export interface CreateOrgResponse {
   id: string;
@@ -154,95 +145,43 @@ export function useCreateOrganisation() {
 
 // ---- Detail page of one organisation ----
 
-export interface OrgDetails {
-  id: string;
-  name: string;
-  emailDomains: string[];
-  enabled: boolean;
-  // the client holding the org roles, e.g. "org-acme"
-  clientId: string;
-  owners: OrgOwner[];
-  // the seat limits set by the realm owner, null = no limit
-  maxMembers: number | null;
-  maxServiceAccounts: number | null;
-}
+export type OrgDetails = Schemas['OrgDetails'];
 
 // Values of the OrgRole enum of the core, as Jackson writes them
-export type OrgRole = 'ORG_OWNER' | 'ORG_ADMIN' | 'ORG_USER';
+export type OrgRole = Schemas['OrgRole'];
 
 // Set and lifted by the realm owner only (AccountSuspensionService in orgkeep-core). suspendedBy is the id of the
 // realm owner who suspended the account; it is null for an org admin, who never sees who suspended. suspendedAt is
 // null when the core could not parse the underlying attribute (set by a console edit rather than this code).
-export interface Suspension {
-  reason: string;
-  suspendedAt: string | null;
-  suspendedBy: string | null;
-}
+export type Suspension = Schemas['Suspension'];
 
-export interface OrgMember {
-  id: string;
-  username: string;
-  email: string | null;
-  firstName: string | null;
-  lastName: string | null;
-  enabled: boolean | null;
-  role: OrgRole;
-  // true while the member has not chosen a password from the invitation email: it can be sent again
-  invitationPending: boolean | null;
-  // null when not suspended
-  suspension: Suspension | null;
-  // set by the realm owner only, null when none is set. Blanked (null) for any other caller by the core, including
-  // this member's own org admins and owners
-  accountId: string | null;
-  // true when the member has a second factor (authenticator app); null when the core did not read it
-  twoFactor: boolean | null;
-}
+// Blanked (null) accountId for any caller but the realm owner, including this member's own org admins and owners.
+// invitationPending: true while the member has not chosen a password from the invitation email.
+// twoFactor: null when the core did not read it
+export type OrgMember = Schemas['OrgMember'];
 
 // Values of the QuotaCycle enum of the core
-export type QuotaCycle = 'DAILY' | 'MONTHLY' | 'YEARLY';
+export type QuotaCycle = Schemas['QuotaCycle'];
 
 // Values of the QuotaLimit enum of the core: what the API does when the pool is full. HARD refuses the call (the
 // default), SOFT lets it go through and records the overage (postpaid). In the tokens it is lowercase, and only
 // written when soft
-export type QuotaLimit = 'HARD' | 'SOFT';
+export type QuotaLimit = Schemas['QuotaLimit'];
 
 // The quota of the org for a metered feature it bought (FeatureQuota in the core)
-export interface FeatureQuota {
-  quota: number;
-  cycle: QuotaCycle;
-  limit: QuotaLimit;
-}
+export type FeatureQuota = Schemas['FeatureQuota'];
 
-export interface OrgProduct {
-  // the display name and the features are in the catalogs (api/products.ts)
-  catalog: string;
-  product: string;
-  // simple product: the quota of the org. null for a metered product (or a group changed outside of Orgkeep)
-  quota: number | null;
-  cycle: QuotaCycle | null;
-  // the rule of the quota when it is full. null when quota is null
-  limit: QuotaLimit | null;
-  // features of the product the org bought, sorted
-  boughtFeatures: string[];
-  // metered product: the quota of the org for each metered feature bought, by feature name. Empty otherwise
-  featureQuotas: Record<string, FeatureQuota>;
-  // values of the parameters, defaults applied by the core
-  params: Record<string, string>;
-}
+// What the org negotiated for a product. Simple product: the quota of the org; quota, cycle and limit are null for a
+// metered product (or a group changed outside of Orgkeep). Metered product: featureQuotas has the quota of the org
+// for each metered feature bought, by feature name. The display name and the features are in the catalogs
+// (api/products.ts)
+export type OrgProduct = Schemas['OrgProduct'];
 
 // The quotas depend on the kind of the product, checked by the core (400):
 // - simple product: quota, cycle and limit, featureQuotas empty;
 // - metered product: quota, cycle and limit null (the limit is per feature), one entry of featureQuotas per metered
 //   feature bought.
-export interface AssignProductRequest {
-  quota: number | null;
-  cycle: QuotaCycle | null;
-  limit: QuotaLimit | null;
-  boughtFeatures: string[];
-  featureQuotas: Record<string, FeatureQuota>;
-  // a parameter left out gets its default in the core
-  params: Record<string, string>;
-}
+export type AssignProductRequest = Schemas['AssignProductRequest'];
 
 // encodeURIComponent: the name comes from the URL, it must not be able to change the path of the call
 function orgUrl(org: string): string {
@@ -260,20 +199,12 @@ export function useOrganisation(org: string) {
 
 // The seats of one kind (members or service accounts): max null = no limit, used may exceed max when a limit
 // was lowered (nobody is removed, only new additions are refused)
-export interface SeatCount {
-  used: number;
-  max: number | null;
-}
+export type SeatCount = Schemas['SeatCount'];
 
-export interface Seats {
-  members: SeatCount;
-  serviceAccounts: SeatCount;
-}
+export type Seats = Schemas['Seats'];
 
-export interface UpdateSeatsRequest {
-  maxMembers: number | null;
-  maxServiceAccounts: number | null;
-}
+// A null value removes that limit
+export type UpdateSeatsRequest = Schemas['UpdateSeatsRequest'];
 
 // GET is open to any org admin of this org (org-owner included) and to the realm owner, so it uses the org
 // admins' path (SeatsResource), unlike the admin-only PUT below (OrgSeatsResource)
@@ -338,12 +269,8 @@ export function useOrgMembers(org: string, filters: OrgMembersFilters = {}) {
   });
 }
 
-export interface AddMemberRequest {
-  email: string;
-  // required: Keycloak asks for them at login otherwise. An existing user keeps their own
-  firstName: string;
-  lastName: string;
-}
+// firstName and lastName are required: Keycloak asks for them at login otherwise. An existing user keeps their own
+export type AddMemberRequest = Schemas['AddMemberRequest'];
 
 function membersUrl(org: string): string {
   return `/api/organisations/${encodeURIComponent(org)}/members`;
@@ -488,13 +415,7 @@ export function useOrgProducts(org: string) {
 // Record<string, unknown>: the claims are only shown, the front does not read them.
 // The token of a member and its introspection (TokenPreview in the core): claims only, never a signed token.
 // Without lightweight tokens, both are the same claims.
-export interface TokenPreview {
-  lightweight: boolean;
-  // what an application receives: the lightweight token in lightweight mode
-  token: Record<string, unknown>;
-  // what an API reads back by introspecting it
-  introspection: Record<string, unknown>;
-}
+export type TokenPreview = Schemas['TokenPreview'];
 
 export function useTokenPreview(org: string, userId: string | null, catalogs: string[]) {
   return useQuery({

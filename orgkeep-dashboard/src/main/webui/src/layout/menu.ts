@@ -25,9 +25,7 @@ export function buildMenu(user: CurrentUser, t: TFunction): MenuSection[] {
       items: [
         { label: t('menu.organisations'), path: '/organisations' },
         { label: t('menu.catalogs'), path: '/catalogs' },
-        { label: t('menu.loginClient'), path: '/login-client' },
-        { label: t('menu.smtp'), path: '/smtp' },
-        { label: t('menu.twoFactor'), path: '/two-factor' },
+        { label: t('menu.configuration'), path: '/configuration' },
       ],
     });
   }

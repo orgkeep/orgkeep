@@ -23,9 +23,7 @@
     "realm": "Realm",
     "organisations": "Organisations",
     "catalogs": "Catalogs",
-    "loginClient": "Login client",
-    "smtp": "Email server",
-    "twoFactor": "Two-factor",
+    "configuration": "Configuration",
     "organisation": "Organisation {{org}}",
     "members": "Members",
     "teams": "Teams",
@@ -255,7 +253,7 @@
     },
     "attributes": {
       "loadError": "Could not load the attributes",
-      "hint": "Free key/value pairs for your own use (a CRM id, a billing reference...). Expose a key realm-wide on the login client page to put it in the tokens of this organisation's members and service accounts.",
+      "hint": "Free key/value pairs for your own use (a CRM id, a billing reference...). Expose a key realm-wide in Configuration, Tokens tab, to put it in the tokens of this organisation's members and service accounts.",
       "add": "Add attribute",
       "empty": "No attribute yet.",
       "inToken": "In token",
@@ -336,7 +334,7 @@
     "introspection": {
       "title": "Introspection credentials for your APIs",
       "generate": "Generate a secret",
-      "description": "With lightweight tokens (see the login client), your APIs read the content of the tokens by introspection (RFC 7662), authenticated with these credentials. It also works with full tokens: an API can switch before the tokens do.",
+      "description": "With lightweight tokens (see Configuration, Tokens tab), your APIs read the content of the tokens by introspection (RFC 7662), authenticated with these credentials. It also works with full tokens: an API can switch before the tokens do.",
       "audience": "These credentials only introspect the tokens of this catalog: a token without it, or of a user with no right in it, is answered \"active\": false.",
       "shownOnce": "Copy the secret now: it is not shown again. Generating another one replaces it.",
       "clientId": "Client ID",
@@ -769,8 +767,18 @@
       "mixedMessage": "The members of a team share its pools: users can use up its quota and block an application. Advice: one team per application, and a team quota on the teams of people."
     }
   },
+  "configuration": {
+    "title": "Configuration",
+    "subtitle": "Settings of the realm: your applications, their tokens, the login pages, the email server and the Orgkeep API.",
+    "tabs": {
+      "applications": "Applications",
+      "tokens": "Tokens",
+      "login": "Login",
+      "email": "Email server",
+      "api": "Orgkeep API"
+    }
+  },
   "loginClient": {
-    "title": "Login client",
     "subtitle": "The client the users of every organisation log in through, to your applications.",
     "loadError": "Could not load the login client",
     "details": {
@@ -883,7 +891,6 @@
     }
   },
   "smtp": {
-    "title": "Email server",
     "subtitle": "Keycloak sends the invitations, password resets and email verifications of the realm through this server.",
     "loadError": "Could not load the email server",
     "managedByConfiguration": "Set by the configuration of Orgkeep (ORGKEEP_SMTP_HOST / ORGKEEP_SMTP_*). These settings are applied at every startup, so the fields below are read-only. To manage them here, remove the ORGKEEP_SMTP_* variables and restart Orgkeep: the current settings are kept.",

@@ -1013,7 +1013,7 @@ interface AttributesTabProps {
 }
 
 // The integrator attributes of the organisation (realm owner only): free key/value pairs, an "in token" badge
-// telling which ones are exposed realm-wide (set on the login client page). Add and edit share AttributeModal.
+// telling which ones are exposed realm-wide (set in Configuration, Tokens tab). Add and edit share AttributeModal.
 function AttributesTab({ org, attributes, isPending, error }: AttributesTabProps) {
   const { t } = useTranslation();
   const remove = useDeleteOrgAttribute(org);

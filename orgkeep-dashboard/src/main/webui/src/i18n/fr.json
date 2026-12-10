@@ -23,9 +23,7 @@
     "realm": "Realm",
     "organisations": "Organisations",
     "catalogs": "Catalogues",
-    "loginClient": "Client de login",
-    "smtp": "Serveur d'e-mails",
-    "twoFactor": "Double authentification",
+    "configuration": "Configuration",
     "organisation": "Organisation {{org}}",
     "members": "Membres",
     "teams": "Teams",
@@ -255,7 +253,7 @@
     },
     "attributes": {
       "loadError": "Impossible de charger les attributs",
-      "hint": "Des paires clé/valeur libres pour votre propre usage (un id CRM, une référence de facturation...). Exposez une clé à l'échelle du realm sur la page du client de login pour la mettre dans les tokens des membres et service accounts de cette organisation.",
+      "hint": "Des paires clé/valeur libres pour votre propre usage (un id CRM, une référence de facturation...). Exposez une clé à l'échelle du realm dans Configuration, onglet Tokens, pour la mettre dans les tokens des membres et service accounts de cette organisation.",
       "add": "Ajouter un attribut",
       "empty": "Aucun attribut pour l'instant.",
       "inToken": "Dans le token",
@@ -336,7 +334,7 @@
     "introspection": {
       "title": "Identifiants d'introspection pour vos APIs",
       "generate": "Générer un secret",
-      "description": "Avec les tokens légers (voir le client de login), vos APIs lisent le contenu des tokens par introspection (RFC 7662), authentifiées avec ces identifiants. Ça marche aussi avec les tokens complets : une API peut basculer avant les tokens.",
+      "description": "Avec les tokens légers (voir Configuration, onglet Tokens), vos APIs lisent le contenu des tokens par introspection (RFC 7662), authentifiées avec ces identifiants. Ça marche aussi avec les tokens complets : une API peut basculer avant les tokens.",
       "audience": "Ces identifiants n'introspectent que les tokens de ce catalogue : un token sans lui, ou d'un user sans aucun droit dedans, reçoit \"active\": false.",
       "shownOnce": "Copiez le secret maintenant : il ne sera plus affiché. En générer un autre le remplace.",
       "clientId": "Client ID",
@@ -769,8 +767,18 @@
       "mixedMessage": "Les membres d'une team partagent ses pools : des users peuvent épuiser son quota et bloquer une application. Conseil : une team par application, et un quota de team sur les teams des personnes."
     }
   },
+  "configuration": {
+    "title": "Configuration",
+    "subtitle": "Les réglages du realm : vos applications, leurs tokens, les pages de login, le serveur d'e-mails et l'API Orgkeep.",
+    "tabs": {
+      "applications": "Applications",
+      "tokens": "Tokens",
+      "login": "Login",
+      "email": "Serveur d'e-mails",
+      "api": "API Orgkeep"
+    }
+  },
   "loginClient": {
-    "title": "Client de login",
     "subtitle": "Le client par lequel les users de toutes les organisations se connectent à vos applications.",
     "loadError": "Impossible de charger le client de login",
     "details": {
@@ -883,7 +891,6 @@
     }
   },
   "smtp": {
-    "title": "Serveur d'e-mails",
     "subtitle": "Keycloak envoie les invitations, réinitialisations de mot de passe et vérifications d'email du realm par ce serveur.",
     "loadError": "Impossible de charger le serveur d'e-mails",
     "managedByConfiguration": "Défini par la configuration d'Orgkeep (ORGKEEP_SMTP_HOST / ORGKEEP_SMTP_*). Ces réglages sont appliqués à chaque démarrage, les champs ci-dessous sont donc en lecture seule. Pour les gérer ici, retirez les variables ORGKEEP_SMTP_* puis redémarrez Orgkeep : les réglages actuels sont conservés.",

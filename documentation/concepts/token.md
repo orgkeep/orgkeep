@@ -6,7 +6,9 @@ sidebar:
 ---
 
 The access tokens that Orgkeep's users and service accounts get carry what their organisation bought and what their
-teams give them. This page shows what that looks like, and how an API reads it. The examples are those of the
+teams give them. This page shows what that looks like, and how an API reads it. For a Java API, the library
+[orgkeep-token](https://github.com/orgkeep/orgkeep-token) (`org.orgkeep:orgkeep-token`) reads it for you, and what an
+API then does with it is in the [guide for integrators](../../guides/integrators/). The examples are those of the
 [demo stack](../../getting-started/), so you can reproduce them: the realm owner sees the claims that a member would
 get with **Token preview** in the dashboard (the page of a member, or of a team).
 
@@ -34,7 +36,8 @@ A few rules:
   never a bare array, so that keys can be added later without breaking the format.
 - The claims are **flat**: the name `prod.billing.search` is one claim whose name contains dots, not three nested
   objects. An API reads the quotas of a call with a single `getClaim("prod.billing.search")`, and the quotas of a whole
-  catalog by taking the claims whose name starts with `prod.`.
+  catalog by taking the claims whose name starts with `prod.` (the Java library does it with
+  `token.catalog("prod").pools("billing", "search")`, see the [guide for integrators](../../guides/integrators/)).
 - `quotas` is always an array, even with one pool (see [Quotas and pools](../quotas/)).
 - A pool has four keys, always in this order: `pool`, `quota` (the number), `limit` and `cycle`. `limit` is the rule when
   the quota is reached, and it is only written when it is `"soft"`: **a pool without `limit` is hard**. Team pools never

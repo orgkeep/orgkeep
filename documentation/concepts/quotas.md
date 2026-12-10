@@ -9,7 +9,10 @@ sidebar:
 token the **quotas** that apply to the user, and the **names of the counters** those quotas belong to. The API of the
 realm owner keeps its own counters, and enforces the quotas.
 
-This page explains what is in a token and how an API should use it. The exact JSON is in [The token](../token/).
+This page explains what is in a token and how an API should use it. The exact JSON is in [The token](../token/). For a
+Java API, the library [orgkeep-token](https://github.com/orgkeep/orgkeep-token) (`org.orgkeep:orgkeep-token`, with
+Spring Boot and Quarkus modules) reads the pools and counts calls with the strategy described below: see the
+[guide for integrators](../../guides/integrators/#count-against-the-pools).
 
 ## Pools
 
@@ -127,8 +130,11 @@ For a member of `sales`, a call to `search` on `billing` in `prod` has these two
 The API increments the counters `(acme, prod, billing, search, /)` and `(acme, prod, billing, search, /sales)`, after
 checking that the first is below 200 and the second below 50 for the day.
 
-Orgkeep does not enforce this strategy: it is the API that decides (the demo APIs only show the quotas they read, they
-do not count). "All" is the strictest and does not depend on the order of the pools, so it is the one to start with. Others are possible (only the first pool of team, or an
+Orgkeep does not enforce this strategy: it is the API that decides (the demo APIs count with this strategy, using the library: see
+the [guide for integrators](../../guides/integrators/#count-against-the-pools) and the code of
+[greetings-api-spring](https://github.com/orgkeep/orgkeep-examples/tree/main/greetings-api-spring),
+[greetings-api-vertx](https://github.com/orgkeep/orgkeep-examples/tree/main/greetings-api-vertx) and
+[greetings-api-quarkus](https://github.com/orgkeep/orgkeep-examples/tree/main/greetings-api-quarkus)). "All" is the strictest and does not depend on the order of the pools, so it is the one to start with. Others are possible (only the first pool of team, or an
 overflow from one pool of team to the next), but you then have to give the pools a deterministic order: Keycloak does
 not guarantee the order of the values, so sort the pools of the teams by name so that all the instances of your API make
 the same choice.

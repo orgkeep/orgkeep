@@ -1,9 +1,10 @@
-import { Alert, Anchor, Button, Center, Code, Group, Loader, MultiSelect, Paper, Stack, Table, TagsInput, Text, TextInput } from '@mantine/core';
+import { Alert, Anchor, Center, Loader, MultiSelect, Paper, Stack, TagsInput, Text, TextInput } from '@mantine/core';
 import { useForm } from '@mantine/form';
 import { useTranslation } from 'react-i18next';
 import { useCatalogs } from '../../api/catalogs';
 import { type LoginClient, type UpdateLoginClientRequest, useLoginClient, useUpdateLoginClient } from '../../api/loginClient';
-import CopyValue from '../../components/CopyValue';
+import CopyValueTable from '../../components/CopyValueTable';
+import FormFooter from '../../components/FormFooter';
 import { toValues } from './loginClientValues';
 
 // The login client of the realm (realm owner): what the developers of the realm owner put in their applications,
@@ -52,25 +53,7 @@ function ConnectionDetails({ client }: { client: LoginClient }) {
         <Text size="sm" c="dimmed">
           {t('loginClient.details.flow')}
         </Text>
-        <Table>
-          <Table.Tbody>
-            {rows.map((row) => (
-              <Table.Tr key={row.label}>
-                <Table.Td w={180}>
-                  <Text size="sm" c="dimmed">
-                    {row.label}
-                  </Text>
-                </Table.Td>
-                <Table.Td>
-                  <Group gap="xs" wrap="nowrap">
-                    <Code>{row.value}</Code>
-                    <CopyValue value={row.value} />
-                  </Group>
-                </Table.Td>
-              </Table.Tr>
-            ))}
-          </Table.Tbody>
-        </Table>
+        <CopyValueTable rows={rows} />
         {client.consoleUrl && (
           <Text size="sm" c="dimmed">
             {t('loginClient.details.console')}{' '}
@@ -148,21 +131,14 @@ function SettingsForm({ client }: { client: LoginClient }) {
             {...form.getInputProps('homeUrl')}
           />
 
-          {update.error && (
-            <Alert color="red" title={t('common.failed')}>
-              {update.error.message}
-            </Alert>
-          )}
-          {update.isSuccess && !form.isDirty() && <Alert color="green">{t('loginClient.settings.saved')}</Alert>}
-
-          <Group justify="flex-end">
-            <Button variant="default" onClick={form.reset} disabled={!form.isDirty()}>
-              {t('common.cancel')}
-            </Button>
-            <Button type="submit" loading={update.isPending} disabled={!form.isDirty()}>
-              {t('common.save')}
-            </Button>
-          </Group>
+          <FormFooter
+            error={update.error}
+            isSuccess={update.isSuccess}
+            isPending={update.isPending}
+            isDirty={form.isDirty()}
+            onCancel={form.reset}
+            savedMessage={t('loginClient.settings.saved')}
+          />
         </Stack>
       </form>
     </Paper>

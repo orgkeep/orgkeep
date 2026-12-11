@@ -112,6 +112,8 @@ address is required: Orgkeep refuses to start without `ORGKEEP_SMTP_FROM`.
 | `ORGKEEP_SMTP_STARTTLS` / `ORGKEEP_SMTP_SSL` | `false` | |
 | `ORGKEEP_INVITATION_LINK_LIFESPAN` | `72h` | Validity of the link of the invitation email |
 | `ORGKEEP_LOCKS_MAX_WAIT` | `2s` | How long a short write (adding or removing a member, creating an organisation) waits for a change in progress on the same organisation before answering `409`. Enabling, disabling and deleting an organisation never wait |
+| `ORGKEEP_ORGANISATIONS_OPERATIONS_CONCURRENCY` | `2` | Organisations enabled or disabled at the same time in the background (at least 1). The members of one organisation are processed one by one |
+| `ORGKEEP_ORGANISATIONS_OPERATIONS_RETRY_DELAYS` | `10s,1m,5m` | Delay before each retry of a failed enable or disable: its size is the number of retries, after which the operation is reported as failed on the organisation |
 
 ## Login security
 

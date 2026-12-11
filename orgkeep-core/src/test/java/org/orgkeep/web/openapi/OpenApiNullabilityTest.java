@@ -47,6 +47,28 @@ class OpenApiNullabilityTest {
         assertTrue(nullable("OrgMember", "suspension"));
     }
 
+    // the background operation of an organisation: absent without marker, its progress null while queued
+    @Test
+    void operationOfAnOrganisationIsNullable() {
+        assertTrue(nullable("OrgDetails", "operation"));
+        assertTrue(nullable("OrgSummary", "operation"));
+        assertTrue(nullable("OrgOperation", "done"));
+        assertTrue(nullable("OrgOperation", "total"));
+        assertTrue(nullable("OrgOperation", "failedAt"));
+        assertTrue(nullable("OrgOperation", "error"));
+        assertFalse(nullable("OrgOperation", "startedAt"));
+    }
+
+    // enabling or disabling an organisation answers 202 and no longer 200
+    @Test
+    void setEnabledAnswers202() throws Exception {
+        String json = RestAssured.get("/q/openapi?format=json").then().statusCode(200).extract().asString();
+        JsonNode responses = new ObjectMapper().readTree(json).path("paths")
+                .path("/api/admin/organisations/{org}/enabled").path("put").path("responses");
+        assertTrue(responses.has("202"), responses.toString());
+        assertFalse(responses.has("200"), responses.toString());
+    }
+
     @Test
     void fieldThatIsNeverNullStaysNonNullable() {
         assertEquals(List.of("string"), types("Product", "name"));

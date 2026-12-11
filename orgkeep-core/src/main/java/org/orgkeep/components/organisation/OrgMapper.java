@@ -3,6 +3,7 @@ package org.orgkeep.components.organisation;
 import org.orgkeep.api.model.CreateOrgRequest;
 import org.orgkeep.api.model.OrgClients;
 import org.orgkeep.api.model.OrgMember;
+import org.orgkeep.api.model.OrgOperation;
 import org.orgkeep.api.model.OrgSummary;
 import org.orgkeep.components.organisation.seats.SeatLimits;
 import org.keycloak.representations.idm.ClientRepresentation;
@@ -30,7 +31,8 @@ public interface OrgMapper {
     // the mapper only copies them, it never reads org's attributes itself)
     @Mapping(target = "emailDomains", source = "org.domains")
     OrgSummary toOrgSummary(OrganizationRepresentation org, List<OrgMember> owners, long memberCount,
-                            List<String> products, Integer maxMembers, Integer maxServiceAccounts);
+                            List<String> products, Integer maxMembers, Integer maxServiceAccounts,
+                            OrgOperation operation);
 
     // an org without domain has null domains in Keycloak: the API always answers a set, empty here
     @IterableMapping(nullValueMappingStrategy = NullValueMappingStrategy.RETURN_DEFAULT)

@@ -32,8 +32,13 @@ import org.orgkeep.repository.keycloak.KeycloakGroups;
 import org.orgkeep.repository.keycloak.KeycloakOrgs;
 import org.orgkeep.repository.keycloak.KeycloakRealms;
 import org.orgkeep.repository.keycloak.KeycloakUsers;
-import org.orgkeep.components.organisation.member.DisabledMembers;
+import org.orgkeep.api.exceptions.ResourceBusyException;
+import org.orgkeep.api.model.OrgOperation;
+import org.orgkeep.api.model.OrgOperationType;
 import org.orgkeep.components.organisation.member.MemberEligibility;
+import org.orgkeep.components.organisation.operation.OrgOperationRunner;
+import org.orgkeep.components.organisation.operation.OrgOperations;
+import org.orgkeep.components.organisation.operation.PendingOperation;
 import org.orgkeep.components.organisation.member.MemberMapper;
 import org.orgkeep.components.organisation.seats.SeatLimits;
 import org.orgkeep.components.organisation.serviceaccount.ServiceAccounts;
@@ -47,6 +52,7 @@ import org.keycloak.representations.idm.OrganizationRepresentation;
 import org.keycloak.representations.idm.RoleRepresentation;
 import org.keycloak.representations.idm.UserRepresentation;
 
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashSet;
@@ -72,6 +78,8 @@ public class OrgServiceImpl implements OrgService {
     private final OrgMapper orgMapper;
     private final MemberMapper memberMapper;
     private final ServiceAccounts serviceAccounts;
+    private final OrgOperationRunner runner;
+    private final OrgOperations operations;
 
     /**
      * Creates the Keycloak organisation, a client "org-{name}" holding the org roles,
@@ -243,7 +251,13 @@ public class OrgServiceImpl implements OrgService {
         List<String> products = AssignedProducts.of(org).stream().sorted().toList();
         long memberCount = serviceAccounts.peopleCount(realm, org.getName(), orgs.memberCount(realm, org.getId()));
         return orgMapper.toOrgSummary(org, owners, memberCount, products,
-                SeatLimits.maxMembers(org).orElse(null), SeatLimits.maxServiceAccounts(org).orElse(null));
+                SeatLimits.maxMembers(org).orElse(null), SeatLimits.maxServiceAccounts(org).orElse(null),
+                operation(realm, org));
+    }
+
+    /** From the marker already read and the progress in memory: no Keycloak call. */
+    private OrgOperation operation(String realm, OrganizationRepresentation org) {
+        return PendingOperation.toApi(org, operations.progress(realm, org.getName()));
     }
 
     private static boolean isBlank(String value) {
@@ -262,7 +276,8 @@ public class OrgServiceImpl implements OrgService {
 
         return new OrgDetails(org.getId(), org.getName(), orgMapper.toDomainNames(org.getDomains()), org.isEnabled(),
                 clientId, clientUuid, groupId, owners,
-                SeatLimits.maxMembers(org).orElse(null), SeatLimits.maxServiceAccounts(org).orElse(null));
+                SeatLimits.maxMembers(org).orElse(null), SeatLimits.maxServiceAccounts(org).orElse(null),
+                operation(realm, org));
     }
 
     /**
@@ -278,154 +293,33 @@ public class OrgServiceImpl implements OrgService {
     }
 
     /**
-     * The organisation is always marked first, its members follow. If a call fails half way, the org is disabled with
-     * some members still enabled, or enabled with some members still disabled; a new call with the same value
-     * finishes the job.
+     * Records the intent and returns: the organisation is marked with the target ("enabled") and the marker
+     * (PendingOperation) in one write, then the OrgOperationRunner converges the members in the background (see
+     * OrgStatusJob). Follow it with the "operation" of get.
      * <p>
      * A heavy operation: the organisation is locked exclusively with a single immediate try, within this instance (see
-     * ResourceLocks). A change in progress on it (another enable or disable, an add, a deletion) gives a 409 at once
-     * instead of a wait: each call reads the org and writes it back whole, two of them at the same time would
-     * overwrite each other.
+     * ResourceLocks). A change in progress on it (a running job, an add, a deletion) gives a 409 at once instead of a
+     * wait: each call reads the org and writes it back whole, two of them at the same time would overwrite each other.
+     * A queued job does not hold the lock yet: it is the marker that refuses a second call. After a failure the marker
+     * is not pending any more, and a call with either target starts a new operation.
      */
     @Override
     public OrgDetails setEnabled(String realm, String orgName, boolean enabled) {
+        // a 404 comes before a 409
+        orgs.getByName(realm, orgName);
         try (HeldLocks ignored = locks.tryAcquire(LockRequest.org(realm, orgName, LockMode.EXCLUSIVE))) {
-            if (enabled) {
-                enable(realm, orgName);
-            } else {
-                disable(realm, orgName);
+            OrganizationRepresentation org = orgs.getByName(realm, orgName);
+            if (PendingOperation.isPending(org)) {
+                throw ResourceBusyException.organisationOperation();
             }
+            // no early return: a call matching a converged org still records an operation, the job finds nothing to do
+            org.setEnabled(enabled);
+            PendingOperation.start(org, enabled ? OrgOperationType.ENABLING : OrgOperationType.DISABLING,
+                    Instant.now().getEpochSecond());
+            orgs.update(realm, org);
         }
+        runner.submit(realm, orgName);
         return get(realm, orgName);
-    }
-
-    /**
-     * Keycloak 26 lets the members of a disabled organisation log in, with their roles: they are disabled one by one.
-     * <p>
-     * The org is marked disabled <b>before</b> its members are read: a member added at the same time is either read
-     * here, or added after this read and then refused by OrgMemberServiceImpl.add, which checks the org again once the
-     * user is a member (MemberEligibility.afterJoin).
-     * <p>
-     * No early return when the org is already disabled: a call that failed half way left members enabled, the next one
-     * disables them. On a fully disabled org, the only enabled members left are the privileged ones: nothing changes.
-     */
-    private void disable(String realm, String orgName) {
-        OrganizationRepresentation org = orgs.getByName(realm, orgName);
-        if (org.isEnabled()) {
-            org.setEnabled(false);
-            orgs.update(realm, org);
-        }
-
-        // the service accounts are members of the Keycloak organisation: they come through the same loop, the same
-        // list and the same recovery as the people. One disabled by its admin is not listed and stays disabled when the
-        // org is enabled again
-        List<MemberRepresentation> toDisable = membersToDisable(realm, org);
-        List<String> ids = toDisable.stream().map(MemberRepresentation::getId).toList();
-        // recorded before they are disabled: after a failure half way, each user already disabled is listed and is
-        // enabled again with the org. A listed user not disabled yet is simply enabled again, as it was
-        addDisabledMembers(realm, orgName, ids);
-        for (MemberRepresentation member : toDisable) {
-            // a member suspended by the realm owner, already off: no write on enabled, the logout is harmless either way
-            if (Boolean.TRUE.equals(member.isEnabled())) {
-                users.setEnabled(realm, member.getId(), false);
-            }
-            // the refresh tokens stop working; an access token already issued lives until it expires
-            users.logout(realm, member.getId());
-        }
-        log.info("Organisation '{}' disabled in realm '{}' ({} member(s) and service account(s) disabled)",
-                orgName, realm, ids.size());
-    }
-
-    /**
-     * The members of the org to list and disable (its service accounts too): the enabled ones, plus those
-     * suspended by the realm owner whose organisation's choice is still "enabled" (see AccountSuspensionService;
-     * they are already disabled, only listed so a later lift restores them once the org is enabled again).
-     * Privileged members are left out (see MemberEligibility): a privileged member cannot join an org through
-     * Orgkeep, but may have been added before, in the console, or got its role afterwards, and disabling it could
-     * lock the realm owner out. A member already disabled for another reason is left out, and stays disabled when
-     * the org is enabled again.
-     */
-    private List<MemberRepresentation> membersToDisable(String realm, OrganizationRepresentation org) {
-        List<MemberRepresentation> candidates = orgs.members(realm, org.getId()).stream()
-                .filter(member -> Boolean.TRUE.equals(member.isEnabled()) || suspendedWithOrgChoiceEnabled(member))
-                .toList();
-        Set<String> privileged = eligibility.privilegedAmong(realm,
-                candidates.stream().map(MemberRepresentation::getId).toList());
-
-        List<MemberRepresentation> toDisable = new ArrayList<>();
-        for (MemberRepresentation member : candidates) {
-            if (privileged.contains(member.getId())) {
-                log.warn("User {} is privileged: left enabled with the disabled organisation '{}' in realm '{}'",
-                        member.getEmail(), org.getName(), realm);
-                continue;
-            }
-            toDisable.add(member);
-        }
-        return toDisable;
-    }
-
-    private static boolean suspendedWithOrgChoiceEnabled(MemberRepresentation member) {
-        return SuspensionAttributes.of(member)
-                .map(found -> found.orgChoice() == SuspensionAttributes.OrgChoice.ENABLED)
-                .orElse(false);
-    }
-
-    /**
-     * The org is marked enabled <b>before</b> its members are enabled again: after a failure half way, some members
-     * of an enabled org are still disabled, never the reverse (enabled members in a disabled org). The list of the
-     * disabled members is kept until they are all enabled again: the next call finishes the job, even if the org is
-     * already enabled.
-     * <p>
-     * The org is read again before the list is dropped. A disable from another instance of the core (the lock does not
-     * reach it) may have run in between: it found these members still disabled, so it did not list them again, and
-     * this call has just enabled them. Then the list is kept and the disable steps run again.
-     */
-    private void enable(String realm, String orgName) {
-        OrganizationRepresentation org = orgs.getByName(realm, orgName);
-        List<String> disabled = DisabledMembers.of(org);
-        if (org.isEnabled() && disabled.isEmpty()) {
-            return;
-        }
-        if (!org.isEnabled()) {
-            org.setEnabled(true);
-            orgs.update(realm, org);
-        }
-
-        int enabledAgain = 0;
-        for (String userId : disabled) {
-            // a user deleted in the meantime is skipped; one suspended by the realm owner is not enabled (see
-            // AccountSuspensionService): the id leaves the list like every other, as today, and a later lift
-            // enables it only if the org's choice is "enabled"
-            Optional<UserRepresentation> user = users.find(realm, userId);
-            if (user.isPresent() && SuspensionAttributes.of(user.get()).isEmpty()) {
-                users.setEnabled(realm, userId, true);
-                enabledAgain++;
-            }
-        }
-
-        OrganizationRepresentation current = orgs.getByName(realm, orgName);
-        if (!current.isEnabled()) {
-            log.warn("Organisation '{}' in realm '{}' was disabled again while it was being enabled: its members are "
-                    + "disabled again", orgName, realm);
-            disable(realm, orgName);
-            return;
-        }
-        if (DisabledMembers.remove(current, disabled)) {
-            orgs.update(realm, current);
-        }
-        log.info("Organisation '{}' enabled in realm '{}' ({} member(s) enabled again)", orgName, realm, enabledAgain);
-    }
-
-    /**
-     * Adds these users to the list kept on the org, which may already list members disabled by an earlier call.
-     * The org is read again rather than reused: the admin API replaces the whole representation, this keeps the
-     * window where another write could be overwritten short.
-     */
-    private void addDisabledMembers(String realm, String orgName, List<String> userIds) {
-        OrganizationRepresentation org = orgs.getByName(realm, orgName);
-        if (DisabledMembers.add(org, userIds)) {
-            orgs.update(realm, org);
-        }
     }
 
     /**
@@ -437,6 +331,10 @@ public class OrgServiceImpl implements OrgService {
     public void delete(String realm, String orgName) {
         try (HeldLocks ignored = locks.tryAcquire(LockRequest.org(realm, orgName, LockMode.EXCLUSIVE))) {
             OrganizationRepresentation org = orgs.getByName(realm, orgName);
+            // a pending operation would go on after the deletion; a failed one is deleted like a disabled org
+            if (PendingOperation.isPending(org)) {
+                throw ResourceBusyException.organisationOperation();
+            }
 
             // first: once the group tree is gone, the service accounts can no longer be found, and their credentials
             // (with their direct reserved roles) would stay valid. A failure half way leaves the org in place: the

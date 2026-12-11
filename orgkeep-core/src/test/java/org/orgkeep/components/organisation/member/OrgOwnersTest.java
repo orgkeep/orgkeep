@@ -2,7 +2,7 @@ package org.orgkeep.components.organisation.member;
 
 import org.orgkeep.api.OrgMemberService;
 import org.orgkeep.api.OrgOwnerService;
-import org.orgkeep.api.OrgService;
+import org.orgkeep.fixtures.SyncOrgService;
 import org.orgkeep.api.RealmProvisioner;
 import org.orgkeep.api.ServiceAccountService;
 import org.orgkeep.api.UserGroupService;
@@ -97,7 +97,7 @@ class OrgOwnersTest {
     private static final String ENABLED_URL = "/api/organisations/{org}/members/{userId}/enabled";
 
     @Inject RealmProvisioner realmProvisioner;
-    @Inject OrgService orgService;
+    @Inject SyncOrgService orgService;
     @Inject OrgMemberService memberService;
     @Inject OrgOwnerService ownerService;
     @Inject UserGroupService userGroupService;

@@ -2,7 +2,7 @@ package org.orgkeep.components.organisation.suspension;
 
 import org.orgkeep.api.AccountSuspensionService;
 import org.orgkeep.api.OrgMemberService;
-import org.orgkeep.api.OrgService;
+import org.orgkeep.fixtures.SyncOrgService;
 import org.orgkeep.api.RealmProvisioner;
 import org.orgkeep.api.ServiceAccountService;
 import org.orgkeep.api.UserGroupService;
@@ -58,7 +58,7 @@ class SuspensionLifecycleTest {
     private static final String ADMIN_ID = "alice-id";
 
     @Inject RealmProvisioner realmProvisioner;
-    @Inject OrgService orgService;
+    @Inject SyncOrgService orgService;
     @Inject OrgMemberService memberService;
     @Inject ServiceAccountService serviceAccountService;
     @Inject UserGroupService userGroupService;

@@ -2,7 +2,7 @@ package org.orgkeep.components.organisation.member;
 
 import org.orgkeep.api.CatalogService;
 import org.orgkeep.api.OrgMemberService;
-import org.orgkeep.api.OrgService;
+import org.orgkeep.fixtures.SyncOrgService;
 import org.orgkeep.api.ProductService;
 import org.orgkeep.api.RealmProvisioner;
 import org.orgkeep.api.TeamService;
@@ -105,7 +105,7 @@ class MemberStatusTest {
     @Inject ProductService productService;
     @Inject UserGroupService userGroupService;
     @Inject TeamService teamService;
-    @Inject OrgService orgService;
+    @Inject SyncOrgService orgService;
     @Inject OrgMemberService memberService;
     @InjectMock CurrentRealm currentRealm;
     // spies call the real repositories, unless a test says otherwise
@@ -405,8 +405,8 @@ class MemberStatusTest {
     void enabledOrgWithDisabledMembersStillListedRefusesBothDirections() {
         String claireId = member("claire");
         orgService.setEnabled(testRealm.name(), ORG, false);
+        // on every attempt: the job retries, then gives up and the enable is reported failed
         Mockito.doThrow(new IllegalStateException("Keycloak unavailable"))
-                .doCallRealMethod()
                 .when(users).setEnabled(anyString(), eq(claireId), eq(true));
         assertThrows(IllegalStateException.class, () -> orgService.setEnabled(testRealm.name(), ORG, true));
         assertTrue(orgService.get(testRealm.name(), ORG).enabled());

@@ -52,12 +52,15 @@ public interface OrgService {
     /**
      * Keycloak lets the members of a disabled organisation log in: disabling it also disables its enabled members
      * (and ends their sessions), except the privileged ones (a realm role of Orgkeep or a role of the realm-management
-     * client); enabling it enables again only the members
-     * it disabled. Idempotent: after a failure half way, the same call again finishes the job.
+     * client); enabling it enables again only the members it disabled.
+     * <p>
+     * Returns once the operation is recorded on the organisation, not once it is done: a background job converges the
+     * members (retried on failure, resumed after a restart). The returned details carry the target in "enabled" and the
+     * "operation" to follow with {@link #get}; it is null once the job is done.
      *
      * @throws org.orgkeep.api.exceptions.OrgNotFoundException if no organisation has this name
      * @throws org.orgkeep.api.exceptions.ResourceBusyException if a change is in progress on the organisation
-     *         (single try, no wait)
+     *         (single try, no wait), or an enable or disable is already queued or running on it
      */
     OrgDetails setEnabled(String realm, String orgName, boolean enabled);
 

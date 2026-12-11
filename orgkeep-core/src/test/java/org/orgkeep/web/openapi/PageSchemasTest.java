@@ -29,7 +29,7 @@ class PageSchemasTest {
     @Test
     void orgSummaryPageSerialisesLikePage() {
         List<OrgSummary> items = List.of(new OrgSummary("o1", "acme", Set.of("acme.org"), true,
-            List.of(member()), 3, List.of("products/api"), 10, null));
+            List.of(member()), 3, List.of("products/api"), 10, null, null));
 
         JsonNode expected = mapper.valueToTree(new Page<>(items, 42));
         JsonNode actual = mapper.valueToTree(new PageSchemas.OrgSummaryPage(items, 42));

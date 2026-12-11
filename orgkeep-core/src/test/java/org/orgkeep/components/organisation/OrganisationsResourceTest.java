@@ -39,18 +39,27 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.Mockito;
 
+import org.orgkeep.api.model.OrgOperationError;
+import org.orgkeep.api.model.OrgOperationType;
+import org.orgkeep.components.organisation.operation.PendingOperation;
+import org.orgkeep.repository.keycloak.KeycloakOrgs;
+
 import java.util.List;
 import java.util.Set;
+import java.util.concurrent.TimeUnit;
 
 import static io.restassured.RestAssured.given;
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.contains;
+import static org.awaitility.Awaitility.await;
 import static org.hamcrest.Matchers.empty;
+import static org.hamcrest.Matchers.endsWith;
 import static org.hamcrest.Matchers.equalTo;
 import static org.hamcrest.Matchers.hasItem;
 import static org.hamcrest.Matchers.hasSize;
 import static org.hamcrest.Matchers.notNullValue;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
@@ -78,6 +87,7 @@ class OrganisationsResourceTest {
     @Inject OrgMemberService memberService;
     @Inject OrgAttributeService attributeService;
     @Inject SeatService seatService;
+    @Inject KeycloakOrgs orgs;
     @Inject CatalogService catalogService;
     @Inject ProductService productService;
     // a spy on the real bean for this test class: calls go through, and a test can check that nothing was locked
@@ -209,8 +219,9 @@ class OrganisationsResourceTest {
 
         given().contentType(ContentType.JSON).body(new UpdateOrgStatusRequest(false))
                 .when().put(BASE + "/{org}/enabled", ORG)
-                .then().statusCode(200)
+                .then().statusCode(202)
                 .body("enabled", equalTo(false));
+        awaitNoOperation();
 
         assertTrue(testRealm.resource().users().get(bossId).toRepresentation().isEnabled());
         assertFalse(testRealm.resource().users().get(paulId).toRepresentation().isEnabled());
@@ -524,9 +535,12 @@ class OrganisationsResourceTest {
 
         given().contentType(ContentType.JSON).body(new UpdateOrgStatusRequest(false))
                 .when().put(BASE + "/{org}/enabled", ORG)
-                .then().statusCode(200)
+                .then().statusCode(202)
+                .header("Location", endsWith(BASE + "/" + ORG))
                 .body("name", equalTo(ORG))
-                .body("enabled", equalTo(false));
+                .body("enabled", equalTo(false))
+                .body("operation.type", equalTo("DISABLING"));
+        awaitNoOperation();
         given().when().get(BASE + "/{org}", ORG)
                 .then().statusCode(200)
                 .body("enabled", equalTo(false));
@@ -538,6 +552,47 @@ class OrganisationsResourceTest {
         given().contentType(ContentType.JSON).body(new UpdateOrgStatusRequest(false))
                 .when().put(BASE + "/{org}/enabled", "unknown-org")
                 .then().statusCode(404);
+    }
+
+    // no token: refused before the service, no lock taken, no marker written
+    @Test
+    void setEnabledWithoutATokenReturns401AndWritesNothing() {
+        orgService.create(testRealm.name(), request());
+
+        given().contentType(ContentType.JSON).body(new UpdateOrgStatusRequest(false))
+                .when().put(BASE + "/{org}/enabled", ORG)
+                .then().statusCode(401);
+
+        assertTrue(orgService.get(testRealm.name(), ORG).enabled());
+        assertNull(orgService.get(testRealm.name(), ORG).operation());
+    }
+
+    // an org admin sees and starts nothing on /api/admin, whatever the org (their own included)
+    @Test
+    @TestSecurity(user = "alice", roles = "org-" + ORG + ":org-admin")
+    void anOrgAdminCannotSeeOrStartAnOperation() {
+        given().when().get(BASE + "/{org}", ORG).then().statusCode(403);
+        given().when().get(BASE + "/{org}", "other-org").then().statusCode(403);
+        given().when().get(BASE).then().statusCode(403);
+        given().contentType(ContentType.JSON).body(new UpdateOrgStatusRequest(false))
+                .when().put(BASE + "/{org}/enabled", "other-org")
+                .then().statusCode(403);
+    }
+
+    // the marker attributes carry a "-": never an integrator attribute, never listed to an org admin
+    @Test
+    @TestSecurity(user = "alice", roles = "org-" + ORG + ":org-admin")
+    void theMarkerIsNeverListedAmongTheAttributes() {
+        orgService.create(testRealm.name(), request());
+        var representation = orgs.getByName(testRealm.name(), ORG);
+        PendingOperation.start(representation, OrgOperationType.DISABLING, 1_000);
+        PendingOperation.fail(representation, OrgOperationError.KEYCLOAK_ERROR, 2_000);
+        orgs.update(testRealm.name(), representation);
+
+        given().when().get("/api/organisations/{org}/attributes", ORG)
+                .then().statusCode(200)
+                .body("key", org.hamcrest.Matchers.not(org.hamcrest.Matchers.hasItem(
+                        org.hamcrest.Matchers.startsWith("pending-operation"))));
     }
 
     // an org admin cannot re-enable their own org: the realm owner decides
@@ -566,6 +621,7 @@ class OrganisationsResourceTest {
     @Test
     @TestSecurity(user = "owner", roles = "realm-owner")
     void changesAreRefusedWith409WhileAChangeIsInProgress() {
+        create();
         try (HeldLocks held = locks.tryAcquire(LockRequest.org(testRealm.name(), ORG, LockMode.EXCLUSIVE))) {
             given().contentType(ContentType.JSON).body(new UpdateOrgStatusRequest(false))
                     .when().put(BASE + "/{org}/enabled", ORG)
@@ -613,6 +669,12 @@ class OrganisationsResourceTest {
         }
         assertTrue(testRealm.resource().users().searchByEmail("paul@elsewhere.test", true).isEmpty(),
                 "no user was created for the refused add");
+    }
+
+    /** The org is deleted after each test: a job still running would make that deletion a 409. */
+    private void awaitNoOperation() {
+        await().atMost(2, TimeUnit.MINUTES).pollInterval(50, TimeUnit.MILLISECONDS)
+                .until(() -> orgService.get(testRealm.name(), ORG).operation() == null);
     }
 
     private String create() {

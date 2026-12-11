@@ -1,7 +1,7 @@
 package org.orgkeep.components.organisation.serviceaccount;
 
 import org.orgkeep.api.OrgMemberService;
-import org.orgkeep.api.OrgService;
+import org.orgkeep.fixtures.SyncOrgService;
 import org.orgkeep.api.ServiceAccountService;
 import org.orgkeep.api.exceptions.OrgNotFoundException;
 import org.orgkeep.api.model.AddMemberRequest;
@@ -42,7 +42,7 @@ class ServiceAccountSeatsTest {
     private static final String BASE = "/api/organisations/{org}/service-accounts";
     private static final String SEATS_BASE = "/api/organisations/{org}/seats";
 
-    @Inject OrgService orgService;
+    @Inject SyncOrgService orgService;
     @Inject ServiceAccountService serviceAccountService;
     @InjectMock CurrentRealm currentRealm;
 

@@ -16,6 +16,7 @@ import java.util.Set;
  *                           owner yet, or no org client (created outside of Orgkeep)
  * @param maxMembers         maximum number of members, null = no limit (see SeatService for the current counts)
  * @param maxServiceAccounts maximum number of service accounts, null = no limit
+ * @param operation          the enable or disable in progress (or stopped on a failure), null when there is none
  */
 public record OrgDetails(
     String id,
@@ -27,4 +28,5 @@ public record OrgDetails(
     String groupId,
     List<OrgMember> owners,
     @Schema(nullable = true) Integer maxMembers,
-    @Schema(nullable = true) Integer maxServiceAccounts){ }
+    @Schema(nullable = true) Integer maxServiceAccounts,
+    @Schema(nullable = true) OrgOperation operation){ }

@@ -2,7 +2,7 @@ package org.orgkeep.components.organisation.suspension;
 
 import org.orgkeep.api.AccountSuspensionService;
 import org.orgkeep.api.OrgMemberService;
-import org.orgkeep.api.OrgService;
+import org.orgkeep.fixtures.SyncOrgService;
 import org.orgkeep.api.RealmProvisioner;
 import org.orgkeep.api.ServiceAccountService;
 import org.orgkeep.api.exceptions.MemberNotFoundException;
@@ -68,7 +68,7 @@ class AccountSuspensionServiceTest {
     private static final String REALM_OWNER_ID = "boss-id";
 
     @Inject RealmProvisioner realmProvisioner;
-    @Inject OrgService orgService;
+    @Inject SyncOrgService orgService;
     @Inject OrgMemberService memberService;
     @Inject ServiceAccountService serviceAccountService;
     @Inject AccountSuspensionService suspensionService;

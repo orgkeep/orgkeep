@@ -10,6 +10,7 @@ on:
 
 permissions:
   contents: read
+  id-token: write # the OIDC token for SonarQube Cloud
 
 # A new push to a pull request cancels the build still running for the previous one
 concurrency:
@@ -61,25 +62,50 @@ jobs:
       # the module's own pom directly, with no reactor involved, which is also SonarSource's documented way to
       # analyze each module of a Maven monorepo as its own project. The install above already built and tested
       # every module, so classes and the JaCoCo report are already on disk.
-      # SONAR_TOKEN is only in scope for these three steps (not the build step above), and only set at all on pushes
-      # to main and on pull_request runs that have the repo's secrets: Dependabot PRs and PRs from forks don't get
-      # it, so the step is skipped there instead of failing the required "build" check on a 401/403.
+      # SonarQube Cloud trusts the GitHub OIDC token of the job (no stored secret). A short-lived token is fetched
+      # right before each analysis (one auth step per project, since the repo is bound to several) and given to that
+      # step only, not to the build step above. Fork and Dependabot pull requests get no OIDC token, so all six
+      # steps are skipped there instead of failing the required "build" check.
+      - name: Get a SonarQube Cloud token for orgkeep-core
+        id: auth-core
+        if: github.event_name == 'push' || (github.event.pull_request.head.repo.full_name == github.repository && github.actor != 'dependabot[bot]')
+        uses: SonarSource/sonarqube-auth-action@b372e2c2930aadfcc4f4399446da1e12772709ad # v1.2.0
+        with:
+          project-key: orgkeep-core
+          export-env: false
+
       - name: Analyze orgkeep-core with SonarQube Cloud
-        if: env.SONAR_TOKEN != ''
+        if: github.event_name == 'push' || (github.event.pull_request.head.repo.full_name == github.repository && github.actor != 'dependabot[bot]')
         env:
-          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+          SONAR_TOKEN: ${{ steps.auth-core.outputs.sonar-token }}
         run: mvn -B -f orgkeep-core/pom.xml sonar:sonar
 
+      - name: Get a SonarQube Cloud token for orgkeep-dashboard
+        id: auth-dashboard
+        if: github.event_name == 'push' || (github.event.pull_request.head.repo.full_name == github.repository && github.actor != 'dependabot[bot]')
+        uses: SonarSource/sonarqube-auth-action@b372e2c2930aadfcc4f4399446da1e12772709ad # v1.2.0
+        with:
+          project-key: orgkeep-dashboard
+          export-env: false
+
       - name: Analyze orgkeep-dashboard with SonarQube Cloud
-        if: env.SONAR_TOKEN != ''
+        if: github.event_name == 'push' || (github.event.pull_request.head.repo.full_name == github.repository && github.actor != 'dependabot[bot]')
         env:
-          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+          SONAR_TOKEN: ${{ steps.auth-dashboard.outputs.sonar-token }}
         run: mvn -B -f orgkeep-dashboard/pom.xml sonar:sonar
 
+      - name: Get a SonarQube Cloud token for orgkeep-theme
+        id: auth-theme
+        if: github.event_name == 'push' || (github.event.pull_request.head.repo.full_name == github.repository && github.actor != 'dependabot[bot]')
+        uses: SonarSource/sonarqube-auth-action@b372e2c2930aadfcc4f4399446da1e12772709ad # v1.2.0
+        with:
+          project-key: orgkeep-theme
+          export-env: false
+
       - name: Analyze orgkeep-theme with SonarQube Cloud
-        if: env.SONAR_TOKEN != ''
+        if: github.event_name == 'push' || (github.event.pull_request.head.repo.full_name == github.repository && github.actor != 'dependabot[bot]')
         env:
-          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+          SONAR_TOKEN: ${{ steps.auth-theme.outputs.sonar-token }}
         run: mvn -B -f orgkeep-theme/pom.xml sonar:sonar
 
       # help:evaluate silently prints an error message and exits 0 when the expression does not resolve: checked

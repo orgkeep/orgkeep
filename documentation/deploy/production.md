@@ -195,7 +195,9 @@ grow the cookies further).
 
 No Helm chart, and no manifests shipped with the project: Orgkeep does not support several instances behind a load
 balancer yet (bootstrap is a single in-process sequence, and the resource locks it and the rest of the API take are
-in-memory, not distributed). Keep `replicas: 1`.
+in-memory, not distributed; the same goes for the background jobs that enable or disable an organisation, which a
+restart resumes from a marker kept on the organisation). Keep `replicas: 1` and `strategy: Recreate`, so that a new
+instance never starts while the old one is still running such a job.
 
 ```yaml
 apiVersion: apps/v1

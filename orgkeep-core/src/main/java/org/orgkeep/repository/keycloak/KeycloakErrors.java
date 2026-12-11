@@ -43,7 +43,7 @@ final class KeycloakErrors {
 
     static void requireSuccess(Response response, String action) {
         if (response.getStatusInfo().getFamily() != Response.Status.Family.SUCCESSFUL) {
-            throw new IllegalStateException("%s failed with status %d: %s"
+            throw new KeycloakCallFailedException("%s failed with status %d: %s"
                     .formatted(action, response.getStatus(), response.readEntity(String.class)));
         }
     }

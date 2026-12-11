@@ -1,7 +1,7 @@
 package org.orgkeep.components.organisation;
 
 import org.orgkeep.api.OrgMemberService;
-import org.orgkeep.api.OrgService;
+import org.orgkeep.fixtures.SyncOrgService;
 import org.orgkeep.api.RealmProvisioner;
 import org.orgkeep.api.exceptions.OperationNotAllowedException;
 import org.orgkeep.api.exceptions.OrgAlreadyExistsException;
@@ -33,6 +33,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.TestInstance;
 import org.keycloak.representations.idm.ClientRepresentation;
 import org.keycloak.representations.idm.CredentialRepresentation;
+import org.keycloak.representations.idm.OrganizationRepresentation;
 import org.keycloak.representations.idm.UserRepresentation;
 import org.mockito.Mockito;
 
@@ -82,7 +83,7 @@ class OrgStatusTest {
     private static final String PASSWORD = "password";
 
     @Inject RealmProvisioner realmProvisioner;
-    @Inject OrgService orgService;
+    @Inject SyncOrgService orgService;
     @Inject OrgMemberService memberService;
     // Mockito spies on the real repositories, for this test class only: they call Keycloak as usual, and a test can
     // run something just before or after one call, or make it fail once, to replay a precise interleaving
@@ -337,8 +338,14 @@ class OrgStatusTest {
     @Test
     void memberListedByTheDisableIsDisabledByTheAdd() {
         installLocksOfAnotherInstance();
-        Mockito.doThrow(new IllegalStateException("Keycloak unavailable"))
-                .doCallRealMethod()
+        // the job (a pool thread) never gets to disable anyone, whatever the number of attempts: it gives up, with
+        // Emma listed and still enabled. The add runs on the thread of the test
+        Mockito.doAnswer(invocation -> {
+                    if (Thread.currentThread().getName().startsWith("orgkeep-org-operation-")) {
+                        throw new IllegalStateException("Keycloak unavailable");
+                    }
+                    return invocation.callRealMethod();
+                })
                 .when(users).setEnabled(anyString(), anyString(), eq(false));
         Mockito.doAnswer(invocation -> {
                     Object added = invocation.callRealMethod();
@@ -611,6 +618,7 @@ class OrgStatusTest {
     // Like above, a disable from another instance, replayed on the same thread
     @Test
     void ownerDisabledWithANewOrgIsEnabledAgainBeforeTheRollback() {
+        installLocksOfAnotherInstance();
         Mockito.doAnswer(invocation -> {
                     Object added = invocation.callRealMethod();
                     orgService.setEnabled(testRealm.name(), "beta", false);
@@ -627,16 +635,18 @@ class OrgStatusTest {
         assertTrue(user(olgaId).isEnabled());
     }
 
-    // An enable and a disable that overlap. The lock only covers one instance of the core: here the disable runs from
-    // inside the enable, on the same thread, which the reentrant lock lets through, like a disable coming from another
-    // instance. Interleaving: the enable marks the org enabled; the disable marks it disabled and finds Paul still
-    // disabled, so lists nothing new; then the enable enables Paul. Before dropping the list, the enable reads the org
-    // again, sees it disabled, and runs the disable steps again: Paul ends disabled and still listed
+    // An enable and a disable that overlap. The lock only covers one instance of the core: here the disable is what
+    // another instance would have written, done from inside the enable job (the spy marks the org disabled just before
+    // the job enables Paul). Interleaving: the enable marks the org enabled; the disable marks it disabled and finds
+    // Paul still disabled, so lists nothing new; then the enable enables Paul. Before dropping the list, the enable
+    // reads the org again, sees it disabled, and runs the disable steps again: Paul ends disabled and still listed
     @Test
     void disableRunningDuringAnEnableDisablesTheMembersAgain() {
         orgService.setEnabled(testRealm.name(), ORG, false);
         Mockito.doAnswer(invocation -> {
-                    orgService.setEnabled(testRealm.name(), ORG, false);
+                    OrganizationRepresentation org = orgs.getByName(testRealm.name(), ORG);
+                    org.setEnabled(false);
+                    orgs.update(testRealm.name(), org);
                     return invocation.callRealMethod();
                 })
                 .doCallRealMethod()
@@ -730,6 +740,7 @@ class OrgStatusTest {
     // The "disable entirely before the owner joins" order of the lock, replayed on the same thread
     @Test
     void ownerJoiningANewOrgOnceItIsDisabledFailsTheCreation() {
+        installLocksOfAnotherInstance();
         Mockito.doAnswer(invocation -> {
                     orgService.setEnabled(testRealm.name(), "beta", false);
                     return invocation.callRealMethod();
@@ -743,19 +754,20 @@ class OrgStatusTest {
         assertTrue(orgs.findByName(testRealm.name(), "beta").isEmpty());
     }
 
-    // Keycloak fails while the members are being disabled (the spy throws for Claire once): the org is already
-    // disabled, Claire is not. Calling again finishes the job instead of returning early because the org is disabled,
-    // and every member disabled by the two calls is enabled again with the org
+    // Keycloak fails while the members are being disabled (the spy throws for Claire on every attempt, until the job
+    // gives up): the org is already disabled, Claire is not. Calling again finishes the job instead of returning early
+    // because the org is disabled, and every member disabled by the two calls is enabled again with the org
     @Test
     void disablingAgainFinishesAHalfDoneDisable() {
         String claireId = member("claire");
         Mockito.doThrow(new IllegalStateException("Keycloak unavailable"))
-                .doCallRealMethod()
                 .when(users).setEnabled(anyString(), eq(claireId), eq(false));
 
         assertThrows(IllegalStateException.class, () -> orgService.setEnabled(testRealm.name(), ORG, false));
         assertFalse(orgService.get(testRealm.name(), ORG).enabled(), "the org is marked disabled first");
         assertTrue(user(claireId).isEnabled());
+
+        Mockito.doCallRealMethod().when(users).setEnabled(anyString(), eq(claireId), eq(false));
 
         orgService.setEnabled(testRealm.name(), ORG, false);
         assertFalse(user(claireId).isEnabled());
@@ -773,12 +785,13 @@ class OrgStatusTest {
         String claireId = member("claire");
         orgService.setEnabled(testRealm.name(), ORG, false);
         Mockito.doThrow(new IllegalStateException("Keycloak unavailable"))
-                .doCallRealMethod()
                 .when(users).setEnabled(anyString(), eq(claireId), eq(true));
 
         assertThrows(IllegalStateException.class, () -> orgService.setEnabled(testRealm.name(), ORG, true));
         assertTrue(orgService.get(testRealm.name(), ORG).enabled(), "the org is marked enabled first");
         assertFalse(user(claireId).isEnabled());
+
+        Mockito.doCallRealMethod().when(users).setEnabled(anyString(), eq(claireId), eq(true));
 
         orgService.setEnabled(testRealm.name(), ORG, true);
         assertTrue(user(claireId).isEnabled());

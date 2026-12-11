@@ -15,6 +15,7 @@ import java.util.Set;
  * @param products    products assigned to the org, as "catalog/product" (groups under /{org}/catalogs), sorted
  * @param maxMembers  maximum number of members, null = no limit; memberCount is the "used" of this limit
  * @param maxServiceAccounts maximum number of service accounts, null = no limit
+ * @param operation  the enable or disable in progress (or stopped on a failure), null when there is none
  */
 public record OrgSummary(
     String id,
@@ -25,4 +26,5 @@ public record OrgSummary(
     long memberCount,
     List<String> products,
     @Schema(nullable = true) Integer maxMembers,
-    @Schema(nullable = true) Integer maxServiceAccounts){ }
+    @Schema(nullable = true) Integer maxServiceAccounts,
+    @Schema(nullable = true) OrgOperation operation){ }

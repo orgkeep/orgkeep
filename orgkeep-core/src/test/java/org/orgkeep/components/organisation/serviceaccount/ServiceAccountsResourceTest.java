@@ -13,7 +13,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.TestInstance;
 import org.mockito.Mockito;
 import org.orgkeep.api.CatalogService;
-import org.orgkeep.api.OrgService;
+import org.orgkeep.fixtures.SyncOrgService;
 import org.orgkeep.api.ProductService;
 import org.orgkeep.api.ServiceAccountService;
 import org.orgkeep.api.ServiceAccountSettingsService;
@@ -52,7 +52,7 @@ class ServiceAccountsResourceTest {
     private static final String ONE = BASE + "/{sa}";
     private static final String ADMIN = "org-acme:org-admin";
 
-    @Inject OrgService orgService;
+    @Inject SyncOrgService orgService;
     @Inject CatalogService catalogService;
     @Inject ProductService productService;
     @Inject ServiceAccountService serviceAccountService;

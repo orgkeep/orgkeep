@@ -17,6 +17,11 @@ public class ResourceBusyException extends RuntimeException {
         super(message);
     }
 
+    /** An enable or disable of the organisation is queued or running: no other change of its status, no deletion. */
+    public static ResourceBusyException organisationOperation() {
+        return new ResourceBusyException("The organisation is being enabled or disabled, try again later");
+    }
+
     /** For a loop of the realm owner that stops on a busy organisation: the same call finishes the job. */
     public static ResourceBusyException inOrganisation(String org) {
         return new ResourceBusyException("A change is in progress on organisation '%s', repeat the call".formatted(org));

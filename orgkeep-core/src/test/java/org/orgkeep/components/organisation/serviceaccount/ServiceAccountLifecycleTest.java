@@ -12,7 +12,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.TestInstance;
 import org.mockito.Mockito;
 import org.orgkeep.api.OrgMemberService;
-import org.orgkeep.api.OrgService;
+import org.orgkeep.fixtures.SyncOrgService;
 import org.orgkeep.api.ServiceAccountService;
 import org.orgkeep.api.exceptions.OperationNotAllowedException;
 import org.orgkeep.api.exceptions.OrgNotFoundException;
@@ -53,7 +53,7 @@ import static org.mockito.ArgumentMatchers.anyString;
 class ServiceAccountLifecycleTest {
     private static final String ORG = "acme";
 
-    @Inject OrgService orgService;
+    @Inject SyncOrgService orgService;
     @Inject OrgMemberService memberService;
     @Inject ServiceAccountService serviceAccountService;
     @Inject org.orgkeep.api.UserGroupService userGroupService;

@@ -14,7 +14,7 @@ import org.keycloak.representations.idm.RealmRepresentation;
 import org.mockito.InOrder;
 import org.mockito.Mockito;
 import org.orgkeep.api.CatalogService;
-import org.orgkeep.api.OrgService;
+import org.orgkeep.fixtures.SyncOrgService;
 import org.orgkeep.api.ProductService;
 import org.orgkeep.api.ServiceAccountService;
 import org.orgkeep.api.ServiceAccountSettingsService;
@@ -70,7 +70,7 @@ class ServiceAccountSettingsServiceTest {
     private static final String ORG = "acme";
     private static final Set<String> BASE_SCOPES = Set.of("basic", "roles", "service_account", "organization", "prod");
 
-    @Inject OrgService orgService;
+    @Inject SyncOrgService orgService;
     @Inject CatalogService catalogService;
     @Inject ProductService productService;
     @Inject ServiceAccountService serviceAccountService;

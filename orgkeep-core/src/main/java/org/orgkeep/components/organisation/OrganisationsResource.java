@@ -22,6 +22,8 @@ import jakarta.ws.rs.PUT;
 import jakarta.ws.rs.Path;
 import jakarta.ws.rs.PathParam;
 import jakarta.ws.rs.QueryParam;
+import jakarta.ws.rs.core.Context;
+import jakarta.ws.rs.core.UriInfo;
 import lombok.RequiredArgsConstructor;
 import org.orgkeep.web.openapi.PageSchemas;
 import org.eclipse.microprofile.openapi.annotations.media.Schema;
@@ -31,7 +33,9 @@ import org.eclipse.microprofile.openapi.annotations.responses.APIResponse;
 import org.eclipse.microprofile.openapi.annotations.responses.APIResponseSchema;
 import org.eclipse.microprofile.openapi.annotations.tags.Tag;
 import org.jboss.resteasy.reactive.ResponseStatus;
+import org.jboss.resteasy.reactive.RestResponse;
 
+import java.net.URI;
 import java.util.List;
 
 /**
@@ -93,17 +97,26 @@ public class OrganisationsResource {
     @PUT
     @Path("/{org}/enabled")
     @Operation(summary = "Enable or disable an organisation",
-            description = "Disabling also disables its enabled members and ends their sessions: they can no longer "
-                    + "log in (an access token already issued lives until it expires). A privileged member (a realm "
-                    + "role realm-owner, realm-admin or realm-user, or any role of the realm-management client) is "
-                    + "never disabled. Enabling enables again only "
-                    + "the members it disabled. Members cannot be added while it is disabled. Idempotent: after a "
-                    + "failure half way, the same call again finishes the job.")
-    @APIResponseSchema(value = OrgDetails.class, responseCode = "200", responseDescription = "The organisation")
+            description = "Records the operation and answers 202 at once: it runs in the background, follow "
+                    + "'operation' on GET organisation (it becomes null when done). The organisation's 'enabled' is "
+                    + "already the target. Disabling also disables its enabled members and ends their sessions: they "
+                    + "can no longer log in (an access token already issued lives until it expires). A privileged "
+                    + "member (a realm role realm-owner, realm-admin or realm-user, or any role of the "
+                    + "realm-management client) is never disabled. Enabling enables again only the members it "
+                    + "disabled. Members cannot be added while it is disabled. After a failure (operation.failed), "
+                    + "a call with either target starts a new operation.")
+    @APIResponse(responseCode = "202", description = "The operation is recorded, with a Location header to the "
+            + "organisation",
+            content = @Content(mediaType = "application/json", schema = @Schema(implementation = OrgDetails.class)))
     @APIResponse(responseCode = "404", description = "Unknown organisation")
-    @APIResponse(responseCode = "409", description = "A change is in progress on the organisation, try again later")
-    public OrgDetails setEnabled(@PathParam("org") @Slug String org, @Valid @NotNull UpdateOrgStatusRequest request){
-        return orgService.setEnabled(currentRealm.name(), org, request.enabled());
+    @APIResponse(responseCode = "409", description = "A change is in progress on the organisation, or it is "
+            + "already being enabled or disabled: try again later")
+    public RestResponse<OrgDetails> setEnabled(@PathParam("org") @Slug String org,
+                                               @Valid @NotNull UpdateOrgStatusRequest request,
+                                               @Context UriInfo uriInfo){
+        OrgDetails details = orgService.setEnabled(currentRealm.name(), org, request.enabled());
+        URI location = uriInfo.getBaseUriBuilder().path(OrganisationsResource.class).path(org).build();
+        return RestResponse.ResponseBuilder.create(RestResponse.Status.ACCEPTED, details).location(location).build();
     }
 
     // void return type: Quarkus REST answers 204 No Content

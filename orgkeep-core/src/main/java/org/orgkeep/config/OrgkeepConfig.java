@@ -4,6 +4,7 @@ import io.smallrye.config.ConfigMapping;
 import io.smallrye.config.WithDefault;
 
 import java.time.Duration;
+import java.util.List;
 import java.util.Optional;
 
 @ConfigMapping(prefix = "orgkeep")
@@ -42,6 +43,8 @@ public interface OrgkeepConfig {
     Invitation invitation();
 
     Locks locks();
+
+    Organisations organisations();
 
     enum Mode { ON_PREM, SAAS }
 
@@ -161,6 +164,21 @@ public interface OrgkeepConfig {
          */
         @WithDefault("2s")
         Duration maxWait();
+    }
+
+    interface Organisations {
+        Operations operations();
+
+        /** Enabling and disabling an organisation runs in the background (see OrgOperationRunner). */
+        interface Operations {
+            /** Organisations converged in parallel, all organisations together (at least 1). The members of one organisation are processed one by one. */
+            @WithDefault("2")
+            int concurrency();
+
+            /** Delay before each retry of a failed attempt: its size is the number of retries, then the operation is recorded as failed. */
+            @WithDefault("10s,1m,5m")
+            List<Duration> retryDelays();
+        }
     }
 
     interface SwaggerUi {

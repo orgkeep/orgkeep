@@ -11,6 +11,8 @@
 
     <properties>
         <skipITs>true</skipITs>
+        <!-- JUnit tags left out of the default test run: the slow tests run with -Dtest.excludedGroups=none -->
+        <test.excludedGroups>slow</test.excludedGroups>
 
         <mapstruct.version>1.6.3</mapstruct.version>
         <jandex.version>3.6.0</jandex.version>
@@ -212,6 +214,7 @@
                 <artifactId>maven-surefire-plugin</artifactId>
                 <configuration>
                     <argLine>@{argLine}</argLine>
+                    <excludedGroups>${test.excludedGroups}</excludedGroups>
                 </configuration>
             </plugin>
             <plugin>

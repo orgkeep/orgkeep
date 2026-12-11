@@ -69,7 +69,10 @@
     "productCount_other": "{{count}} produits",
     "status": {
       "active": "Active",
-      "disabled": "Désactivée"
+      "disabled": "Désactivée",
+      "disabling": "Désactivation…",
+      "enabling": "Activation…",
+      "stopped": "Interrompue"
     },
     "attributeFilter": {
       "keyLabel": "Filtrer par clé d'attribut",
@@ -105,6 +108,15 @@
     }
   },
   "orgDetail": {
+    "operation": {
+      "progress": "{{done}} / {{total}} membres",
+      "queued": "En attente de démarrage…",
+      "disablingStopped": "Désactivation interrompue",
+      "enablingStopped": "Activation interrompue",
+      "errorCode": "Erreur : {{error}}",
+      "stoppedHint": "Certains membres sont peut-être déjà traités. Réessayez pour continuer.",
+      "retry": "Réessayer"
+    },
     "breadcrumb": "Organisations",
     "loadError": "Impossible de charger l'organisation {{org}}",
     "domains": "Domaines :",

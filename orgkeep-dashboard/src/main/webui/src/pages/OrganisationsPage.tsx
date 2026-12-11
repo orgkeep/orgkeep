@@ -21,6 +21,7 @@ import { Link, useNavigate, useSearchParams } from 'react-router';
 import { useAccountLookup } from '../api/accounts';
 import { PAGE_SIZE, useOrganisations } from '../api/organisations';
 import { productKey, productOptions, splitProductKey, useProducts } from '../api/products';
+import OrgOperationBadge from '../components/OrgOperationBadge';
 import CreateOrganisationModal from './CreateOrganisationModal';
 import { personName } from './personName';
 
@@ -266,7 +267,9 @@ export default function OrganisationsPage() {
                   <Table.Td>
                     <Badge color={org.enabled ? 'green' : 'gray'} variant="light">
                       {org.enabled ? t('organisations.status.active') : t('organisations.status.disabled')}
-                    </Badge>
+                    </Badge>{' '}
+                    {/* a background job in progress (or stopped) on this org */}
+                    <OrgOperationBadge operation={org.operation} />
                   </Table.Td>
                 </Table.Tr>
               ))}

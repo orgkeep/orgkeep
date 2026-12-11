@@ -14,7 +14,8 @@ interface Change {
 
 // The second factor required by an organisation: the switch of the org admin ("required") and, for the realm
 // owner only, the one that imposes it ("enforced"). Only presentation: the core decides who may do what (403, 409).
-export default function TwoFactorSection({ org }: { org: string }) {
+// `locked`: a disable / enable job runs on the org, the switches are disabled (the core would answer 409).
+export default function TwoFactorSection({ org, locked = false }: { org: string; locked?: boolean }) {
   const { t } = useTranslation();
   const { data: user } = useCurrentUser();
   const { data: policy, isPending, error } = useTwoFactorPolicy(org);
@@ -64,7 +65,7 @@ export default function TwoFactorSection({ org }: { org: string }) {
               : t('twoFactor.required.description')
           }
           checked={policy.required}
-          disabled={requiredLocked}
+          disabled={requiredLocked || locked}
           onChange={(event) => setChange({ switchName: 'required', value: event.currentTarget.checked })}
         />
         {realmOwner && (
@@ -72,7 +73,7 @@ export default function TwoFactorSection({ org }: { org: string }) {
             label={t('twoFactor.enforced.label')}
             description={enforcedLocked ? t('twoFactor.enforced.lockedByAll') : t('twoFactor.enforced.description')}
             checked={policy.enforced}
-            disabled={enforcedLocked}
+            disabled={enforcedLocked || locked}
             onChange={(event) => setChange({ switchName: 'enforced', value: event.currentTarget.checked })}
           />
         )}

@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import {
   ActionIcon,
   Alert,
@@ -14,6 +15,7 @@ import {
   Modal,
   Paper,
   Pagination,
+  Progress,
   Select,
   Stack,
   Table,
@@ -29,6 +31,8 @@ import {
   type OrgDetails,
   type OrgMember,
   type OrgProduct,
+  isRunning,
+  ORGANISATIONS_KEY,
   PAGE_SIZE,
   useDeleteOrganisation,
   useGrantOwnership,
@@ -53,6 +57,7 @@ import AccountIdModal from '../components/AccountIdModal';
 import ConfirmModal from '../components/ConfirmModal';
 import TwoFactorSection from '../components/TwoFactorSection';
 import GearIcon from '../components/GearIcon';
+import OrgOperationBadge from '../components/OrgOperationBadge';
 import SuspendModal from '../components/SuspendModal';
 import SuspensionBadge from '../components/SuspensionBadge';
 import TokenPreviewModal from '../components/TokenPreviewModal';
@@ -109,6 +114,10 @@ export default function OrganisationPage() {
     );
   }
 
+  // While the org is being disabled or enabled in the background, the write actions are disabled. Display only:
+  // the core answers 409 to them anyway.
+  const locked = isRunning(details.operation);
+
   function changeTab(value: string | null) {
     // the members tab is the default: no "?tab=members" in the URL
     const next = toTab(value);
@@ -124,11 +133,13 @@ export default function OrganisationPage() {
         <Text ff="monospace">{org}</Text>
       </Breadcrumbs>
 
-      <OrgHeader details={details} />
+      <OrgHeader details={details} locked={locked} />
 
-      <SeatsSection org={org} />
+      <OrgOperationPanel details={details} />
 
-      <TwoFactorSection org={org} />
+      <SeatsSection org={org} locked={locked} />
+
+      <TwoFactorSection org={org} locked={locked} />
 
       <Tabs value={tab} onChange={changeTab}>
         <Tabs.List>
@@ -150,19 +161,19 @@ export default function OrganisationPage() {
         </Tabs.List>
 
         <Tabs.Panel value="members" pt="md">
-          <MembersTab org={org} />
+          <MembersTab org={org} locked={locked} />
         </Tabs.Panel>
         <Tabs.Panel value="products" pt="md">
-          <ProductsTab org={org} products={products.data} isPending={products.isPending} error={products.error} />
+          <ProductsTab org={org} locked={locked} products={products.data} isPending={products.isPending} error={products.error} />
         </Tabs.Panel>
         <Tabs.Panel value="teams" pt="md">
           <TeamsTab org={org} teams={teams.data} isPending={teams.isPending} error={teams.error} />
         </Tabs.Panel>
         <Tabs.Panel value="serviceAccounts" pt="md">
-          <ServiceAccountsSection org={org} realmOwner />
+          <ServiceAccountsSection org={org} realmOwner locked={locked} />
         </Tabs.Panel>
         <Tabs.Panel value="attributes" pt="md">
-          <AttributesTab org={org} attributes={attributes.data} isPending={attributes.isPending} error={attributes.error} />
+          <AttributesTab org={org} locked={locked} attributes={attributes.data} isPending={attributes.isPending} error={attributes.error} />
         </Tabs.Panel>
       </Tabs>
     </Stack>
@@ -178,12 +189,74 @@ function Count({ value }: { value: number | undefined }) {
   );
 }
 
+// The background job of the org, below the header: a progress bar while it runs, an alert with a Retry button when
+// it stopped. Nothing when the org has no job.
+function OrgOperationPanel({ details }: { details: OrgDetails }) {
+  const { t } = useTranslation();
+  // Retry = the same request again. The org's current `enabled` is the target of the stopped job.
+  const retry = useSetOrgEnabled(details.name);
+  const operation = details.operation;
+
+  if (operation === null) {
+    return null;
+  }
+
+  if (operation.failed) {
+    return (
+      <Alert
+        color="red"
+        title={t(operation.type === 'DISABLING' ? 'orgDetail.operation.disablingStopped' : 'orgDetail.operation.enablingStopped')}
+      >
+        <Stack gap="xs" align="flex-start">
+          <Text size="sm">
+            {operation.error && `${t('orgDetail.operation.errorCode', { error: operation.error })} `}
+            {t('orgDetail.operation.stoppedHint')}
+          </Text>
+          {retry.error && (
+            <Text size="sm" c="red">
+              {retry.error.message}
+            </Text>
+          )}
+          <Button color="red" size="xs" loading={retry.isPending} onClick={() => retry.mutate(details.enabled)}>
+            {t('orgDetail.operation.retry')}
+          </Button>
+        </Stack>
+      </Alert>
+    );
+  }
+
+  // total is null while the job is queued or listing the members: a full, animated bar, as "indeterminate"
+  const known = operation.done !== null && operation.total !== null && operation.total > 0;
+  const percent = known ? (operation.done! / operation.total!) * 100 : 100;
+  return (
+    <Stack gap={4} maw={500}>
+      <Progress value={percent} animated={!known} />
+      <Text size="xs" c="dimmed">
+        {known
+          ? t('orgDetail.operation.progress', { done: operation.done, total: operation.total })
+          : t('orgDetail.operation.queued')}
+      </Text>
+    </Stack>
+  );
+}
+
 // Name, status, domains, owners, org client, and the delete button
-function OrgHeader({ details }: { details: OrgDetails }) {
+function OrgHeader({ details, locked }: { details: OrgDetails; locked: boolean }) {
   const { t } = useTranslation();
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
   const deleteOrg = useDeleteOrganisation();
   const [confirmOpened, { open: openConfirm, close: closeConfirm }] = useDisclosure();
+
+  // When a job ends, the members changed status: refresh what the page shows (members, lists) once.
+  // The ref remembers whether the previous render had a running job.
+  const wasLocked = useRef(locked);
+  useEffect(() => {
+    if (wasLocked.current && !locked) {
+      void queryClient.invalidateQueries({ queryKey: [ORGANISATIONS_KEY] });
+    }
+    wasLocked.current = locked;
+  }, [locked, queryClient]);
 
   function closeDeleteConfirm() {
     deleteOrg.reset();
@@ -205,6 +278,7 @@ function OrgHeader({ details }: { details: OrgDetails }) {
           <Badge color={details.enabled ? 'green' : 'gray'} variant="light">
             {details.enabled ? t('organisations.status.active') : t('organisations.status.disabled')}
           </Badge>
+          <OrgOperationBadge operation={details.operation} />
         </Group>
         <Group gap="lg">
           <Text c="dimmed">
@@ -226,8 +300,8 @@ function OrgHeader({ details }: { details: OrgDetails }) {
       </Stack>
 
       <Group gap="sm">
-        <StatusButton details={details} />
-        <Button color="red" variant="outline" onClick={openConfirm}>
+        <StatusButton details={details} locked={locked} />
+        <Button color="red" variant="outline" disabled={locked} onClick={openConfirm}>
           {t('orgDetail.delete.button')}
         </Button>
       </Group>
@@ -247,7 +321,7 @@ function OrgHeader({ details }: { details: OrgDetails }) {
 }
 
 // Disable (members can no longer log in) or enable again, both behind a confirmation
-function StatusButton({ details }: { details: OrgDetails }) {
+function StatusButton({ details, locked }: { details: OrgDetails; locked: boolean }) {
   const { t } = useTranslation();
   const setEnabled = useSetOrgEnabled(details.name);
   const [opened, { open, close }] = useDisclosure();
@@ -261,7 +335,7 @@ function StatusButton({ details }: { details: OrgDetails }) {
 
   return (
     <>
-      <Button color={details.enabled ? 'orange' : 'green'} variant="outline" onClick={open}>
+      <Button color={details.enabled ? 'orange' : 'green'} variant="outline" disabled={locked} onClick={open}>
         {t(`orgDetail.status.${action}.button`)}
       </Button>
       <ConfirmModal
@@ -285,7 +359,7 @@ function seatsValue(seats: { used: number; max: number | null }): string | numbe
 }
 
 // Used and available seats of the organisation, with the realm owner's edit form (empty field = no limit)
-function SeatsSection({ org }: { org: string }) {
+function SeatsSection({ org, locked }: { org: string; locked: boolean }) {
   const { t } = useTranslation();
   const { data: seats, isPending, error } = useSeats(org);
   const [editOpened, { open: openEdit, close: closeEdit }] = useDisclosure();
@@ -319,7 +393,7 @@ function SeatsSection({ org }: { org: string }) {
             </Text>
           </Text>
         </Group>
-        <Button variant="subtle" size="xs" onClick={openEdit}>
+        <Button variant="subtle" size="xs" disabled={locked} onClick={openEdit}>
           {t('common.edit')}
         </Button>
       </Group>
@@ -401,6 +475,8 @@ function TeamsTab({ org, teams, isPending, error }: TeamsTabProps) {
 
 interface MembersTabProps {
   org: string;
+  // a disable / enable job is running: the member actions are disabled
+  locked: boolean;
 }
 
 // What the confirmation modal below is about: making a member owner, or taking ownership away from one
@@ -408,7 +484,7 @@ type OwnershipAction = { kind: 'makeOwner' | 'removeOwnership'; member: OrgMembe
 
 // The org admins add and remove members on their own page (OrgMembersPage): here, search, paging, ownership
 // (realm owner only: make owner, remove ownership, transfer ownership) and a preview of the token of a member
-function MembersTab({ org }: MembersTabProps) {
+function MembersTab({ org, locked }: MembersTabProps) {
   const { t } = useTranslation();
   const [search, setSearch] = useState('');
   const [debouncedSearch] = useDebouncedValue(search.trim(), 300);
@@ -591,7 +667,7 @@ function MembersTab({ org }: MembersTabProps) {
                       <Menu position="bottom-end">
                         <Menu.Target>
                           {/* an icon alone: aria-label gives screen readers the word the icon replaces */}
-                          <ActionIcon variant="subtle" aria-label={t('orgDetail.members.actions')}>
+                          <ActionIcon variant="subtle" disabled={locked} aria-label={t('orgDetail.members.actions')}>
                             <GearIcon />
                           </ActionIcon>
                         </Menu.Target>
@@ -870,12 +946,14 @@ function SoftBadge() {
 
 interface ProductsTabProps {
   org: string;
+  // a disable / enable job is running: assigning, editing and removing are disabled
+  locked: boolean;
   products: OrgProduct[] | undefined;
   isPending: boolean;
   error: Error | null;
 }
 
-function ProductsTab({ org, products, isPending, error }: ProductsTabProps) {
+function ProductsTab({ org, locked, products, isPending, error }: ProductsTabProps) {
   const { t, i18n } = useTranslation();
   // the products of the catalogs give the display names, and the products that can be assigned
   const { data: catalogProducts } = useProducts();
@@ -921,7 +999,7 @@ function ProductsTab({ org, products, isPending, error }: ProductsTabProps) {
     <Stack>
       <Group justify="space-between">
         <Text c="dimmed">{t('orgDetail.products.subtitle')}</Text>
-        <Button onClick={() => setAssignTarget('new')}>{t('orgDetail.products.assign')}</Button>
+        <Button disabled={locked} onClick={() => setAssignTarget('new')}>{t('orgDetail.products.assign')}</Button>
       </Group>
 
       {assigned.length === 0 ? (
@@ -963,10 +1041,10 @@ function ProductsTab({ org, products, isPending, error }: ProductsTabProps) {
                   </Table.Td>
                   <Table.Td>
                     <Group gap="xs" justify="flex-end" wrap="nowrap">
-                      <Button variant="subtle" size="xs" onClick={() => setAssignTarget(product)}>
+                      <Button variant="subtle" size="xs" disabled={locked} onClick={() => setAssignTarget(product)}>
                         {t('orgDetail.products.edit')}
                       </Button>
-                      <Button variant="subtle" size="xs" color="red" onClick={() => setRemoveTarget(product)}>
+                      <Button variant="subtle" size="xs" color="red" disabled={locked} onClick={() => setRemoveTarget(product)}>
                         {t('orgDetail.products.remove')}
                       </Button>
                     </Group>
@@ -1008,13 +1086,15 @@ interface AttributesTabProps {
   org: string;
   // undefined while loading
   attributes: OrgAttribute[] | undefined;
+  // a disable / enable job is running: adding, editing and removing are disabled
+  locked: boolean;
   isPending: boolean;
   error: Error | null;
 }
 
 // The integrator attributes of the organisation (realm owner only): free key/value pairs, an "in token" badge
 // telling which ones are exposed realm-wide (set in Configuration, Tokens tab). Add and edit share AttributeModal.
-function AttributesTab({ org, attributes, isPending, error }: AttributesTabProps) {
+function AttributesTab({ org, locked, attributes, isPending, error }: AttributesTabProps) {
   const { t } = useTranslation();
   const remove = useDeleteOrgAttribute(org);
   // what the modal is open for: null = closed, 'new' = adding, an attribute = editing its value
@@ -1051,7 +1131,7 @@ function AttributesTab({ org, attributes, isPending, error }: AttributesTabProps
         <Text c="dimmed" size="sm">
           {t('orgDetail.attributes.hint')}
         </Text>
-        <Button onClick={() => setEditTarget('new')}>{t('orgDetail.attributes.add')}</Button>
+        <Button disabled={locked} onClick={() => setEditTarget('new')}>{t('orgDetail.attributes.add')}</Button>
       </Group>
 
       {list.length === 0 ? (
@@ -1081,10 +1161,10 @@ function AttributesTab({ org, attributes, isPending, error }: AttributesTabProps
                   </Table.Td>
                   <Table.Td>
                     <Group gap="xs" justify="flex-end" wrap="nowrap">
-                      <Button variant="subtle" size="xs" onClick={() => setEditTarget(attribute)}>
+                      <Button variant="subtle" size="xs" disabled={locked} onClick={() => setEditTarget(attribute)}>
                         {t('common.edit')}
                       </Button>
-                      <Button variant="subtle" size="xs" color="red" onClick={() => setRemoveTarget(attribute)}>
+                      <Button variant="subtle" size="xs" color="red" disabled={locked} onClick={() => setRemoveTarget(attribute)}>
                         {t('common.remove')}
                       </Button>
                     </Group>

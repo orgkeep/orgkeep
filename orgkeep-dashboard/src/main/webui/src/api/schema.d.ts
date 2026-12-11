@@ -2479,7 +2479,7 @@ export interface paths {
         get?: never;
         /**
          * Enable or disable an organisation
-         * @description Disabling also disables its enabled members and ends their sessions: they can no longer log in (an access token already issued lives until it expires). A privileged member (a realm role realm-owner, realm-admin or realm-user, or any role of the realm-management client) is never disabled. Enabling enables again only the members it disabled. Members cannot be added while it is disabled. Idempotent: after a failure half way, the same call again finishes the job.
+         * @description Records the operation and answers 202 at once: it runs in the background, follow 'operation' on GET organisation (it becomes null when done). The organisation's 'enabled' is already the target. Disabling also disables its enabled members and ends their sessions: they can no longer log in (an access token already issued lives until it expires). A privileged member (a realm role realm-owner, realm-admin or realm-user, or any role of the realm-management client) is never disabled. Enabling enables again only the members it disabled. Members cannot be added while it is disabled. After a failure (operation.failed), a call with either target starts a new operation.
          */
         put: {
             parameters: {
@@ -2496,8 +2496,8 @@ export interface paths {
                 };
             };
             responses: {
-                /** @description The organisation */
-                200: {
+                /** @description The operation is recorded, with a Location header to the organisation */
+                202: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -2533,7 +2533,7 @@ export interface paths {
                     };
                     content?: never;
                 };
-                /** @description A change is in progress on the organisation, try again later */
+                /** @description A change is in progress on the organisation, or it is already being enabled or disabled: try again later */
                 409: {
                     headers: {
                         [name: string]: unknown;
@@ -6225,6 +6225,7 @@ export interface components {
             maxMembers: number | null;
             /** Format: int32 */
             maxServiceAccounts: number | null;
+            operation: components["schemas"]["OrgOperation"] | null;
         };
         OrgMember: {
             id: string;
@@ -6244,6 +6245,23 @@ export interface components {
             /** Format: int64 */
             total: number;
         };
+        OrgOperation: {
+            type: components["schemas"]["OrgOperationType"];
+            /** Format: int64 */
+            startedAt: number;
+            /** Format: int32 */
+            done: number | null;
+            /** Format: int32 */
+            total: number | null;
+            failed: boolean;
+            /** Format: int64 */
+            failedAt: number | null;
+            error: components["schemas"]["OrgOperationError"] | null;
+        };
+        /** @enum {string} */
+        OrgOperationError: "KEYCLOAK_ERROR" | "UNEXPECTED";
+        /** @enum {string} */
+        OrgOperationType: "DISABLING" | "ENABLING";
         OrgProduct: {
             catalog: string;
             product: string;
@@ -6275,6 +6293,7 @@ export interface components {
             maxMembers: number | null;
             /** Format: int32 */
             maxServiceAccounts: number | null;
+            operation: components["schemas"]["OrgOperation"] | null;
         };
         OrgSummaryPage: {
             items: components["schemas"]["OrgSummary"][];

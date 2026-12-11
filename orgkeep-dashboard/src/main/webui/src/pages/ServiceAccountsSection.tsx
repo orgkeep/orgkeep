@@ -25,6 +25,8 @@ interface ServiceAccountsSectionProps {
   org: string;
   // true for the realm owner (the Service accounts tab of /organisations/:org): the team links go to its own routes
   realmOwner?: boolean;
+  // a disable / enable job is running on the org: the write actions are disabled (the core answers 409)
+  locked?: boolean;
 }
 
 // What a confirmation is about: a service account and the action to run on it
@@ -33,7 +35,7 @@ type Action = { kind: 'rotate' | 'disable' | 'enable' | 'delete'; account: Servi
 // The service accounts of an org: list, create, edit, rotate the secret, disable / enable, delete.
 // Shared by the page of the org admins and the tab of the realm owner: the core enforces who may do what,
 // this component only shows the screens.
-export default function ServiceAccountsSection({ org, realmOwner = false }: ServiceAccountsSectionProps) {
+export default function ServiceAccountsSection({ org, realmOwner = false, locked = false }: ServiceAccountsSectionProps) {
   const { t } = useTranslation();
   const { data: accounts, isPending, error } = useServiceAccounts(org);
   const { data: seats } = useSeats(org);
@@ -146,7 +148,7 @@ export default function ServiceAccountsSection({ org, realmOwner = false }: Serv
         >
           {/* the form needs the catalogs of the org: not before they are loaded */}
           <span>
-            <Button onClick={() => setFormTarget('new')} disabled={!catalogs.data || full}>
+            <Button onClick={() => setFormTarget('new')} disabled={!catalogs.data || full || locked}>
               {t('serviceAccounts.create')}
             </Button>
           </span>
@@ -221,7 +223,7 @@ export default function ServiceAccountsSection({ org, realmOwner = false }: Serv
                       <Menu position="bottom-end">
                         <Menu.Target>
                           {/* an icon alone: aria-label gives screen readers the word the icon replaces */}
-                          <ActionIcon variant="subtle" aria-label={t('serviceAccounts.actions')}>
+                          <ActionIcon variant="subtle" disabled={locked} aria-label={t('serviceAccounts.actions')}>
                             <GearIcon />
                           </ActionIcon>
                         </Menu.Target>

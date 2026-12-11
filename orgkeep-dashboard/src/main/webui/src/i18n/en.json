@@ -69,7 +69,10 @@
     "productCount_other": "{{count}} products",
     "status": {
       "active": "Active",
-      "disabled": "Disabled"
+      "disabled": "Disabled",
+      "disabling": "Disabling…",
+      "enabling": "Enabling…",
+      "stopped": "Stopped"
     },
     "attributeFilter": {
       "keyLabel": "Filter by attribute key",
@@ -105,6 +108,15 @@
     }
   },
   "orgDetail": {
+    "operation": {
+      "progress": "{{done}} / {{total}} members",
+      "queued": "Waiting to start…",
+      "disablingStopped": "Disabling stopped",
+      "enablingStopped": "Enabling stopped",
+      "errorCode": "Error: {{error}}",
+      "stoppedHint": "Some members may already be handled. Retry to continue.",
+      "retry": "Retry"
+    },
     "breadcrumb": "Organisations",
     "loadError": "Could not load the organisation {{org}}",
     "domains": "Domains:",

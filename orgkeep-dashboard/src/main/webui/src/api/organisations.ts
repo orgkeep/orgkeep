@@ -92,6 +92,9 @@ export function useOrganisations(filters: OrganisationFilters, page: number) {
     // a short delay between a change here (a mutation invalidates the list) and someone else's: not worth a
     // refetch on every focus of the window in between
     staleTime: 30_000,
+    // refetch every 5 s while at least one row has a running job, so its badge goes away when it ends
+    refetchInterval: (query) =>
+      query.state.data?.items.some((org) => isRunning(org.operation)) ? LIST_POLL_MS : false,
   });
 }
 
@@ -125,6 +128,19 @@ export function useCreateOrganisation() {
 // ---- Detail page of one organisation ----
 
 export type OrgDetails = Schemas['OrgDetails'];
+
+// The background job of an org that is being disabled or enabled (null on the org when there is none): type
+// DISABLING | ENABLING, done / total members handled (null while queued or listing), failed + error when it stopped
+export type OrgOperation = Schemas['OrgOperation'];
+
+// Running = there is a job and it did not stop. A failed job stays on the org until a new enable / disable request.
+export function isRunning(operation: OrgOperation | null | undefined): boolean {
+  return operation != null && !operation.failed;
+}
+
+// Polling delays while a job runs: the detail page is watched closely, the list less so
+const DETAIL_POLL_MS = 2000;
+const LIST_POLL_MS = 5000;
 
 // Values of the OrgRole enum of the core, as Jackson writes them
 export type OrgRole = Schemas['OrgRole'];
@@ -173,6 +189,8 @@ export function useOrganisation(org: string) {
   return useQuery({
     queryKey: [ORGANISATIONS_KEY, 'detail', org],
     queryFn: () => getJson<OrgDetails>(orgUrl(org)),
+    // refetch every 2 s while a job runs; false = stop polling (the function is called after each fetch)
+    refetchInterval: (query) => (isRunning(query.state.data?.operation) ? DETAIL_POLL_MS : false),
   });
 }
 
@@ -426,13 +444,19 @@ export function useDeleteOrganisation() {
   });
 }
 
-// Disabling also disables the members of the org (they can no longer log in), enabling enables them again
+// Disabling also disables the members of the org (they can no longer log in), enabling enables them again.
+// The core answers 202 with the org and its new job: the members are handled in the background. Sending the
+// current value of `enabled` again is the retry of a stopped job.
 export function useSetOrgEnabled(org: string) {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (enabled: boolean) => putJson<OrgDetails>(`${orgUrl(org)}/enabled`, { enabled }),
-    // the org (list and detail) and its members, whose status changed
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: [ORGANISATIONS_KEY] }),
+    onSuccess: (details) => {
+      // the response is the org with its job: show it at once, polling takes over from there
+      queryClient.setQueryData([ORGANISATIONS_KEY, 'detail', org], details);
+      // the list and the members of the org
+      return queryClient.invalidateQueries({ queryKey: [ORGANISATIONS_KEY] });
+    },
   });
 }
 

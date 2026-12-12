@@ -26,6 +26,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
+import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -134,7 +135,7 @@ class LoginPasswordPolicyTest {
                 new CreateRealmRequest(realmName, "owner@acme.test", "a-strong-pass"));
         CredentialRepresentation strong = passwordCredential("another-strong-pass");
 
-        keycloak.realm(realmName).users().get(response.ownerId()).resetPassword(strong);
+        assertDoesNotThrow(() -> keycloak.realm(realmName).users().get(response.ownerId()).resetPassword(strong));
     }
 
     // a password stored before the policy existed still logs in: the policy is only enforced when a credential is

@@ -87,14 +87,16 @@ public class MemberEligibility {
         }
         Set<String> privileged = new HashSet<>();
         // looked up at the first user without a realm role, then reused
-        Optional<String> realmManagementUuid = null;
+        boolean lookedUp = false;
+        Optional<String> realmManagementUuid = Optional.empty();
         for (String userId : userIds) {
             if (hasPrivilegedRealmRole(realm, userId)) {
                 privileged.add(userId);
                 continue;
             }
-            if (realmManagementUuid == null) {
+            if (!lookedUp) {
                 realmManagementUuid = realmManagementUuid(realm);
+                lookedUp = true;
             }
             if (hasRealmManagementRole(realm, userId, realmManagementUuid)) {
                 privileged.add(userId);

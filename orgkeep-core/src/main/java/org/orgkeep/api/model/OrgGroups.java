@@ -22,10 +22,10 @@ import java.util.regex.Pattern;
 public final class OrgGroups {
     public static final String USER_GROUPS = "user-groups";
     public static final String SERVICE_ACCOUNTS = "service-accounts";
-    public static final String CATALOGS = "catalogs";
-    public static final String OWNERS = "owners";
-    public static final String ADMIN = "admin";
-    public static final String USERS = "users";
+    public static final String CATALOGS_GROUP = "catalogs";
+    public static final String OWNERS_GROUP = "owners";
+    public static final String ADMIN_GROUP = "admin";
+    public static final String USERS_GROUP = "users";
 
     /** Attributes of an assignment group of a simple product: the quota of the org and its cycle (see {@link QuotaCycle}). */
     public static final String QUOTA_ATTRIBUTE = "quota";
@@ -56,7 +56,7 @@ public final class OrgGroups {
     }
 
     public static String catalogs(String orgName) {
-        return root(orgName) + "/" + CATALOGS;
+        return root(orgName) + "/" + CATALOGS_GROUP;
     }
 
     /**
@@ -65,7 +65,7 @@ public final class OrgGroups {
      * (KeycloakModelUtils.resolveAttribute walks up the group tree from a user's groups, not from a role).
      */
     public static String owners(String orgName) {
-        return root(orgName) + "/" + OWNERS;
+        return root(orgName) + "/" + OWNERS_GROUP;
     }
 
     public static String catalog(String orgName, String catalog) {
@@ -118,11 +118,11 @@ public final class OrgGroups {
     }
 
     public static String users(String orgName) {
-        return userGroup(orgName, USERS);
+        return userGroup(orgName, USERS_GROUP);
     }
 
     public static String admin(String orgName) {
-        return userGroup(orgName, ADMIN);
+        return userGroup(orgName, ADMIN_GROUP);
     }
 
     public static String userGroup(String orgName, String groupName) {
@@ -151,6 +151,6 @@ public final class OrgGroups {
 
     /** The user groups created with the organisation: they hold the org roles and cannot be deleted. */
     public static boolean isPredefined(String groupName) {
-        return ADMIN.equals(groupName) || USERS.equals(groupName);
+        return ADMIN_GROUP.equals(groupName) || USERS_GROUP.equals(groupName);
     }
 }

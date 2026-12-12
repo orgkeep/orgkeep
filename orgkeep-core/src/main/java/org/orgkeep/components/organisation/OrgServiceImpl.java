@@ -413,13 +413,13 @@ public class OrgServiceImpl implements OrgService {
         String rootId = groups.createTopLevel(realm, orgName);
         String userGroupsId = groups.createChild(realm, OrgGroups.userGroups(orgName), rootId, OrgGroups.USER_GROUPS);
         groups.createChild(realm, OrgGroups.serviceAccounts(orgName), rootId, OrgGroups.SERVICE_ACCOUNTS);
-        groups.createChild(realm, OrgGroups.catalogs(orgName), rootId, OrgGroups.CATALOGS);
+        groups.createChild(realm, OrgGroups.catalogs(orgName), rootId, OrgGroups.CATALOGS_GROUP);
         // no role, no attribute: an owner holds org-owner directly and joins no subgroup of /{org}, so it needs
         // this group to get the org's integrator attributes in its token (see OrgGroups.owners)
-        groups.createChild(realm, OrgGroups.owners(orgName), rootId, OrgGroups.OWNERS);
+        groups.createChild(realm, OrgGroups.owners(orgName), rootId, OrgGroups.OWNERS_GROUP);
 
-        String adminId = groups.createChild(realm, OrgGroups.admin(orgName), userGroupsId, OrgGroups.ADMIN);
-        String usersId = groups.createChild(realm, OrgGroups.users(orgName), userGroupsId, OrgGroups.USERS);
+        String adminId = groups.createChild(realm, OrgGroups.admin(orgName), userGroupsId, OrgGroups.ADMIN_GROUP);
+        String usersId = groups.createChild(realm, OrgGroups.users(orgName), userGroupsId, OrgGroups.USERS_GROUP);
         clients.grantToGroup(realm, clientUuid, adminId, OrgRole.ORG_ADMIN.getRoleName());
         clients.grantToGroup(realm, clientUuid, usersId, OrgRole.ORG_USER.getRoleName());
         return rootId;

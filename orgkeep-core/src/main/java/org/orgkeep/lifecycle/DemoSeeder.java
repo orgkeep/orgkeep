@@ -130,7 +130,7 @@ public class DemoSeeder {
             productService.create(realm, Catalogs.DEFAULT, new CreateProductRequest(BILLING, "Billing API", "Invoices"));
         }
         productService.assign(realm, ORG, Catalogs.DEFAULT, BILLING, new AssignProductRequest(1000L, QuotaCycle.MONTHLY));
-        teamService.grantProduct(realm, ORG, OrgGroups.USERS, Catalogs.DEFAULT, BILLING, GrantProductRequest.allFeatures());
+        teamService.grantProduct(realm, ORG, OrgGroups.USERS_GROUP, Catalogs.DEFAULT, BILLING, GrantProductRequest.allFeatures());
     }
 
     /**

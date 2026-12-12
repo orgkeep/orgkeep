@@ -1,5 +1,6 @@
 package org.orgkeep.components.organisation.member.invitation;
 
+import org.orgkeep.fixtures.HtmlLinks;
 import org.orgkeep.api.LoginClientService;
 import org.orgkeep.api.OrgMemberService;
 import org.orgkeep.api.OrgService;
@@ -34,6 +35,7 @@ import java.time.Duration;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ArrayBlockingQueue;
@@ -411,11 +413,9 @@ class InvitationMailerTest {
                 .get(MAILPIT_API + "/message/" + messageId)
                 .then().statusCode(200)
                 .extract().path("HTML");
-        Matcher link = Pattern.compile("href=\"([^\"]*login-actions/action-token[^\"]*)\"").matcher(html);
-        if (!link.find()) {
-            throw new IllegalStateException("No invitation link found in the email to " + address);
-        }
-        return link.group(1).replace("&amp;", "&");
+        return HtmlLinks.firstHrefContaining(html, "login-actions/action-token")
+                .orElseThrow(() -> new IllegalStateException("No invitation link found in the email to " + address))
+                .replace("&amp;", "&");
     }
 
     /**
@@ -440,9 +440,9 @@ class InvitationMailerTest {
 
         // Keycloak shows a "click here to proceed" confirmation first (against email scanners prefetching the
         // link): the session cookie set by that GET makes the very same link start the required action for real
-        Matcher proceed = Pattern.compile("href=\"([^\"]*login-actions/action-token[^\"]*)\"").matcher(page);
-        if (proceed.find()) {
-            response = given().cookies(cookies).get(proceed.group(1).replace("&amp;", "&"));
+        Optional<String> proceed = HtmlLinks.firstHrefContaining(page, "login-actions/action-token");
+        if (proceed.isPresent()) {
+            response = given().cookies(cookies).get(proceed.get().replace("&amp;", "&"));
             response.then().statusCode(200);
             cookies.putAll(response.getCookies());
             page = response.asString();

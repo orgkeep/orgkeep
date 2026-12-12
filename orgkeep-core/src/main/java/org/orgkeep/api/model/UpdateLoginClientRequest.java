@@ -63,10 +63,14 @@ public record UpdateLoginClientRequest(
     private static final String BLANK = "\\s\\p{Cc}\\p{Z}";
 
     /** Scheme and host (and port): https anywhere, http on the local machine only. */
-    public static final String ORIGIN = "(https://[^/?#@*" + BLANK + ":]+|http://(localhost|127\\.0\\.0\\.1))(:\\d{1,5})?";
+    public static final String ORIGIN = "(https://[^/?#@*" + BLANK + ":]++|http://(localhost|127\\.0\\.0\\.1))(:\\d{1,5}+)?+";
 
-    /** An origin, then an optional path without wildcard, or a path ending with "/*". */
-    static final String REDIRECT_URI = ORIGIN + "((/[^*" + BLANK + "]*)?|/([^*" + BLANK + "]*/)?\\*)";
+    /**
+     * An origin, then an optional path without wildcard, or a path ending with "/*". Written as a path, then a
+     * wildcard allowed only if the path so far ends with "/" (lookbehind): no alternatives overlapping on the same
+     * characters, so no backtracking.
+     */
+    static final String REDIRECT_URI = ORIGIN + "(?:/[^*" + BLANK + "]*+(?:(?<=/)\\*)?)?+";
     static final String REDIRECT_URI_MESSAGE =
             "https URL (http on localhost only), a wildcard is only allowed as the last path segment (/*)";
 
@@ -80,14 +84,14 @@ public record UpdateLoginClientRequest(
      * ending with a label character (no trailing dot). The lookahead stops at the first character outside
      * [a-z0-9.-], so it never goes past the ':' that follows the scheme.
      */
-    static final String PRIVATE_USE_SCHEME = "[a-z][a-z0-9-]*(?![a-z0-9.-]*\\.\\.)\\.[a-z0-9.-]*[a-z0-9-]";
+    static final String PRIVATE_USE_SCHEME = "[a-z][a-z0-9-]*+(?![a-z0-9.-]*\\.\\.)\\.[a-z0-9.-]*+(?<=[a-z0-9-])";
 
     /** A path without wildcard, or ending with "/*". No user info ("@") nor fragment ("#"). */
-    static final String PRIVATE_USE_PATH = "(/(?!/)[^*@#" + BLANK + "]*|/(?!/)([^*@#" + BLANK + "]*/)?\\*)";
+    static final String PRIVATE_USE_PATH = "(?:/(?!/)[^*@#" + BLANK + "]*+(?:(?<=/)\\*)?)";
 
     /** "com.example.app:/callback" or "com.example.app://callback/...": a scheme, then ":/" or "://". */
     static final String PRIVATE_USE_REDIRECT_URI =
-            PRIVATE_USE_SCHEME + ":(//[^/?#@*" + BLANK + "]+" + PRIVATE_USE_PATH + "?|" + PRIVATE_USE_PATH + ")";
+            PRIVATE_USE_SCHEME + ":(?://[^/?#@*" + BLANK + "]++" + PRIVATE_USE_PATH + "?+|" + PRIVATE_USE_PATH + ")";
 
     /** The redirect URIs of the login client: a web redirect URI, or one of a native app. */
     static final String LOGIN_REDIRECT_URI = "(" + REDIRECT_URI + ")|(" + PRIVATE_USE_REDIRECT_URI + ")";
@@ -100,7 +104,7 @@ public record UpdateLoginClientRequest(
     static final String WEB_ORIGIN_MESSAGE = "https origin without path (http on localhost only), or +";
 
     /** Empty (removes the home URL), or an origin followed by an optional path, without wildcard, query or fragment. */
-    static final String HOME_URL = "|" + ORIGIN + "(/[^*?#" + BLANK + "]*)?";
+    static final String HOME_URL = "|" + ORIGIN + "(?:/[^*?#" + BLANK + "]*+)?+";
     static final String HOME_URL_MESSAGE =
             "empty string, or https URL (http on localhost only), without wildcard, query or fragment";
 }

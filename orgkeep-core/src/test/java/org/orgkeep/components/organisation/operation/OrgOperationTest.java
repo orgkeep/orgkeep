@@ -19,6 +19,7 @@ import org.orgkeep.api.model.AddMemberRequest;
 import org.orgkeep.api.model.CreateOrgRequest;
 import org.orgkeep.api.model.OrgDetails;
 import org.orgkeep.api.model.OrgOperation;
+import org.orgkeep.api.model.OrgStatus;
 import org.orgkeep.api.model.OrgOperationError;
 import org.orgkeep.api.model.OrgOperationType;
 import org.orgkeep.api.model.OrgSummary;
@@ -131,6 +132,12 @@ class OrgOperationTest {
         assertEquals(1, operation.done());
         assertEquals(3, operation.total());
         assertFalse(operation.failed());
+        // org admins read the same operation on the status
+        OrgStatus status = orgService.status(realm(), org);
+        assertFalse(status.enabled());
+        assertEquals(OrgOperationType.DISABLING, status.operation().type());
+        assertEquals(1, status.operation().done());
+        assertEquals(3, status.operation().total());
         // the job holds ORG X for the whole attempt: the generic 409 for the same or the opposite target and the deletion
         assertThrowsExactly(ResourceBusyException.class, () -> orgService.setEnabled(realm(), org, false));
         assertThrowsExactly(ResourceBusyException.class, () -> orgService.setEnabled(realm(), org, true));
@@ -169,6 +176,10 @@ class OrgOperationTest {
         assertEquals(OrgOperationType.DISABLING, queued.type());
         assertNull(queued.done());
         assertNull(queued.total());
+        OrgStatus queuedStatus = orgService.status(realm(), third);
+        assertEquals(OrgOperationType.DISABLING, queuedStatus.operation().type());
+        assertNull(queuedStatus.operation().done());
+        assertNull(queuedStatus.operation().total());
         // no lock yet: it is the marker that refuses the call, with its own message
         ResourceBusyException busy = assertThrowsExactly(ResourceBusyException.class,
                 () -> orgService.setEnabled(realm(), third, true));
@@ -193,6 +204,9 @@ class OrgOperationTest {
         OrgOperation failed = awaitFailed(org);
         assertEquals(OrgOperationError.KEYCLOAK_ERROR, failed.error());
         assertTrue(failed.failedAt() > 0);
+        OrgStatus failedStatus = orgService.status(realm(), org);
+        assertTrue(failedStatus.operation().failed());
+        assertEquals(OrgOperationError.KEYCLOAK_ERROR, failedStatus.operation().error());
         assertFalse(operations.isRegistered(realm(), org));
         assertTrue(markerKeys(org).contains(PendingOperation.FAILED_AT));
 

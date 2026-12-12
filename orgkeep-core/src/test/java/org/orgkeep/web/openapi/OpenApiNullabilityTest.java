@@ -57,6 +57,8 @@ class OpenApiNullabilityTest {
         assertTrue(nullable("OrgOperation", "failedAt"));
         assertTrue(nullable("OrgOperation", "error"));
         assertFalse(nullable("OrgOperation", "startedAt"));
+        assertTrue(nullable("OrgStatus", "operation"));
+        assertFalse(nullable("OrgStatus", "enabled"));
     }
 
     // enabling or disabling an organisation answers 202 and no longer 200

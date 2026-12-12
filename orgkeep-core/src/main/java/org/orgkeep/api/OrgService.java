@@ -3,6 +3,7 @@ package org.orgkeep.api;
 import org.orgkeep.api.model.CreateOrgRequest;
 import org.orgkeep.api.model.CreateOrgResponse;
 import org.orgkeep.api.model.OrgDetails;
+import org.orgkeep.api.model.OrgStatus;
 import org.orgkeep.api.model.OrgSummary;
 import org.orgkeep.api.model.Page;
 
@@ -48,6 +49,14 @@ public interface OrgService {
 
     /** @throws org.orgkeep.api.exceptions.OrgNotFoundException if no organisation has this name */
     OrgDetails get(String realm, String orgName);
+
+    /**
+     * The state of an organisation for its own admins: "enabled" (the target once an operation is recorded) and the
+     * "operation", as on {@link #get}, without the rest of the details. A read: no lock.
+     *
+     * @throws org.orgkeep.api.exceptions.OrgNotFoundException if no organisation has this name
+     */
+    OrgStatus status(String realm, String orgName);
 
     /**
      * Keycloak lets the members of a disabled organisation log in: disabling it also disables its enabled members

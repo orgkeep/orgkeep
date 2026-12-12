@@ -38,8 +38,8 @@ public class OrgkeepApiClientResource {
 
     @PUT
     @Operation(summary = "Update the redirect URIs and web origins of the client of the API of Orgkeep",
-            description = "Replaces the three lists, with the rules of the login client: https URLs only (http on "
-                    + "localhost only), and a wildcard only as the last path segment (https://app.example.com/*).")
+            description = "Replaces the three lists, https URLs only (http on localhost only), no app "
+                    + "scheme, and a wildcard only as the last path segment (https://app.example.com/*).")
     @APIResponseSchema(value = OrgkeepApiClient.class, responseCode = "200", responseDescription = "Client updated")
     @APIResponse(responseCode = "400", description = "Invalid or unsafe URI")
     @APIResponse(responseCode = "404", description = "The realm has no such client")

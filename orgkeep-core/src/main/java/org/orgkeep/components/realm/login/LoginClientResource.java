@@ -38,8 +38,9 @@ public class LoginClientResource {
 
     @PUT
     @Operation(summary = "Update the redirect URIs, web origins and home URL",
-            description = "Replaces the three lists. Only https URLs are accepted (http on localhost only), "
-                    + "and a wildcard only as the last path segment (https://app.example.com/*). "
+            description = "Replaces the three lists. Redirect URIs: https URLs (http on localhost only), or the private-use "
+                    + "scheme of a native app in reverse domain notation (com.example.app:/callback); a wildcard only "
+                    + "as the last path segment (https://app.example.com/*). Web origins: https origins only, or +. "
                     + "defaultCatalogs, lightweightTokens and homeUrl are optional, absent they do not change "
                     + "(homeUrl: empty string removes it). "
                     + "With lightweightTokens, every API of the realm owner receives lightweight tokens at once "

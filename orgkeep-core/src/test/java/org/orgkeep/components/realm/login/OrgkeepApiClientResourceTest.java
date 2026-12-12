@@ -121,7 +121,8 @@ class OrgkeepApiClientResourceTest {
 
     // the same unsafe values as for the login client
     @ParameterizedTest
-    @ValueSource(strings = {"*", "http://app.example.com/callback", "https://app.example.com*"})
+    @ValueSource(strings = {"*", "http://app.example.com/callback", "https://app.example.com*",
+            "com.example.app:/callback", "com.example.app://callback"})   // app schemes: login client only
     @TestSecurity(user = "owner", roles = "realm-owner")
     void unsafeRedirectUriReturns400(String uri) {
         put(new UpdateOrgkeepApiClientRequest(List.of(uri), List.of(), List.of()))

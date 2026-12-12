@@ -165,10 +165,59 @@ class LoginClientResourceTest {
             "https://app.example.com/cb*",            // wildcard inside a path segment
             "https://app.example.com@evil.com/cb",    // user info hiding the real host
             "javascript:alert(1)",
-            "myapp://callback"})
+            "myapp://callback",
+            "com.example.app:callback",               // opaque form, no slash
+            "Com.Example.App:/callback",              // uppercase scheme
+            "com.example.app:*",
+            "com.example.app://user@host/cb",
+            "data:text/html,x"})
     @TestSecurity(user = "owner", roles = "realm-owner")
     void unsafeRedirectUriReturns400(String uri) {
         given().contentType(ContentType.JSON).body(new UpdateLoginClientRequest(List.of(uri), List.of(), List.of()))
+                .when().put(BASE)
+                .then().statusCode(400);
+    }
+
+    // same rule on the post logout redirect URIs (nothing covered them before)
+    @ParameterizedTest
+    @ValueSource(strings = {"javascript:alert(1)", "myapp://logout", "http://app.example.com/bye", "com.example.app:logout"})
+    @TestSecurity(user = "owner", roles = "realm-owner")
+    void unsafePostLogoutRedirectUriReturns400(String uri) {
+        given().contentType(ContentType.JSON).body(new UpdateLoginClientRequest(List.of(), List.of(uri), List.of()))
+                .when().put(BASE)
+                .then().statusCode(400);
+    }
+
+    // a native app (RFC 8252): private-use scheme in reverse domain notation, PKCE kept
+    @ParameterizedTest
+    @ValueSource(strings = {"com.example.app:/callback", "com.example.app://callback"})
+    @TestSecurity(user = "owner", roles = "realm-owner")
+    void appRedirectUriIsSet(String redirectUri) {
+        UpdateLoginClientRequest request = new UpdateLoginClientRequest(
+                List.of(redirectUri), List.of("com.example.app:/logout"), List.of());
+
+        given().contentType(ContentType.JSON).body(request)
+                .when().put(BASE)
+                .then().statusCode(200)
+                .body("redirectUris", equalTo(List.of(redirectUri)))
+                .body("postLogoutRedirectUris", equalTo(List.of("com.example.app:/logout")));
+
+        ClientRepresentation client = loginClient();
+        assertEquals(Set.of(redirectUri), Set.copyOf(client.getRedirectUris()));
+        assertEquals("com.example.app:/logout", client.getAttributes().get("post.logout.redirect.uris"));
+        assertEquals("S256", client.getAttributes().get("pkce.code.challenge.method"));
+    }
+
+    // a mobile app makes no browser call (CORS) and the home URL is a link in a browser: web only
+    @Test
+    @TestSecurity(user = "owner", roles = "realm-owner")
+    void appUriIsRefusedAsWebOriginAndHomeUrl() {
+        given().contentType(ContentType.JSON)
+                .body(new UpdateLoginClientRequest(List.of(), List.of(), List.of("com.example.app:/callback")))
+                .when().put(BASE)
+                .then().statusCode(400);
+        given().contentType(ContentType.JSON)
+                .body(new UpdateLoginClientRequest(List.of(), List.of(), List.of(), null, null, "com.example.app:/callback"))
                 .when().put(BASE)
                 .then().statusCode(400);
     }

@@ -58,6 +58,13 @@ POST {issuer}/protocol/openid-connect/token
      code_verifier=...
 ```
 
+**Mobile apps.** A native app uses the same flow with PKCE. Its redirect URI is on a private-use scheme in reverse
+domain notation, such as `com.example.app:/callback` (RFC 8252), and the authorization request is opened in the system
+browser, not in an embedded web view. The realm owner registers the URI on the login client (Configuration, Applications
+tab), like a web redirect URI. A scheme without a dot (`myapp://callback`) is refused, and so is one with an
+uppercase letter: an iOS app declares its URL scheme in lowercase. `orgkeep-api` accepts web URIs only, so it refuses
+every app scheme.
+
 Which catalogs end up in the token is explained in [Which catalogs are in the token](../../concepts/token/#which-catalogs-are-in-the-token).
 
 ### `orgkeep-api`

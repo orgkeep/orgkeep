@@ -22,6 +22,15 @@ class RealmMapperTest {
     }
 
     @Test
+    void toRealmRepresentation_enablesInternationalisationWithEnglishAndFrench() {
+        RealmRepresentation realm = mapper.toRealmRepresentation(new CreateRealmRequest("acme", "admin@acme.com", "s3cret"));
+
+        assertTrue(realm.isInternationalizationEnabled());
+        assertEquals("en", realm.getDefaultLocale());
+        assertEquals(java.util.Set.of("en", "fr"), realm.getSupportedLocales());
+    }
+
+    @Test
     void toUserRepresentation_setsUsernameEmailAndCredentials() {
         CreateRealmRequest request = new CreateRealmRequest("acme","admin@acme.com","s3cret");
         UserRepresentation user = mapper.toUserRepresentation(request, "s3cret");

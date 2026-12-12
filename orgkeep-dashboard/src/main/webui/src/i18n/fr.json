@@ -16,7 +16,8 @@
     "backendUnreachable": "Backend injoignable"
   },
   "layout": {
-    "logout": "Se déconnecter"
+    "logout": "Se déconnecter",
+    "language": "Langue"
   },
   "menu": {
     "home": "Accueil",

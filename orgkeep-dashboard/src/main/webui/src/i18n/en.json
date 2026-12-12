@@ -108,6 +108,13 @@
       "failed": "Organisation not created"
     }
   },
+  "orgOperation": {
+    "notice": {
+      "disabling": "This organisation is being disabled",
+      "enabling": "This organisation is being enabled",
+      "message": "Changes are paused until it ends. They come back on their own."
+    }
+  },
   "orgDetail": {
     "operation": {
       "progress": "{{done}} / {{total}} members",

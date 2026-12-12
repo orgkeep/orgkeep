@@ -12,13 +12,47 @@ export const resources = {
   fr: { translation: fr satisfies typeof en },
 } as const;
 
-const supportedLanguages = Object.keys(resources);
+// Must have the same keys as `resources`.
+export const supportedLanguages = ['en', 'fr'] as const;
+export type Language = (typeof supportedLanguages)[number];
+
+// Each name in its own language, on purpose not in the JSON files: a user who does not read the current language
+// must still find theirs (an exception to "no text in components").
+export const languageNames: Record<Language, string> = { en: 'English', fr: 'Français' };
+
+const STORAGE_KEY = 'orgkeep.language';
+
+function isSupported(lang: string | null): lang is Language {
+  return supportedLanguages.some((supported) => supported === lang);
+}
+
+// The language the user picked in the selector, if any. localStorage can throw when the browser disables storage:
+// then nothing is remembered. An unknown stored value is ignored (and left alone).
+export function storedLanguage(): Language | null {
+  try {
+    const stored = localStorage.getItem(STORAGE_KEY);
+    return isSupported(stored) ? stored : null;
+  } catch {
+    return null;
+  }
+}
+
+// Changes the language of the UI and remembers it in this browser (not per user). The counterpart of Spring's
+// LocaleChangeInterceptor + CookieLocaleResolver.
+export function chooseLanguage(lang: Language): void {
+  void i18n.changeLanguage(lang);
+  try {
+    localStorage.setItem(STORAGE_KEY, lang);
+  } catch {
+    // storage disabled: the choice only lasts until the page is reloaded
+  }
+}
 
 // The first language of the browser that we support, else English
 // (what Spring's AcceptHeaderLocaleResolver does with the Accept-Language header).
-function browserLanguage(): string {
+function browserLanguage(): Language {
   const preferred = navigator.languages.map((tag) => tag.split('-')[0]);
-  return preferred.find((lang) => supportedLanguages.includes(lang)) ?? 'en';
+  return preferred.find(isSupported) ?? 'en';
 }
 
 // fire-and-forget: resources are bundled and initAsync is false, so init() resolves immediately
@@ -27,7 +61,8 @@ void i18n
   .use(initReactI18next)
   .init({
     resources,
-    lng: browserLanguage(),
+    // the user's choice if there is one, else the browser's language
+    lng: storedLanguage() ?? browserLanguage(),
     fallbackLng: 'en',
     // the texts are bundled with the app: no need to load them asynchronously
     initAsync: false,

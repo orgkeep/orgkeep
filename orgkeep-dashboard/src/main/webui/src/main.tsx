@@ -9,12 +9,13 @@ import { MutationCache, QueryCache, QueryClient, QueryClientProvider } from '@ta
 import { BrowserRouter } from 'react-router';
 import { SessionExpiredError } from './api/http';
 import App from './App';
+import { loginUrl } from './auth/login';
 
 // The session expired (the backend answered 499): log in again. A full page navigation, not a fetch: the backend
 // redirects to Keycloak, which often logs the user back in at once (its own session lasts longer), then comes back.
 function onApiError(error: Error) {
   if (error instanceof SessionExpiredError) {
-    window.location.assign('/api/auth/login');
+    window.location.assign(loginUrl());
   }
 }
 

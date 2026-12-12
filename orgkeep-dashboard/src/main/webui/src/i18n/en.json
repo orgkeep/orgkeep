@@ -16,7 +16,8 @@
     "backendUnreachable": "Backend unreachable"
   },
   "layout": {
-    "logout": "Log out"
+    "logout": "Log out",
+    "language": "Language"
   },
   "menu": {
     "home": "Home",

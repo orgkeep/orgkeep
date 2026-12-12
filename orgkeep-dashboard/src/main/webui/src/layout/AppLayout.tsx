@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { Link, useLocation } from 'react-router';
 import type { CurrentUser } from '../api/currentUser';
 import { buildMenu } from './menu';
+import LanguageSelect from './LanguageSelect';
 import bannerLight from '../assets/banner-light.png';
 import bannerDark from '../assets/banner-dark.png';
 import {useServerInfo} from "../api/serverInfo";
@@ -44,7 +45,7 @@ export default function AppLayout({ user, children }: AppLayoutProps) {
     >
       <AppShell.Header>
         <Group h="100%" px="md" justify="space-between">
-          <Group>
+          <Group wrap="nowrap">
             <Burger opened={menuOpened} onClick={toggleMenu} hiddenFrom="sm" size="sm" />
             <Link to="/">
               {/* two images, one hidden by CSS according to the colour scheme: no flash, no JavaScript */}
@@ -52,8 +53,13 @@ export default function AppLayout({ user, children }: AppLayoutProps) {
               <Image src={bannerDark} alt="Orgkeep" h={44} w="auto" lightHidden />
             </Link>
           </Group>
-          <Group>
-            <Text size="sm">{user.fullName ?? user.username}</Text>
+          {/* below "sm" the header only has room for the burger, the logo and the logout button:
+              the language selector moves to the menu (see the navbar) and the user's name is hidden */}
+          <Group wrap="nowrap">
+            <Group visibleFrom="sm">
+              <LanguageSelect />
+            </Group>
+            <Text size="sm" visibleFrom="sm">{user.fullName ?? user.username}</Text>
             {/* a full page navigation: the backend ends the session, logs out of Keycloak, then comes back to / */}
             <Button component="a" href="/api/auth/logout" variant="default" size="xs">
               {t('layout.logout')}
@@ -63,6 +69,10 @@ export default function AppLayout({ user, children }: AppLayoutProps) {
       </AppShell.Header>
 
       <AppShell.Navbar p="xs">
+        {/* the small screen version of the header's selector, shown in the burger menu only */}
+        <Group hiddenFrom="sm" pb="xs">
+          <LanguageSelect />
+        </Group>
         {menu.map((section, index) => (
           <div key={section.title ?? index}>
             {section.title && (

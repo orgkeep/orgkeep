@@ -3,6 +3,7 @@ import { Alert, Center, Container, Loader } from '@mantine/core';
 import { useTranslation } from 'react-i18next';
 import { Route, Routes } from 'react-router';
 import { useCurrentUser } from './api/currentUser';
+import { loginUrl } from './auth/login';
 import { administeredOrgs, isRealmOwner } from './auth/roles';
 import AppLayout from './layout/AppLayout';
 import CatalogPage from './pages/CatalogPage';
@@ -26,7 +27,7 @@ import TeamPage from './pages/TeamPage';
 function RedirectToLogin() {
   // useEffect runs after the render: a render must not have side effects (React may render twice in dev)
   useEffect(() => {
-    window.location.assign('/api/auth/login');
+    window.location.assign(loginUrl());
   }, []);
 
   return (

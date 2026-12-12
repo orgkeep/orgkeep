@@ -806,7 +806,7 @@
       "title": "Vos applications",
       "noRedirectUri": "Aucune redirect URI pour l'instant : personne ne peut se connecter par ce client.",
       "redirectUris": "Redirect URIs",
-      "redirectUrisDescription": "Où les users reviennent après le login. https (http sur localhost seulement) ; un wildcard seulement à la fin : https://app.example.com/*. Entrée après chaque URI.",
+      "redirectUrisDescription": "Où les users reviennent après le login. https (http sur localhost seulement), ou l'URI d'une app mobile en notation de domaine inversé : com.example.app:/callback. Un wildcard seulement à la fin : https://app.example.com/*. Entrée après chaque URI.",
       "postLogoutRedirectUris": "Redirect URIs après logout",
       "postLogoutRedirectUrisDescription": "Où les users reviennent après le logout. Mêmes règles.",
       "webOrigins": "Web origins",
@@ -818,8 +818,9 @@
       "saved": "Enregistré."
     },
     "orgkeepApi": {
+      "redirectUrisDescription": "Où les users reviennent après le login. https (http sur localhost seulement) ; un wildcard seulement à la fin : https://app.example.com/*. Entrée après chaque URI.",
       "title": "Vos propres écrans d'administration (API Orgkeep)",
-      "description": "Pour construire vos propres écrans sur l'API d'Orgkeep au lieu de ce dashboard, ils se connectent avec ce client : même page de login, aucun catalogue dans ses tokens, jamais en mode léger. Réglez ici les URIs de ces écrans, avec les mêmes règles.",
+      "description": "Pour construire vos propres écrans sur l'API d'Orgkeep au lieu de ce dashboard, ils se connectent avec ce client : même page de login, aucun catalogue dans ses tokens, jamais en mode léger. Réglez ici les URIs de ces écrans, avec les mêmes règles, sauf les URIs d'app : des écrans web seulement.",
       "loadError": "Impossible de charger le client de l'API Orgkeep"
     },
     "lightweight": {

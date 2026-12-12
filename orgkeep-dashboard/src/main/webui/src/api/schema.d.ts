@@ -1487,7 +1487,7 @@ export interface paths {
         };
         /**
          * Update the redirect URIs, web origins and home URL
-         * @description Replaces the three lists. Only https URLs are accepted (http on localhost only), and a wildcard only as the last path segment (https://app.example.com/*). defaultCatalogs, lightweightTokens and homeUrl are optional, absent they do not change (homeUrl: empty string removes it). With lightweightTokens, every API of the realm owner receives lightweight tokens at once (marked "lightweight": true): each must introspect them first, with the credentials of its catalog. homeUrl becomes the client's baseUrl: the "Back to Application" link on Keycloak's last page after an invitation.
+         * @description Replaces the three lists. Redirect URIs: https URLs (http on localhost only), or the private-use scheme of a native app in reverse domain notation (com.example.app:/callback); a wildcard only as the last path segment (https://app.example.com/*). Web origins: https origins only, or +. defaultCatalogs, lightweightTokens and homeUrl are optional, absent they do not change (homeUrl: empty string removes it). With lightweightTokens, every API of the realm owner receives lightweight tokens at once (marked "lightweight": true): each must introspect them first, with the credentials of its catalog. homeUrl becomes the client's baseUrl: the "Back to Application" link on Keycloak's last page after an invitation.
          */
         put: {
             parameters: {
@@ -3709,7 +3709,7 @@ export interface paths {
         };
         /**
          * Update the redirect URIs and web origins of the client of the API of Orgkeep
-         * @description Replaces the three lists, with the rules of the login client: https URLs only (http on localhost only), and a wildcard only as the last path segment (https://app.example.com/*).
+         * @description Replaces the three lists, https URLs only (http on localhost only), no app scheme, and a wildcard only as the last path segment (https://app.example.com/*).
          */
         put: {
             parameters: {

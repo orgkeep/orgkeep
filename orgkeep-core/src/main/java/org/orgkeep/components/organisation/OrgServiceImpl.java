@@ -13,6 +13,7 @@ import org.orgkeep.api.model.OrgDetails;
 import org.orgkeep.api.model.OrgGroups;
 import org.orgkeep.api.model.OrgMember;
 import org.orgkeep.api.model.OrgRole;
+import org.orgkeep.api.model.OrgStatus;
 import org.orgkeep.api.model.OrgSummary;
 import org.orgkeep.api.model.Page;
 import org.orgkeep.api.model.CatalogRoles;
@@ -278,6 +279,13 @@ public class OrgServiceImpl implements OrgService {
                 clientId, clientUuid, groupId, owners,
                 SeatLimits.maxMembers(org).orElse(null), SeatLimits.maxServiceAccounts(org).orElse(null),
                 operation(realm, org));
+    }
+
+    @Override
+    public OrgStatus status(String realm, String orgName) {
+        // a read: no lock, one Keycloak call, like SeatServiceImpl.get
+        OrganizationRepresentation org = orgs.getByName(realm, orgName);
+        return new OrgStatus(org.isEnabled(), operation(realm, org));
     }
 
     /**

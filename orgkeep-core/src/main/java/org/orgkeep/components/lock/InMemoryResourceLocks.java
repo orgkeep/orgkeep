@@ -174,6 +174,8 @@ public class InMemoryResourceLocks implements ResourceLocks {
             last = request;
         }
 
+        // False positive: the lock is deliberately kept by the handle and released by close() of the handle
+        @SuppressWarnings("java:S2222")
         private boolean tryLock(Entry entry, LockMode mode, long deadline) {
             if (mode == LockMode.EXCLUSIVE && !entry.lock.isWriteLockedByCurrentThread()
                     && entry.lock.getReadHoldCount() > 0) {

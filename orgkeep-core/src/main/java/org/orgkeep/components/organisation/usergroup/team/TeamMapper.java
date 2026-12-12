@@ -14,6 +14,7 @@ import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.TreeMap;
 
@@ -36,7 +37,8 @@ public interface TeamMapper {
         if (!TeamGrants.LISTED_FEATURES.equals(firstValue(attributes, TeamGrants.product(catalog, product)))) {
             return null;
         }
-        return attributes.getOrDefault(TeamGrants.features(catalog, product), List.of()).stream()
+        List<String> listed = attributes == null ? null : attributes.get(TeamGrants.features(catalog, product));
+        return Optional.ofNullable(listed).orElse(List.of()).stream()
                 .distinct()
                 .sorted()
                 .toList();
@@ -78,8 +80,13 @@ public interface TeamMapper {
             if (feature == null) {
                 return;
             }
+            String rawQuota = firstValue(attributes, attribute);
+            if (rawQuota == null) {
+                // no value: ignored, like a quota that is not a number
+                return;
+            }
             try {
-                long quota = Long.parseLong(firstValue(attributes, attribute));
+                long quota = Long.parseLong(rawQuota);
                 String cycle = firstValue(attributes, TeamGrants.featureQuotaCycle(catalog, product, feature));
                 quotas.put(feature, new FeatureQuota(quota, cycle == null ? null : QuotaCycle.fromValue(cycle).orElse(null)));
             } catch (NumberFormatException e) {

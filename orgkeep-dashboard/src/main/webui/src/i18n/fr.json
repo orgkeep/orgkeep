@@ -108,6 +108,13 @@
       "failed": "Organisation non créée"
     }
   },
+  "orgOperation": {
+    "notice": {
+      "disabling": "Cette organisation est en cours de désactivation",
+      "enabling": "Cette organisation est en cours d'activation",
+      "message": "Les modifications sont suspendues jusqu'à la fin. Elles reviennent d'elles-mêmes."
+    }
+  },
   "orgDetail": {
     "operation": {
       "progress": "{{done}} / {{total}} membres",

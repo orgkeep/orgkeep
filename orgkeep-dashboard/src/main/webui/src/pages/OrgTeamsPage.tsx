@@ -3,8 +3,10 @@ import { Alert, Anchor, Badge, Button, Center, Group, Loader, Stack, Table, Text
 import { useDisclosure } from '@mantine/hooks';
 import { useTranslation } from 'react-i18next';
 import { Link, useNavigate, useParams } from 'react-router';
+import { useOrgLock } from '../api/organisations';
 import { type UserGroup, useDeleteUserGroup, useUserGroups } from '../api/teams';
 import ConfirmModal from '../components/ConfirmModal';
+import OrgOperationNotice from '../components/OrgOperationNotice';
 import CreateTeamModal from './CreateTeamModal';
 
 // The teams of an org (its user groups), managed by its org admins. Each row shows counts, not lists: the detail
@@ -13,6 +15,8 @@ export default function OrgTeamsPage() {
   const { t } = useTranslation();
   const org = useParams().org!;
   const navigate = useNavigate();
+  // true while a job disables or enables the org: Create and Delete are disabled (the core would answer 409)
+  const { operation, locked } = useOrgLock(org);
   const { data: teams, isPending, error } = useUserGroups(org);
   const deleteTeam = useDeleteUserGroup(org);
   const [createOpened, { open: openCreate, close: closeCreate }] = useDisclosure();
@@ -48,8 +52,9 @@ export default function OrgTeamsPage() {
     <Stack maw={1100}>
       <Group justify="space-between">
         <Title order={2}>{t('teams.title', { org })}</Title>
-        <Button onClick={openCreate}>{t('teams.create')}</Button>
+        <Button onClick={openCreate} disabled={locked}>{t('teams.create')}</Button>
       </Group>
+      <OrgOperationNotice operation={operation} />
       <Text c="dimmed">{t('teams.subtitle')}</Text>
 
       <Table.ScrollContainer minWidth={640}>
@@ -85,7 +90,7 @@ export default function OrgTeamsPage() {
                   <Group justify="flex-end">
                     {/* admin and users come with the org: the core refuses to delete them (409) */}
                     {!team.predefined && (
-                      <Button variant="subtle" size="xs" color="red" onClick={() => setDeleteTarget(team)}>
+                      <Button variant="subtle" size="xs" color="red" disabled={locked} onClick={() => setDeleteTarget(team)}>
                         {t('common.delete')}
                       </Button>
                     )}

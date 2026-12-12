@@ -18,7 +18,7 @@ import {
 import { useDebouncedValue } from '@mantine/hooks';
 import { useTranslation } from 'react-i18next';
 import { Link, useParams } from 'react-router';
-import { PAGE_SIZE, type OrgMember, useOrgMembers } from '../api/organisations';
+import { PAGE_SIZE, type OrgMember, useOrgLock, useOrgMembers } from '../api/organisations';
 import { productKey } from '../api/products';
 import { useServiceAccounts } from '../api/serviceAccounts';
 import {
@@ -39,6 +39,7 @@ import {
   useUserGroups,
 } from '../api/teams';
 import ConfirmModal from '../components/ConfirmModal';
+import OrgOperationNotice from '../components/OrgOperationNotice';
 import TokenPreviewModal from '../components/TokenPreviewModal';
 import GrantProductModal from './GrantProductModal';
 import { personName } from './personName';
@@ -56,6 +57,8 @@ export default function TeamPage({ realmOwner = false }: TeamPageProps) {
   // the :org and :team parts of the route /orgs/:org/teams/:team (or /organisations/:org/teams/:team)
   const org = useParams().org!;
   const teamName = useParams().team!;
+  // true while a job disables or enables the org: the actions below are disabled (the core would answer 409)
+  const { operation, locked } = useOrgLock(org);
   // where the list of the teams is: the page of the org admins, or the Teams tab of the org for the realm owner
   const teamsPath = realmOwner ? `/organisations/${org}?tab=teams` : `/orgs/${org}/teams`;
   // the core lists the groups of the org, not one group: the team is picked from the list
@@ -108,13 +111,14 @@ export default function TeamPage({ realmOwner = false }: TeamPageProps) {
         </Group>
         <Text c="dimmed">{t(team.name === 'users' ? 'team.usersHint' : 'team.hint')}</Text>
         {realmOwner && <Alert color="gray">{t('team.realmOwnerHint', { org })}</Alert>}
+        <OrgOperationNotice operation={operation} />
       </Stack>
 
-      <MembersSection org={org} team={team} realmOwner={realmOwner} />
+      <MembersSection org={org} team={team} realmOwner={realmOwner} locked={locked} />
       {/* admin and users take no service account (the core answers 409): no section there */}
-      {!team.predefined && <ServiceAccountsSection org={org} team={team} />}
-      <ProductsSection org={org} team={team} />
-      <CatalogRolesSection org={org} team={team} />
+      {!team.predefined && <ServiceAccountsSection org={org} team={team} locked={locked} />}
+      <ProductsSection org={org} team={team} locked={locked} />
+      <CatalogRolesSection org={org} team={team} locked={locked} />
     </Stack>
   );
 }
@@ -122,11 +126,13 @@ export default function TeamPage({ realmOwner = false }: TeamPageProps) {
 interface SectionProps {
   org: string;
   team: UserGroup;
+  // a job of the org runs: its actions are disabled
+  locked: boolean;
 }
 
 // The members of the team, read with ?team= (paged by the core, 20 per page): everyone in it, service accounts
 // excluded
-function MembersSection({ org, team, realmOwner }: SectionProps & { realmOwner: boolean }) {
+function MembersSection({ org, team, realmOwner, locked }: SectionProps & { realmOwner: boolean }) {
   const { t } = useTranslation();
   const [page, setPage] = useState(1);
   const { data: teamMembers } = useOrgMembers(org, { team: team.name, page });
@@ -158,7 +164,12 @@ function MembersSection({ org, team, realmOwner }: SectionProps & { realmOwner: 
         <Title order={3}>{t('team.members.title', { count: teamMembers?.total ?? members.length })}</Title>
         {/* every member stays in users: nobody to add there */}
         {team.name !== 'users' && (
-          <AddMemberPicker org={org} excludeIds={team.memberIds} onAdd={(userId) => addMember.mutate(userId)} />
+          <AddMemberPicker
+            org={org}
+            excludeIds={team.memberIds}
+            onAdd={(userId) => addMember.mutate(userId)}
+            disabled={locked}
+          />
         )}
       </Group>
       {addMember.error && (
@@ -185,7 +196,7 @@ function MembersSection({ org, team, realmOwner }: SectionProps & { realmOwner: 
                     )}
                     {/* the core refuses it for users (409): every member of the org stays in it */}
                     {team.name !== 'users' && (
-                      <Button variant="subtle" size="xs" color="red" onClick={() => setRemoveTarget(member)}>
+                      <Button variant="subtle" size="xs" color="red" disabled={locked} onClick={() => setRemoveTarget(member)}>
                         {t('common.remove')}
                       </Button>
                     )}
@@ -228,7 +239,17 @@ function MembersSection({ org, team, realmOwner }: SectionProps & { realmOwner: 
 
 // A searchable picker of a member of the org to add to the team: ?search= (max 20), excludeIds (team.memberIds)
 // left out on the client. A Select used as an action: it never keeps a value
-function AddMemberPicker({ org, excludeIds, onAdd }: { org: string; excludeIds: string[]; onAdd: (userId: string) => void }) {
+function AddMemberPicker({
+  org,
+  excludeIds,
+  onAdd,
+  disabled,
+}: {
+  org: string;
+  excludeIds: string[];
+  onAdd: (userId: string) => void;
+  disabled: boolean;
+}) {
   const { t } = useTranslation();
   const [search, setSearch] = useState('');
   const [debouncedSearch] = useDebouncedValue(search.trim(), 300);
@@ -244,13 +265,14 @@ function AddMemberPicker({ org, excludeIds, onAdd }: { org: string; excludeIds: 
       searchable
       searchValue={search}
       onSearchChange={setSearch}
+      disabled={disabled}
       w={280}
     />
   );
 }
 
 // The service accounts of the org in the team: they get what the team gives, like its members
-function ServiceAccountsSection({ org, team }: SectionProps) {
+function ServiceAccountsSection({ org, team, locked }: SectionProps) {
   const { t } = useTranslation();
   const { data: accounts } = useServiceAccounts(org);
   const add = useAddTeamServiceAccount(org, team.name);
@@ -273,7 +295,7 @@ function ServiceAccountsSection({ org, team }: SectionProps) {
             value={null}
             onChange={(name) => name && add.mutate(name)}
             searchable
-            disabled={add.isPending}
+            disabled={add.isPending || locked}
             w={280}
           />
         )}
@@ -317,6 +339,7 @@ function ServiceAccountsSection({ org, team }: SectionProps) {
                       variant="subtle"
                       size="xs"
                       color="red"
+                      disabled={locked}
                       loading={remove.isPending && remove.variables === name}
                       onClick={() => remove.mutate(name)}
                     >
@@ -334,7 +357,7 @@ function ServiceAccountsSection({ org, team }: SectionProps) {
 }
 
 // The products the team gives, with their features and quota of team
-function ProductsSection({ org, team }: SectionProps) {
+function ProductsSection({ org, team, locked }: SectionProps) {
   const { t, i18n } = useTranslation();
   const { data: available } = useAvailableProducts(org);
   const revokeProduct = useRevokeProduct(org, team.name);
@@ -363,7 +386,7 @@ function ProductsSection({ org, team }: SectionProps) {
     <Stack>
       <Group justify="space-between">
         <Title order={3}>{t('team.products.title', { count: team.products.length })}</Title>
-        <Button onClick={() => setGrantTarget('new')} disabled={left.length === 0}>
+        <Button onClick={() => setGrantTarget('new')} disabled={left.length === 0 || locked}>
           {t('team.products.give')}
         </Button>
       </Group>
@@ -433,10 +456,10 @@ function ProductsSection({ org, team }: SectionProps) {
                   </Table.Td>
                   <Table.Td>
                     <Group gap="xs" justify="flex-end" wrap="nowrap">
-                      <Button variant="subtle" size="xs" onClick={() => setGrantTarget(given)}>
+                      <Button variant="subtle" size="xs" disabled={locked} onClick={() => setGrantTarget(given)}>
                         {t('common.edit')}
                       </Button>
-                      <Button variant="subtle" size="xs" color="red" onClick={() => setRemoveTarget(given)}>
+                      <Button variant="subtle" size="xs" color="red" disabled={locked} onClick={() => setRemoveTarget(given)}>
                         {t('common.remove')}
                       </Button>
                     </Group>
@@ -480,7 +503,7 @@ function ProductsSection({ org, team }: SectionProps) {
 }
 
 // The catalog roles the team gives: those the realm owner made grantable, in the catalogs of the org
-function CatalogRolesSection({ org, team }: SectionProps) {
+function CatalogRolesSection({ org, team, locked }: SectionProps) {
   const { t } = useTranslation();
   const { data: grantable } = useGrantableRoles(org);
   const grantRole = useGrantCatalogRole(org, team.name);
@@ -524,6 +547,7 @@ function CatalogRolesSection({ org, team }: SectionProps) {
             }))}
             value={null}
             onChange={grant}
+            disabled={locked}
             w={280}
           />
         )}
@@ -562,6 +586,7 @@ function CatalogRolesSection({ org, team }: SectionProps) {
                       variant="subtle"
                       size="xs"
                       color="red"
+                      disabled={locked}
                       loading={revokeRole.isPending && revokeRole.variables?.role === given.role}
                       onClick={() => revokeRole.mutate({ catalog: given.catalog, role: given.role })}
                     >

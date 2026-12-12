@@ -7,7 +7,8 @@ import { createRoot } from 'react-dom/client';
 import { MantineProvider, type MantineColorSchemeManager } from '@mantine/core';
 import { MutationCache, QueryCache, QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { BrowserRouter } from 'react-router';
-import { SessionExpiredError } from './api/http';
+import { ApiError, SessionExpiredError } from './api/http';
+import { ORGANISATIONS_KEY } from './api/organisations';
 import App from './App';
 import { loginUrl } from './auth/login';
 
@@ -16,6 +17,11 @@ import { loginUrl } from './auth/login';
 function onApiError(error: Error) {
   if (error instanceof SessionExpiredError) {
     window.location.assign(loginUrl());
+  }
+  // A 409 may mean "a change is in progress" (an organisation job started after the page loaded): read the status of
+  // the organisations again, so the pages lock themselves. The component still shows the 409 itself.
+  if (error instanceof ApiError && error.status === 409) {
+    void queryClient.invalidateQueries({ queryKey: [ORGANISATIONS_KEY, 'status'] });
   }
 }
 

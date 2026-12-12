@@ -19,6 +19,7 @@ import { useDisclosure } from '@mantine/hooks';
 import { useTranslation } from 'react-i18next';
 import { Link, useParams } from 'react-router';
 import { useRemoveServiceAccountAccountId, useSetServiceAccountAccountId } from '../api/accounts';
+import { useOrgLock } from '../api/organisations';
 import {
   type ServiceAccount,
   useServiceAccount,
@@ -28,6 +29,7 @@ import {
 import AccountIdModal from '../components/AccountIdModal';
 import ConfirmModal from '../components/ConfirmModal';
 import CopyValue from '../components/CopyValue';
+import OrgOperationNotice from '../components/OrgOperationNotice';
 import SuspensionBadge from '../components/SuspensionBadge';
 
 // A service account of an org, for the realm owner only (route /organisations/:org/service-accounts/:sa): what the
@@ -38,6 +40,8 @@ export default function ServiceAccountPage() {
   // the path parameters of the route. Always set on this route, hence the cast to strings (without it they are typed string | undefined)
   const { org, sa } = useParams() as { org: string; sa: string };
   const { data: account, isPending, error } = useServiceAccount(org, sa);
+  // true while a job disables or enables the org: the actions below are disabled (the core would answer 409)
+  const { operation, locked } = useOrgLock(org);
 
   if (isPending) {
     return (
@@ -76,10 +80,11 @@ export default function ServiceAccountPage() {
           )}
         </Group>
         {account.description && <Text c="dimmed">{account.description}</Text>}
+        <OrgOperationNotice operation={operation} />
       </Stack>
       <Details account={account} />
-      <AccountIdSection org={org} account={account} />
-      <LightweightTokensSection org={org} name={account.name} />
+      <AccountIdSection org={org} account={account} locked={locked} />
+      <LightweightTokensSection org={org} name={account.name} locked={locked} />
     </Stack>
   );
 }
@@ -120,7 +125,7 @@ function Details({ account }: { account: ServiceAccount }) {
 
 // The realm owner's own reference for this service account's customer account, unique in the realm. The org
 // admins never see it (the core sends null to them): the whole page is realm owner only.
-function AccountIdSection({ org, account }: { org: string; account: ServiceAccount }) {
+function AccountIdSection({ org, account, locked }: { org: string; account: ServiceAccount; locked: boolean }) {
   const { t } = useTranslation();
   const set = useSetServiceAccountAccountId(org);
   const remove = useRemoveServiceAccountAccountId(org);
@@ -143,11 +148,11 @@ function AccountIdSection({ org, account }: { org: string; account: ServiceAccou
         <Group justify="space-between">
           <Text fw={600}>{t('accountId.label')}</Text>
           <Group gap="xs">
-            <Button variant="subtle" size="xs" onClick={openEdit}>
+            <Button variant="subtle" size="xs" disabled={locked} onClick={openEdit}>
               {t(account.accountId ? 'accountId.edit' : 'accountId.set')}
             </Button>
             {account.accountId && (
-              <Button variant="subtle" size="xs" color="red" onClick={openRemove}>
+              <Button variant="subtle" size="xs" color="red" disabled={locked} onClick={openRemove}>
                 {t('accountId.remove')}
               </Button>
             )}
@@ -188,7 +193,7 @@ function AccountIdSection({ org, account }: { org: string; account: ServiceAccou
 // The mode of the tokens of this service account: a switch saved on its own, with a confirmation when it is turned on.
 // Turned on, every API receiving its tokens must introspect them first. Turned off, nothing breaks: an API that
 // introspects works with full tokens too. The core decides who may change it (the realm owner only).
-function LightweightTokensSection({ org, name }: { org: string; name: string }) {
+function LightweightTokensSection({ org, name, locked }: { org: string; name: string; locked: boolean }) {
   const { t } = useTranslation();
   const { data: settings, error } = useServiceAccountSettings(org, name);
   const update = useUpdateServiceAccountSettings(org, name);
@@ -207,7 +212,7 @@ function LightweightTokensSection({ org, name }: { org: string; name: string }) 
           {settings && (
             <Switch
               checked={settings.lightweightTokens}
-              disabled={update.isPending}
+              disabled={update.isPending || locked}
               label={settings.lightweightTokens ? t('serviceAccount.lightweight.on') : t('serviceAccount.lightweight.off')}
               // on: confirm first; off: saved at once
               onChange={(event) =>

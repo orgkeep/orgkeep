@@ -21,6 +21,7 @@ import { useCurrentUser } from '../api/currentUser';
 import {
   type OrgMember,
   PAGE_SIZE,
+  useOrgLock,
   useOrgMembers,
   useRemoveOrgMember,
   useResetMemberTwoFactor,
@@ -29,6 +30,7 @@ import {
 } from '../api/organisations';
 import { isRealmOwner } from '../auth/roles';
 import ConfirmModal from '../components/ConfirmModal';
+import OrgOperationNotice from '../components/OrgOperationNotice';
 import TwoFactorSection from '../components/TwoFactorSection';
 import SuspensionBadge from '../components/SuspensionBadge';
 import AddMemberModal from './AddMemberModal';
@@ -42,6 +44,9 @@ export default function OrgMembersPage() {
   const { t } = useTranslation();
   // the :org part of the route /orgs/:org/members, like a @PathParam. Always set on this route, hence the "!"
   const org = useParams().org!;
+  // true while a job disables or enables the org: the writes below are disabled (the core would answer 409).
+  // Resend invitation is not refused by the core: it stays enabled.
+  const { operation, locked } = useOrgLock(org);
   const [search, setSearch] = useState('');
   const [debouncedSearch] = useDebouncedValue(search.trim(), 300);
   const [page, setPage] = useState(1);
@@ -162,14 +167,16 @@ export default function OrgMembersPage() {
           disabled={!full}
         >
           <span>
-            <Button onClick={openAdd} disabled={full}>
+            <Button onClick={openAdd} disabled={full || locked}>
               {t('members.add')}
             </Button>
           </span>
         </Tooltip>
       </Group>
 
-      <TwoFactorSection org={org} />
+      <OrgOperationNotice operation={operation} />
+
+      <TwoFactorSection org={org} locked={locked} />
 
       <TextInput
         placeholder={t('members.searchPlaceholder')}
@@ -229,7 +236,7 @@ export default function OrgMembersPage() {
                     <Group justify="flex-end" align="flex-start" wrap="nowrap">
                       <ResendInvitationButton org={org} member={member} />
                       {canResetTwoFactor(member) && (
-                        <Button variant="subtle" size="xs" color="orange" onClick={() => setResetTarget(member)}>
+                        <Button variant="subtle" size="xs" color="orange" disabled={locked} onClick={() => setResetTarget(member)}>
                           {t('members.twoFactor.resetButton')}
                         </Button>
                       )}
@@ -239,6 +246,7 @@ export default function OrgMembersPage() {
                           size="xs"
                           // a suspended member only offers "Disable" (never "Enable": the core answers 409 to it)
                           color={member.suspension === null && member.enabled === false ? 'green' : 'orange'}
+                          disabled={locked}
                           onClick={() => setStatusTarget(member)}
                         >
                           {t(
@@ -250,7 +258,7 @@ export default function OrgMembersPage() {
                       )}
                       {/* the core refuses to remove an owner (409): not offered */}
                       {member.role !== 'ORG_OWNER' && (
-                        <Button variant="subtle" size="xs" color="red" onClick={() => setRemoveTarget(member)}>
+                        <Button variant="subtle" size="xs" color="red" disabled={locked} onClick={() => setRemoveTarget(member)}>
                           {t('common.remove')}
                         </Button>
                       )}

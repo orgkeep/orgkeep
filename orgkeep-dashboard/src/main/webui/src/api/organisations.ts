@@ -1,4 +1,5 @@
-import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useEffect, useRef } from 'react';
+import { keepPreviousData, type QueryClient, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { deleteJson, deleteRequest, getJson, postJson, postRequest, putJson, putRequest } from './http';
 import { SEATS_KEY, SERVICE_ACCOUNTS_KEY } from './queryKeys';
 import type { components } from './schema';
@@ -141,6 +142,48 @@ export function isRunning(operation: OrgOperation | null | undefined): boolean {
 // Polling delays while a job runs: the detail page is watched closely, the list less so
 const DETAIL_POLL_MS = 2000;
 const LIST_POLL_MS = 5000;
+
+// The enabled flag and the operation of an organisation, readable by its org admins (OrganisationStatusResource)
+export type OrgStatus = Schemas['OrgStatus'];
+
+// The org admins' path: the core opens it to the realm owner too. Under ORGANISATIONS_KEY, so the invalidations of the
+// organisations refresh it; main.tsx invalidates [ORGANISATIONS_KEY, 'status'] on any 409 (a change refused because
+// a job runs).
+export function useOrgStatus(org: string) {
+  return useQuery({
+    queryKey: [ORGANISATIONS_KEY, 'status', org],
+    queryFn: () => getJson<OrgStatus>(`/api/organisations/${encodeURIComponent(org)}/status`),
+    // poll only while a job runs; otherwise read on mount and on window focus (the defaults)
+    refetchInterval: (query) => (isRunning(query.state.data?.operation) ? DETAIL_POLL_MS : false),
+  });
+}
+
+// What a job changes: the members (enabled state) and the service accounts of the org, and the lists of organisations
+export function refreshAfterOperation(queryClient: QueryClient, org: string) {
+  void queryClient.invalidateQueries({ queryKey: [ORGANISATIONS_KEY] });
+  void queryClient.invalidateQueries({ queryKey: [SERVICE_ACCOUNTS_KEY, org] });
+}
+
+// For a page of an organisation: `locked` is true while its job runs, to disable the actions the core would refuse
+// (409). While the status loads, or if it cannot be read, nothing is locked: the core still answers 409.
+// Pass the `locked` flag to your own components as a prop; show `operation` with <OrgOperationNotice>.
+export function useOrgLock(org: string) {
+  const queryClient = useQueryClient();
+  const operation = useOrgStatus(org).data?.operation ?? null;
+  const locked = isRunning(operation);
+
+  // When the job ends, refresh what it changed, once. The ref remembers whether the previous render had a running job
+  // (like a field of a Java object that survives between calls).
+  const wasLocked = useRef(locked);
+  useEffect(() => {
+    if (wasLocked.current && !locked) {
+      refreshAfterOperation(queryClient, org);
+    }
+    wasLocked.current = locked;
+  }, [locked, queryClient, org]);
+
+  return { operation, locked };
+}
 
 // Values of the OrgRole enum of the core, as Jackson writes them
 export type OrgRole = Schemas['OrgRole'];

@@ -5342,6 +5342,68 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/organisations/{org}/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get the status of the organisation
+         * @description Whether the organisation is enabled, and its operation: the disable or enable in progress or stopped on a failure, null when there is none. While it runs, changes to the organisation answer 409. Clients poll this endpoint while operation is not null and not failed.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    org: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The organisation's status */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["OrgStatus"];
+                    };
+                };
+                /** @description Not authenticated */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Not an admin of this organisation, nor the realm owner */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Unknown organisation */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/organisations/{org}/two-factor": {
         parameters: {
             query?: never;
@@ -6280,6 +6342,10 @@ export interface components {
         };
         /** @enum {string} */
         OrgRole: "ORG_OWNER" | "ORG_ADMIN" | "ORG_USER";
+        OrgStatus: {
+            enabled: boolean;
+            operation: components["schemas"]["OrgOperation"] | null;
+        };
         OrgSummary: {
             id: string;
             name: string;

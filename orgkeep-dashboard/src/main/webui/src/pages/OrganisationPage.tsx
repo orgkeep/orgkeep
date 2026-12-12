@@ -15,7 +15,6 @@ import {
   Modal,
   Paper,
   Pagination,
-  Progress,
   Select,
   Stack,
   Table,
@@ -32,7 +31,7 @@ import {
   type OrgMember,
   type OrgProduct,
   isRunning,
-  ORGANISATIONS_KEY,
+  refreshAfterOperation,
   PAGE_SIZE,
   useDeleteOrganisation,
   useGrantOwnership,
@@ -58,6 +57,7 @@ import ConfirmModal from '../components/ConfirmModal';
 import TwoFactorSection from '../components/TwoFactorSection';
 import GearIcon from '../components/GearIcon';
 import OrgOperationBadge from '../components/OrgOperationBadge';
+import OrgOperationProgress from '../components/OrgOperationProgress';
 import SuspendModal from '../components/SuspendModal';
 import SuspensionBadge from '../components/SuspensionBadge';
 import TokenPreviewModal from '../components/TokenPreviewModal';
@@ -225,19 +225,7 @@ function OrgOperationPanel({ details }: { details: OrgDetails }) {
     );
   }
 
-  // total is null while the job is queued or listing the members: a full, animated bar, as "indeterminate"
-  const known = operation.done !== null && operation.total !== null && operation.total > 0;
-  const percent = known ? (operation.done! / operation.total!) * 100 : 100;
-  return (
-    <Stack gap={4} maw={500}>
-      <Progress value={percent} animated={!known} />
-      <Text size="xs" c="dimmed">
-        {known
-          ? t('orgDetail.operation.progress', { done: operation.done, total: operation.total })
-          : t('orgDetail.operation.queued')}
-      </Text>
-    </Stack>
-  );
+  return <OrgOperationProgress operation={operation} />;
 }
 
 // Name, status, domains, owners, org client, and the delete button
@@ -253,10 +241,10 @@ function OrgHeader({ details, locked }: { details: OrgDetails; locked: boolean }
   const wasLocked = useRef(locked);
   useEffect(() => {
     if (wasLocked.current && !locked) {
-      void queryClient.invalidateQueries({ queryKey: [ORGANISATIONS_KEY] });
+      refreshAfterOperation(queryClient, details.name);
     }
     wasLocked.current = locked;
-  }, [locked, queryClient]);
+  }, [locked, queryClient, details.name]);
 
   function closeDeleteConfirm() {
     deleteOrg.reset();

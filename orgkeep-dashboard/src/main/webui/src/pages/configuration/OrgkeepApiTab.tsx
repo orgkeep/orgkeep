@@ -74,7 +74,7 @@ function OrgkeepApiClientForm({ apiClient }: { apiClient: OrgkeepApiClient }) {
       <Stack>
         <TagsInput
           label={t('loginClient.settings.redirectUris')}
-          description={t('loginClient.settings.redirectUrisDescription')}
+          description={t('loginClient.orgkeepApi.redirectUrisDescription')}
           placeholder="https://admin.example.com/*"
           {...form.getInputProps('redirectUris')}
         />

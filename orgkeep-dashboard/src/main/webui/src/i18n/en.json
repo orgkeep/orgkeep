@@ -806,7 +806,7 @@
       "title": "Your applications",
       "noRedirectUri": "No redirect URI yet: nobody can log in through this client.",
       "redirectUris": "Redirect URIs",
-      "redirectUrisDescription": "Where users come back after login. https (http on localhost only); a wildcard only at the end: https://app.example.com/*. Press Enter after each URI.",
+      "redirectUrisDescription": "Where users come back after login. https (http on localhost only), or the URI of a mobile app in reverse domain notation: com.example.app:/callback. A wildcard only at the end: https://app.example.com/*. Press Enter after each URI.",
       "postLogoutRedirectUris": "Post logout redirect URIs",
       "postLogoutRedirectUrisDescription": "Where users come back after logout. Same rules.",
       "webOrigins": "Web origins",
@@ -818,8 +818,9 @@
       "saved": "Saved."
     },
     "orgkeepApi": {
+      "redirectUrisDescription": "Where users come back after login. https (http on localhost only); a wildcard only at the end: https://app.example.com/*. Press Enter after each URI.",
       "title": "Your own admin screens (Orgkeep API)",
-      "description": "To build your own screens on the API of Orgkeep instead of this dashboard, they log in with this client: same login page, no catalog in its tokens, never lightweight. Set the URIs of those screens here, with the same rules.",
+      "description": "To build your own screens on the API of Orgkeep instead of this dashboard, they log in with this client: same login page, no catalog in its tokens, never lightweight. Set the URIs of those screens here, with the same rules, except app URIs: web screens only.",
       "loadError": "Could not load the client of the Orgkeep API"
     },
     "lightweight": {

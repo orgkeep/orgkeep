@@ -69,7 +69,7 @@ function ConnectionDetails({ client }: { client: LoginClient }) {
 }
 
 // The settings the realm owner changes: the URIs of their applications and the default catalogs.
-// The core checks the URIs (https, wildcard only at the end): its message is shown as is.
+// The core checks the URIs (https or app scheme in reverse domain notation, wildcard only at the end): its message is shown as is.
 function SettingsForm({ client }: { client: LoginClient }) {
   const { t } = useTranslation();
   const catalogs = useCatalogs();

@@ -62,7 +62,8 @@ class OnPremiseBootstrapTest {
     private final ConfiguredLoginSecurity configuredLoginSecurity = mock(ConfiguredLoginSecurity.class);
     private final Sleeper sleeper = mock(Sleeper.class);
 
-    private final OnPremiseBootstrap bootstrap = new OnPremiseBootstrap();
+    private final OnPremiseBootstrap bootstrap = new OnPremiseBootstrap(config, realmService, realmBootstrap, adminAccess,
+            credentialsSource, configuredLoginSecurity);
 
     @BeforeEach
     void setUp() {
@@ -96,12 +97,6 @@ class OnPremiseBootstrapTest {
         // the real rule, kept behind the mock's own effectiveMinLength() stub (see the tests that override it)
         when(configuredLoginSecurity.ownerPasswordRefused(any(), any(), any())).thenCallRealMethod();
 
-        bootstrap.config = config;
-        bootstrap.realmService = realmService;
-        bootstrap.realmBootstrap = realmBootstrap;
-        bootstrap.adminAccess = adminAccess;
-        bootstrap.bootstrapCredentials = credentialsSource;
-        bootstrap.configuredLoginSecurity = configuredLoginSecurity;
         // a clock that never reaches the deadline, so the retry tests below do not need to simulate 2 minutes
         // passing: only the "gives up" test replaces it with one that fast-forwards past it
         bootstrap.clock = () -> Instant.EPOCH;

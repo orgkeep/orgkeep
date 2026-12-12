@@ -5,8 +5,8 @@ import io.quarkus.runtime.StartupEvent;
 import jakarta.annotation.Priority;
 import jakarta.enterprise.context.Dependent;
 import jakarta.enterprise.event.Observes;
-import jakarta.inject.Inject;
 import jakarta.interceptor.Interceptor;
+import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 
 /**
@@ -20,12 +20,12 @@ import lombok.extern.slf4j.Slf4j;
  * production core-only one from a dev one).
  */
 @Slf4j
+@RequiredArgsConstructor
 @Dependent
 public class ProductionSettingsCheck {
     static final int MIN_SAFE_PASSWORD_LENGTH = 8;
 
-    @Inject
-    OrgkeepConfig config;
+    private final OrgkeepConfig config;
 
     // runs before OnPremiseBootstrap (whose observer keeps the default priority, APPLICATION + 500, see
     // DemoSeeder): the warnings show even when the bootstrap then fails or retries

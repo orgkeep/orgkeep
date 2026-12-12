@@ -17,9 +17,11 @@
         <!-- the Java core-embedding code and the TypeScript front: the default (src/main/java only) would miss
              the front entirely, see src/main/webui/package.json -->
         <sonar.sources>src/main/java,src/main/webui/src</sonar.sources>
-        <!-- produced by quarkus-jacoco (below) from the @QuarkusTest runs. No front coverage: the webui
-             (src/main/webui) has no test runner yet, see its package.json -->
+        <!-- produced by quarkus-jacoco (below) from the @QuarkusTest runs -->
         <sonar.coverage.jacoco.xmlReportPaths>${project.build.directory}/jacoco-report/jacoco.xml</sonar.coverage.jacoco.xmlReportPaths>
+        <!-- The front has no test runner yet (see src/main/webui/package.json), so its lines would count as
+             uncovered and fail the quality gate on every front change. Remove this once Vitest is added (#112) -->
+        <sonar.coverage.exclusions>src/main/webui/**</sonar.coverage.exclusions>
     </properties>
 
     <dependencies>

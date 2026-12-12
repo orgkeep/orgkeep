@@ -425,6 +425,36 @@ class RealmProvisionerTest {
         assertEquals("465", smtp.get("port"));
     }
 
+    // ---- Languages (#16) ----
+
+    @Test
+    void createsRealmWithInternationalisationOnInEnglishAndFrench() {
+        service.create(new CreateRealmRequest(realmName, "owner@acme.test", "s3cret"));
+
+        RealmRepresentation realm = keycloak.realm(realmName).toRepresentation();
+        assertTrue(realm.isInternationalizationEnabled());
+        assertEquals("en", realm.getDefaultLocale());
+        assertEquals(Set.of("en", "fr"), realm.getSupportedLocales());
+    }
+
+    // the realm owner may change the languages in the Keycloak console: ensureDefaults (run at every startup on the
+    // existing realm) must not undo it
+    @Test
+    void ensureDefaultsKeepsTheLanguagesChangedByTheRealmOwner() {
+        service.create(new CreateRealmRequest(realmName, "owner@acme.test", "s3cret"));
+        RealmRepresentation changed = new RealmRepresentation();
+        changed.setSupportedLocales(Set.of("en", "de"));
+        changed.setDefaultLocale("de");
+        keycloak.realm(realmName).update(changed);
+
+        service.ensureDefaults(realmName);
+
+        RealmRepresentation realm = keycloak.realm(realmName).toRepresentation();
+        assertTrue(realm.isInternationalizationEnabled());
+        assertEquals("de", realm.getDefaultLocale());
+        assertEquals(Set.of("en", "de"), realm.getSupportedLocales());
+    }
+
     // ---- Login security (#36) ----
 
     // the test profile sets orgkeep.login.password-min-length=0: no policy expected here (see LoginPasswordPolicyTest

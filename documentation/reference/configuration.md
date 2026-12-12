@@ -70,6 +70,14 @@ catalog: delete the realm and start again.
 | `ORGKEEP_OWNER_TEMPORARY_PASSWORD` | `true` | The owner must change the password at the first login |
 | `ORGKEEP_MODE` | `on-prem` | `on-prem`: the realm owner also gets the Keycloak admin console of the realm. `saas` is reserved for the hosted offer |
 
+### Languages of the login pages
+
+A realm created by Orgkeep has internationalisation on, with English and French as languages and English as the
+default. Keycloak's login pages (the dashboard's and those of the organisation users) follow the browser language and
+show a language list. Change the languages in the Keycloak console (Realm settings > Localization): Orgkeep never
+changes them again after the creation. A realm created by an older version has internationalisation off: enable it
+there.
+
 ### The configuration decides who the realm owner is
 
 In `on-prem` mode, at every startup on an existing realm, the user named by `ORGKEEP_OWNER_USERNAME` (or by

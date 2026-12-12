@@ -10,6 +10,7 @@ import org.mapstruct.*;
 
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 
 @Mapper(componentModel = "cdi", unmappedTargetPolicy = ReportingPolicy.WARN)
@@ -21,7 +22,17 @@ public interface RealmMapper {
     @Mapping(target = "loginWithEmailAllowed", constant = "true")
     @Mapping(target = "organizationsEnabled", constant = "true")
     @Mapping(target = "enabled", constant = "true")
+    @Mapping(target = "internationalizationEnabled", constant = "true")
+    @Mapping(target = "defaultLocale", constant = "en")
+    @Mapping(target = "supportedLocales", expression = "java(SUPPORTED_LOCALES)")
     RealmRepresentation toRealmRepresentation(CreateRealmRequest request);
+
+    /**
+     * The languages of the dashboard. A new realm has internationalisation on with these: without it Keycloak ignores
+     * ui_locales and Accept-Language and the login pages stay in the default language. Set at creation only, never
+     * re-applied at startup: the realm owner may change the languages in the Keycloak console.
+     */
+    Set<String> SUPPORTED_LOCALES = Set.of("en", "fr");
 
     // credentials are set by addCredentials below
     @BeanMapping(ignoreByDefault = true)

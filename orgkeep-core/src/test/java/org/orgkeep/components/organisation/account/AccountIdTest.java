@@ -64,6 +64,7 @@ import static io.restassured.RestAssured.given;
 import static org.hamcrest.Matchers.equalTo;
 import static org.hamcrest.Matchers.not;
 import static org.hamcrest.Matchers.nullValue;
+import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
@@ -472,7 +473,7 @@ class AccountIdTest {
 
         serviceAccountService.delete(testRealm.name(), ORG, "batch");
 
-        accountIdService.setMemberAccountId(testRealm.name(), ORG, paulId, "C-99");
+        assertDoesNotThrow(() -> accountIdService.setMemberAccountId(testRealm.name(), ORG, paulId, "C-99"));
     }
 
     // ---- Account API: the user cannot change it themselves (admin-only in the user profile)

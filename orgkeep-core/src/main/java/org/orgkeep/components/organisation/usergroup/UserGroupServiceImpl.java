@@ -136,7 +136,7 @@ public class UserGroupServiceImpl implements UserGroupService {
                 LockRequest.team(realm, orgName, groupName, LockMode.SHARED),
                 LockRequest.userById(realm, userId, LockMode.EXCLUSIVE))) {
             orgs.getByName(realm, orgName);
-            if (OrgGroups.USERS.equals(groupName)) {
+            if (OrgGroups.USERS_GROUP.equals(groupName)) {
                 // the group users gives org-user: leaving it would leave a member without any role in the org
                 throw new OperationNotAllowedException(
                         "Every member stays in the user group '%s': remove the member from the organisation instead"

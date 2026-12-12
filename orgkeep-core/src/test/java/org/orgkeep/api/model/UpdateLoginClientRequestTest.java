@@ -37,7 +37,11 @@ class UpdateLoginClientRequestTest {
             "https://app.example.com:8443/cb",
             "http://localhost:3000/callback",
             "http://127.0.0.1/cb",
-            "https://app.example.com"})
+            "https://app.example.com",
+            // wildcard and path edge cases
+            "https://app.example.com/a/b/*", "https://app.example.com//*", "https://app.example.com/a//b",
+            "https://app.example.com/", "https://app.example.com:1/*", "http://localhost:3000/*",
+            "http://127.0.0.1:80", "com.example.app://host", "com.example.app://host/*", "com.example.app:/a/b/*"})
     void accepted(String uri) {
         assertTrue(Pattern.matches(LOGIN_REDIRECT_URI, uri), uri);
     }
@@ -64,7 +68,11 @@ class UpdateLoginClientRequestTest {
             "https://app.exa\u00a0mple.com/cb",
             // refused before the app schemes
             "*", "/*", "http://app.example.com/callback", "http://localhost.evil.com/callback",
-            "https://app.example.com*", "https://app.example.com/cb*", "https://app.example.com@evil.com/cb"})
+            "https://app.example.com*", "https://app.example.com/cb*", "https://app.example.com@evil.com/cb",
+            "https://app.example.com/a*", "https://app.example.com/*/b", "https://app.example.com/**",
+            "https://app.example.com:123456/cb", "https://app.example.com:/cb", "http://localhost:/cb",
+            "https://user:pw@app.example.com/cb", "https://app.example.com/a/*/", "https://app.example.com/a/b*",
+            "com.example.app://host/a*", "com.example.app://host//cb", "com.example.app://host/**"})
     void refused(String uri) {
         assertFalse(Pattern.matches(LOGIN_REDIRECT_URI, uri), uri);
     }

@@ -1,5 +1,6 @@
 package org.orgkeep.components.organisation.member.invitation;
 
+import org.orgkeep.fixtures.HtmlLinks;
 import org.orgkeep.api.OrgMemberService;
 import org.orgkeep.api.OrgService;
 import org.orgkeep.api.RealmProvisioner;
@@ -25,6 +26,7 @@ import org.junit.jupiter.api.TestInstance;
 import java.time.Duration;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import java.util.regex.Matcher;
@@ -164,11 +166,9 @@ class DashboardInvitationTest {
                 .get(MAILPIT_API + "/message/" + messageId)
                 .then().statusCode(200)
                 .extract().path("HTML");
-        Matcher link = Pattern.compile("href=\"([^\"]*login-actions/action-token[^\"]*)\"").matcher(html);
-        if (!link.find()) {
-            throw new IllegalStateException("No invitation link found in the email to " + address);
-        }
-        return link.group(1).replace("&amp;", "&");
+        return HtmlLinks.firstHrefContaining(html, "login-actions/action-token")
+                .orElseThrow(() -> new IllegalStateException("No invitation link found in the email to " + address))
+                .replace("&amp;", "&");
     }
 
     /** Follows the invitation link and submits the new password, like InvitationMailerTest does. */
@@ -178,9 +178,9 @@ class DashboardInvitationTest {
         Map<String, String> cookies = new HashMap<>(response.getCookies());
         String page = response.asString();
 
-        Matcher proceed = Pattern.compile("href=\"([^\"]*login-actions/action-token[^\"]*)\"").matcher(page);
-        if (proceed.find()) {
-            response = given().cookies(cookies).get(proceed.group(1).replace("&amp;", "&"));
+        Optional<String> proceed = HtmlLinks.firstHrefContaining(page, "login-actions/action-token");
+        if (proceed.isPresent()) {
+            response = given().cookies(cookies).get(proceed.get().replace("&amp;", "&"));
             response.then().statusCode(200);
             cookies.putAll(response.getCookies());
             page = response.asString();

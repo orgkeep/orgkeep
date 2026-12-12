@@ -116,7 +116,7 @@ public interface LoginSecurityMapper {
         if (policy == null || policy.isBlank()) {
             return List.of();
         }
-        return Arrays.stream(policy.split("\\s+and\\s+")).map(String::trim).toList();
+        return Arrays.stream(policy.split("\\s++and\\s++")).map(String::trim).toList();
     }
 
     private static String termId(String term) {

@@ -28,7 +28,7 @@ class ProductionSettingsCheckTest {
     private final OrgkeepConfig.Demo demo = mock(OrgkeepConfig.Demo.class);
     private final OrgkeepConfig.SwaggerUi swaggerUi = mock(OrgkeepConfig.SwaggerUi.class);
     private final OrgkeepConfig.Login login = mock(OrgkeepConfig.Login.class);
-    private final ProductionSettingsCheck check = new ProductionSettingsCheck();
+    private final ProductionSettingsCheck check = new ProductionSettingsCheck(config);
 
     private final List<LogRecord> records = new CopyOnWriteArrayList<>();
     private final Logger logger = Logger.getLogger(ProductionSettingsCheck.class.getName());
@@ -56,7 +56,6 @@ class ProductionSettingsCheckTest {
         when(demo.enabled()).thenReturn(false);
         when(swaggerUi.login()).thenReturn(false);
         when(login.passwordMinLength()).thenReturn(Optional.empty());
-        check.config = config;
 
         logger.addHandler(handler);
         logger.setLevel(Level.ALL);

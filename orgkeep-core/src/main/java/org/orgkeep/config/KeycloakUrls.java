@@ -1,7 +1,6 @@
 package org.orgkeep.config;
 
 import jakarta.enterprise.context.ApplicationScoped;
-import jakarta.inject.Inject;
 import org.eclipse.microprofile.config.inject.ConfigProperty;
 
 /**
@@ -12,12 +11,15 @@ import org.eclipse.microprofile.config.inject.ConfigProperty;
 public class KeycloakUrls {
     private static final String REALMS = "/realms/";
 
-    @Inject
-    OrgkeepConfig config;
+    private final OrgkeepConfig config;
 
     // the realm URL of the OIDC tenant: <keycloak>/realms/<realm>
-    @ConfigProperty(name = "quarkus.oidc.auth-server-url")
-    String authServerUrl;
+    private final String authServerUrl;
+
+    public KeycloakUrls(OrgkeepConfig config, @ConfigProperty(name = "quarkus.oidc.auth-server-url") String authServerUrl) {
+        this.config = config;
+        this.authServerUrl = authServerUrl;
+    }
 
     /** orgkeep.keycloak-public-url, or else the base of quarkus.oidc.auth-server-url (fine in dev, internal in Docker). */
     public String publicUrl() {

@@ -19,13 +19,14 @@ import jakarta.ws.rs.core.Response;
 import io.quarkus.runtime.StartupEvent;
 import jakarta.enterprise.context.Dependent;
 import jakarta.enterprise.event.Observes;
-import jakarta.inject.Inject;
+import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Optional;
 
 @Slf4j
+@RequiredArgsConstructor
 @Dependent
 public class OnPremiseBootstrap {
     /** How long the first Keycloak probe is retried before giving up (decision 6 of #37, hardcoded, no property). */
@@ -34,23 +35,17 @@ public class OnPremiseBootstrap {
     private static final Duration MAX_BACKOFF = Duration.ofSeconds(10);
     private static final Duration WARN_INTERVAL = Duration.ofSeconds(20);
 
-    @Inject
-    OrgkeepConfig config;
+    private final OrgkeepConfig config;
 
-    @Inject
-    RealmProvisioner realmService;
+    private final RealmProvisioner realmService;
 
-    @Inject
-    RealmBootstrap realmBootstrap;
+    private final RealmBootstrap realmBootstrap;
 
-    @Inject
-    KeycloakAdminAccess adminAccess;
+    private final KeycloakAdminAccess adminAccess;
 
-    @Inject
-    BootstrapCredentialsSource bootstrapCredentials;
+    private final BootstrapCredentialsSource bootstrapCredentials;
 
-    @Inject
-    ConfiguredLoginSecurity configuredLoginSecurity;
+    private final ConfiguredLoginSecurity configuredLoginSecurity;
 
     // not @Inject: plain fields, overridden in tests so a startup retry does not really wait two minutes
     StartupClock clock = StartupClock.system();

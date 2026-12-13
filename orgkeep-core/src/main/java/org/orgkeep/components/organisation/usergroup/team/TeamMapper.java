@@ -29,7 +29,7 @@ public interface TeamMapper {
 
     /** True if the team gives the product (choice of an org admin). */
     default boolean gives(Map<String, List<String>> attributes, String catalog, String product) {
-        return attributes.containsKey(TeamGrants.product(catalog, product));
+        return attributes != null && attributes.containsKey(TeamGrants.product(catalog, product));
     }
 
     /** The features asked for by the org admin, sorted. null: every feature the org bought. */
@@ -75,6 +75,9 @@ public interface TeamMapper {
      */
     default Map<String, FeatureQuota> featureQuotas(Map<String, List<String>> attributes, String catalog, String product) {
         Map<String, FeatureQuota> quotas = new TreeMap<>();
+        if (attributes == null) {
+            return quotas;
+        }
         attributes.keySet().forEach(attribute -> {
             String feature = TeamGrants.featureOfQuota(attribute, catalog, product);
             if (feature == null) {
@@ -106,7 +109,7 @@ public interface TeamMapper {
     default Map<String, List<String>> withChoices(Map<String, List<String>> attributes, String catalog, String product,
                                                   List<String> features, Long quota, QuotaCycle cycle,
                                                   Map<String, FeatureQuota> featureQuotas) {
-        Map<String, List<String>> updated = new HashMap<>(attributes);
+        Map<String, List<String>> updated = attributes == null ? new HashMap<>() : new HashMap<>(attributes);
         updated.put(TeamGrants.product(catalog, product),
                 List.of(features == null ? TeamGrants.ALL_FEATURES : TeamGrants.LISTED_FEATURES));
         putOrRemove(updated, TeamGrants.features(catalog, product),
@@ -126,7 +129,7 @@ public interface TeamMapper {
 
     /** The attributes of the team without anything about the product: choices and derived values. */
     default Map<String, List<String>> withoutProduct(Map<String, List<String>> attributes, String catalog, String product) {
-        Map<String, List<String>> updated = new HashMap<>(attributes);
+        Map<String, List<String>> updated = attributes == null ? new HashMap<>() : new HashMap<>(attributes);
         featureQuotas(attributes, catalog, product).keySet()
                 .forEach(feature -> removeFeatureQuota(updated, catalog, product, feature));
         updated.remove(TeamGrants.product(catalog, product));
@@ -144,6 +147,9 @@ public interface TeamMapper {
      */
     default List<TeamProduct> toTeamProducts(Map<String, List<String>> attributes, Map<String, Set<String>> clientRoles) {
         List<TeamProduct> products = new ArrayList<>();
+        if (attributes == null) {
+            return products;
+        }
         attributes.keySet().forEach(attribute -> {
             String[] grant = TeamGrants.productOf(attribute);
             if (grant == null) {

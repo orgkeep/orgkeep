@@ -5,7 +5,6 @@ import org.mapstruct.Mapper;
 import org.keycloak.representations.idm.RealmRepresentation;
 
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
@@ -116,7 +115,53 @@ public interface LoginSecurityMapper {
         if (policy == null || policy.isBlank()) {
             return List.of();
         }
-        return Arrays.stream(policy.split("\\s++and\\s++")).map(String::trim).toList();
+        return splitOnAnd(policy).stream().map(String::trim).toList();
+    }
+
+    /**
+     * Splits on the word "and" surrounded by whitespace (at least one character each side), in one linear pass. Same pieces
+     * as String.split("\\s+and\\s+"): a leading separator gives a leading empty piece, trailing empty pieces are dropped.
+     * A regex is avoided on purpose: backtracking over whitespace runs is super-linear.
+     */
+    static List<String> splitOnAnd(String policy) {
+        List<String> pieces = new ArrayList<>();
+        int length = policy.length();
+        int pieceStart = 0;
+        int i = 0;
+        while (i < length) {
+            if (!isRegexSpace(policy.charAt(i))) {
+                i++;
+                continue;
+            }
+            int word = i;
+            while (word < length && isRegexSpace(policy.charAt(word))) {
+                word++;
+            }
+            int after = word + 3;
+            if (policy.startsWith("and", word) && after < length && isRegexSpace(policy.charAt(after))) {
+                while (after < length && isRegexSpace(policy.charAt(after))) {
+                    after++;
+                }
+                pieces.add(policy.substring(pieceStart, i));
+                pieceStart = after;
+                i = after;
+            } else {
+                i = word;
+            }
+        }
+        pieces.add(policy.substring(pieceStart));
+        while (pieces.size() > 1 && pieces.get(pieces.size() - 1).isEmpty()) {
+            pieces.remove(pieces.size() - 1);
+        }
+        if (pieces.size() == 1 && pieces.get(0).isEmpty() && pieceStart > 0) {
+            pieces.clear();
+        }
+        return pieces;
+    }
+
+    /** Exactly the regex \s class: [ \t\n\x0B\f\r]. */
+    private static boolean isRegexSpace(char c) {
+        return c == ' ' || c == '\t' || c == '\n' || c == 0x0B || c == '\f' || c == '\r';
     }
 
     private static String termId(String term) {

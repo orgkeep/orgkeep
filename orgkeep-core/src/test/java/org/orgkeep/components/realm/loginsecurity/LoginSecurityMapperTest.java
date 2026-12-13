@@ -4,6 +4,8 @@ import org.orgkeep.api.model.LoginSecuritySettings;
 import org.junit.jupiter.api.Test;
 import org.keycloak.representations.idm.RealmRepresentation;
 
+import java.util.List;
+
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
@@ -124,6 +126,19 @@ class LoginSecurityMapperTest {
         RealmRepresentation update = mapper.toUpdate(current, LoginSecuritySettings.DEFAULTS.orDefaults());
 
         assertNull(update, "nothing else differs: permanentLockout is never compared nor written");
+    }
+
+    @Test
+    void splitOnAndHandlesEdgesLikeTheRegexSplit() {
+        assertEquals(List.of("a", "b"), LoginSecurityMapper.splitOnAnd("a and b"));
+        assertEquals(List.of("a", "b"), LoginSecurityMapper.splitOnAnd("a   \t and \n  b"));
+        assertEquals(List.of("", "b"), LoginSecurityMapper.splitOnAnd(" and b"));
+        assertEquals(List.of("a"), LoginSecurityMapper.splitOnAnd("a and "));
+        assertEquals(List.of("band"), LoginSecurityMapper.splitOnAnd("band"));
+        assertEquals(List.of("a andx b"), LoginSecurityMapper.splitOnAnd("a andx b"));
+        assertEquals(List.of("a", "and b"), LoginSecurityMapper.splitOnAnd("a and and b"));
+        assertEquals(List.of(), LoginSecurityMapper.splitOnAnd(" and "));
+        assertEquals(List.of("a and"), LoginSecurityMapper.splitOnAnd("a and"));
     }
 
     private static RealmRepresentation realmMatchingDefaults() {

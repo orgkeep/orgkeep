@@ -8,6 +8,7 @@ import java.util.List;
 import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -35,5 +36,15 @@ class TeamMapperNullValuesTest {
         attributes.put(TeamGrants.featureQuota("prod", "billing", "search"), null);
 
         assertTrue(teamMapper.featureQuotas(attributes, "prod", "billing").isEmpty());
+    }
+
+    @Test
+    void nullAttributesMeansNoAttribute() {
+        assertFalse(teamMapper.gives(null, "prod", "billing"));
+        assertTrue(teamMapper.featureQuotas(null, "prod", "billing").isEmpty());
+        assertTrue(teamMapper.toTeamProducts(null, Map.of()).isEmpty());
+        assertTrue(teamMapper.withoutProduct(null, "prod", "billing").isEmpty());
+        assertTrue(teamMapper.withChoices(null, "prod", "billing", null, null, null, Map.of())
+                .containsKey(TeamGrants.product("prod", "billing")));
     }
 }

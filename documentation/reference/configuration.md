@@ -15,14 +15,14 @@ At the first startup, Orgkeep creates the realm, its owner (who changes the pass
 client of the realm and the default catalog `products`. At every startup, it adds what is missing, so an existing realm
 is completed, never reset.
 
-See [Production deployment](../deploy/production/) for running Orgkeep behind a reverse proxy: forwarded headers,
+See [Production deployment](../../deploy/production/) for running Orgkeep behind a reverse proxy: forwarded headers,
 secrets, health probes and the settings below that must never reach a real deployment.
 
 ## Keycloak
 
 | Variable | Default | What |
 |---|---|---|
-| `KEYCLOAK_URL` | **required** | Base URL of Keycloak as Orgkeep reaches it, without `/realms/...` (`http://keycloak:8080` inside Docker). Used for the admin API and to verify the tokens |
+| `KEYCLOAK_URL` | **required** | Base URL of Keycloak as Orgkeep reaches it, without `/realms/...` (`http://keycloak:8080` inside Docker, `https://keycloak:8443` with TLS on every hop). Used for the admin API and to verify the tokens. For an internal HTTPS URL signed by your own CA, see [TLS on every hop](../../deploy/production/#tls-on-every-hop) |
 | `ORGKEEP_KEYCLOAK_CLIENT_SECRET` | **required** | Secret of the client `orgkeep-admin` of the realm, whose service account Orgkeep calls the Keycloak admin API with. Given to the client when Orgkeep creates the realm |
 | `ORGKEEP_KEYCLOAK_CLIENT_ID` | `orgkeep-admin` | The id of that client |
 | `KEYCLOAK_ADMIN_USER` / `KEYCLOAK_ADMIN_PASSWORD` | none | An admin of the `master` realm, **for the first startup only**: Orgkeep uses it to create the realm and its client, nothing else. Remove them afterwards |
@@ -74,7 +74,8 @@ catalog: delete the realm and start again.
 
 A realm created by Orgkeep has internationalisation on, with English and French as languages and English as the
 default. Keycloak's login pages (the dashboard's and those of the organisation users) follow the browser language and
-show a language list. Change the languages in the Keycloak console (Realm settings > Localization): Orgkeep never
+show a language list. When a user has picked a language in the dashboard (the selector of its header), the dashboard
+passes it on and its own login page opens in that language (see [The dashboard](../../guides/dashboard/#language-and-dark-mode)). Change the languages in the Keycloak console (Realm settings > Localization): Orgkeep never
 changes them again after the creation. A realm created by an older version has internationalisation off: enable it
 there.
 
@@ -107,8 +108,10 @@ Limits:
 ## Emails
 
 Invitations are sent by Keycloak, through the SMTP server of the realm. When `ORGKEEP_SMTP_HOST` is set, Orgkeep
-writes these settings on the realm at every startup; otherwise Orgkeep starts normally and the realm keeps its own (set in the Keycloak console). With a host, the sender
-address is required: Orgkeep refuses to start without `ORGKEEP_SMTP_FROM`.
+writes these settings on the realm at every startup, and they become read-only elsewhere: the dashboard shows them, and
+`PUT` and `DELETE /api/admin/smtp` answer `409`. Without it, Orgkeep starts normally and the realm owner sets the
+server in the dashboard (**Configuration**, **Email server** tab, see [The dashboard](../../guides/dashboard/)) or with
+`/api/admin/smtp`. With a host, the sender address is required: Orgkeep refuses to start without `ORGKEEP_SMTP_FROM`.
 
 | Variable | Default | What |
 |---|---|---|
@@ -135,7 +138,7 @@ ON_PREM startup, overwriting any value changed in the Keycloak console (a warnin
 | `ORGKEEP_LOGIN_PASSWORD_MIN_LENGTH` | `12` | Minimum password length; `0` disables the password policy. Orgkeep only owns this length and the `notUsername` / `notEmail` terms: any other term added in the Keycloak console is kept |
 | `ORGKEEP_LOGIN_RESET_PASSWORD` | `true` | "Forgot password?" link on the login page |
 | `ORGKEEP_LOGIN_BRUTE_FORCE_ENABLED` | `true` | Brute force protection, always temporary: a locked account is free again after a wait. Permanent lockout is never exposed by Orgkeep (set it in the Keycloak console if you need it) |
-| `ORGKEEP_LOGIN_BRUTE_FORCE_MAX_FAILURES` | `10` | Failed logins before a lock |
+| `ORGKEEP_LOGIN_BRUTE_FORCE_MAX_FAILURES` | `10` | Failed logins before a lock. An org admin can see whether a member is locked and unlock them through the API (see [Managing accounts](../../guides/accounts/#lockout-after-failed-logins)) |
 | `ORGKEEP_LOGIN_BRUTE_FORCE_WAIT_INCREMENT` | `60s` | Added to the wait at each lock |
 | `ORGKEEP_LOGIN_BRUTE_FORCE_MAX_WAIT` | `15m` | Longest wait |
 | `ORGKEEP_LOGIN_BRUTE_FORCE_FAILURE_RESET` | `12h` | Failures are forgotten after this time without a failure |
@@ -162,8 +165,11 @@ Read by the core even without the dashboard, since the core manages the realm.
 | `ORGKEEP_SWAGGER_UI_AUTH_SERVER_URL` | the realm under `ORGKEEP_KEYCLOAK_PUBLIC_URL` | The realm as the browser sees it, for this login |
 | `ORGKEEP_DEMO_ENABLED` | `false` | Creates the demo organisation, accounts and catalogs (fixed passwords: never in production) |
 
+The OpenAPI contract of the REST API is always served on `/q/openapi`, whatever these settings say: a client can be
+generated from it (see [Getting started](../../getting-started/#the-rest-api)).
+
 `ORGKEEP_DEMO_ENABLED`, `ORGKEEP_SWAGGER_UI_LOGIN` and an `ORGKEEP_LOGIN_PASSWORD_MIN_LENGTH` below `8` must never
-reach a real deployment (see [Production deployment](../deploy/production/)). With the dashboard's public URL set to
+reach a real deployment (see [Production deployment](../../deploy/production/)). With the dashboard's public URL set to
 `https`, Orgkeep warns at startup about each of these it finds; a core-only deployment (no dashboard URL) is not
 covered by that warning.
 
@@ -202,7 +208,7 @@ docker run -p 8284:8284 \
   -e ORGKEEP_OWNER_EMAIL=owner@acme.com -e ORGKEEP_OWNER_PASSWORD=... \
   -e ORGKEEP_OWNER_FIRST_NAME=Alice -e ORGKEEP_OWNER_LAST_NAME=Martin \
   -e ORGKEEP_DASHBOARD_URL=https://dashboard.example.com \
-  ghcr.io/orgkeep/orgkeep:0.1.0
+  ghcr.io/orgkeep/orgkeep:<version>
 ```
 
 `KEYCLOAK_ADMIN_USER` and `KEYCLOAK_ADMIN_PASSWORD` are only for the first startup: remove them afterwards.

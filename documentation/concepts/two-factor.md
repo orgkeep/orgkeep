@@ -2,7 +2,7 @@
 title: Two-factor authentication
 description: How an organisation requires a second factor of its members, who can lift it, what a member sees, and what Orgkeep assumes about your identity providers.
 sidebar:
-  order: 7
+  order: 10
 ---
 
 An organisation can require a **second factor** (an authenticator app, TOTP) of all its members. This is a classic

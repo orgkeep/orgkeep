@@ -16,13 +16,16 @@ The teams are the groups under `/<org>/user-groups`, in a flat list. A user can 
 predefined and cannot be deleted:
 
 - `admin`: its members are org admins (role `org-admin`, see [Organisations](../organisations/));
-- `users`: every member of the organisation is in it, and cannot be taken out (role `org-user`).
+- `users`: every member of the organisation is in it, and cannot be taken out (role `org-user`), **except the
+  owners**: the realm owner takes a member out of `users` when it makes it an owner, and puts it back when it revokes
+  the ownership (see [Owners](../organisations/#owners)).
 
 The org admin creates the others: `sales`, `accounting`, one per application, whatever fits the organisation. Deleting
 a team removes what it gave from its members.
 
 To give something to **every** member, configure the team `users`: there is no separate notion of default role. In the
-demo, `users` gives `products/billing`, which is why `org-user` gets it.
+demo, `users` gives `products/billing`, which is why `org-user` gets it. Remember that the owners are not in `users`: to
+give something to them too, put them in a team that gives it as well.
 
 ## What a team gives
 

@@ -1,6 +1,6 @@
 ---
 title: Two-factor enrolment API
-description: Enrol a member's authenticator app from your own backend, without a Keycloak page: start, show the QR code, confirm.
+description: "Enrol a member's authenticator app from your own backend, without a Keycloak page: start, show the QR code, confirm."
 sidebar:
   order: 11
 ---

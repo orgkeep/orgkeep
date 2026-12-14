@@ -1,37 +1,147 @@
 ---
 title: Production deployment
-description: Running Orgkeep behind a TLS-terminating reverse proxy, with health probes, secrets and the settings a real deployment must not keep from the demo.
+description: Running Orgkeep behind a reverse proxy with TLS on every hop (browser, proxy, Keycloak, Orgkeep, PostgreSQL), with certificates, health probes, secrets and the settings a real deployment must not keep from the demo.
 sidebar:
   order: 11
 ---
 
-This guide covers a real deployment of Orgkeep: a reverse proxy that terminates TLS in front of Keycloak and Orgkeep,
-the settings each side needs, the secrets to manage, the settings to never carry over from a demo, health probes and
-two reverse proxy snippets (Caddy, nginx) plus a Kubernetes snippet.
+This guide covers a real deployment of Orgkeep: a reverse proxy in front of Keycloak and Orgkeep, with **TLS on every
+hop**, the certificates and the settings each side needs, the secrets to manage, the settings to never carry over from a
+demo, health probes and two reverse proxy snippets (Caddy, nginx) plus a Kubernetes snippet. Plain HTTP between the
+components is only for everything on a single machine, see [the box at the end](#everything-on-a-single-machine).
 
 Example hostnames below are neutral placeholders: `dashboard.example.com` (the dashboard, browsers), `login.example.com`
 (Keycloak, browsers) and `api.example.com` (a realm owner API protected by Orgkeep). Never use `orgkeep.*` hostnames:
 the login hostname is seen by every user of every organisation, and nothing in it should reveal that Orgkeep sits
-behind Keycloak.
+behind Keycloak. The internal names (`keycloak`, `orgkeep`, `postgres`) are those of the services on your private
+network: the names of a compose file or of Kubernetes services.
 
 ## Architecture
 
 ```
-Browser ──TLS──▶ Reverse proxy ──plain HTTP──▶ Keycloak
-                              └──plain HTTP──▶ Orgkeep ──plain HTTP──▶ Keycloak (internal URL)
-                                                              │
-                                                     PostgreSQL (Keycloak's database only)
+Browser ──TLS─▶ Proxy ─┬─TLS─▶ Keycloak ──TLS─▶ PostgreSQL
+                       │          ▲
+                       │         TLS (internal URL)
+                       │          │
+                       └─TLS─▶ Orgkeep
 ```
 
-TLS ends at the reverse proxy. Keycloak and Orgkeep talk plain HTTP to each other and to the proxy, on a private
-network the browser never reaches directly. PostgreSQL is Keycloak's database; Orgkeep has none of its own, everything
-it needs is stored in Keycloak.
+Every arrow is TLS, and Keycloak and Orgkeep both listen on 8443. The reverse proxy decrypts what the browser sends, then
+encrypts it again towards Keycloak or Orgkeep (a proxy that only passes the TLS through could not add the
+`X-Forwarded-*` headers Orgkeep needs). PostgreSQL is Keycloak's database; Orgkeep has none of its own, everything it
+needs is stored in Keycloak.
+
+Why not stop TLS at the proxy: the hops behind it carry the passwords of the users, their session cookies and tokens,
+the secret of the `orgkeep-admin` client (which administers the whole realm) and the password of the database. Anyone who
+can listen on the internal network would read them. The one reasonable exception is a deployment on a single machine
+(see [the box at the end](#everything-on-a-single-machine)).
 
 Two images, depending on what you deploy:
 
 - `ghcr.io/orgkeep/orgkeep-core`: the REST API alone, for integrating Orgkeep through your own screens and tools.
 - `ghcr.io/orgkeep/orgkeep`: the same API plus the dashboard (the web UI for the realm owner and the org admins), one
   process, one image.
+
+## TLS on every hop
+
+Every setting below was run for real: Orgkeep 0.4.0 and its Keycloak image (Keycloak 26.8.1), PostgreSQL 16, with Caddy 2.9
+and with nginx as the proxy. A complete login to the dashboard and the creation of the realm worked, with the plain ports
+closed.
+
+### Certificates
+
+You need an **internal CA**, and **one certificate per component** whose subject alternative name (SAN) is the internal
+name the others use to reach it: `keycloak`, `orgkeep` and `postgres`. Every client of a component gets `ca.crt` to
+verify it. The reverse proxy has its own certificate for the public names (`dashboard.example.com`,
+`login.example.com`), usually from a public CA, which Caddy gets and renews by itself.
+
+A short example with `openssl` (a CA valid ten years, certificates valid one year):
+
+```
+openssl req -x509 -newkey rsa:4096 -nodes -days 3650 -subj "/CN=Internal CA" -keyout ca.key -out ca.crt
+
+# once per component: keycloak, orgkeep, postgres
+openssl req -newkey rsa:2048 -nodes -subj "/CN=keycloak" -keyout keycloak.key -out keycloak.csr
+openssl x509 -req -in keycloak.csr -CA ca.crt -CAkey ca.key -CAcreateserial -days 365 \
+  -extfile <(printf "subjectAltName=DNS:keycloak\nextendedKeyUsage=serverAuth") -out keycloak.crt
+```
+
+The `<(...)` needs bash. `openssl` makes the keys readable by their owner only (mode `0600`), and each container must
+read its own key: Orgkeep runs as user 185 and Keycloak as user 1000, so `chown 185 orgkeep.key` and
+`chown 1000 keycloak.key` (the mode stays `0600`). On Kubernetes, the files of a secret volume are readable by default;
+if you restrict `defaultMode`, set `fsGroup` in the security context of the pod. In a shell, quote `KC_DB_URL`: the `&` of its value would end the command.
+
+Keep `ca.key` offline once the certificates are made. On Kubernetes, let **cert-manager** do it: a `CA` issuer, and one
+`Certificate` per component with its service name in `dnsNames`; it stores `tls.crt`, `tls.key` and `ca.crt` in a secret
+and renews them.
+
+Certificates expire, and a certificate that expired or a CA forgotten on one client is the main new way to break the
+deployment: automate the renewal. After a renewal, restart the component to be sure it uses the new certificate
+(whether Keycloak and Orgkeep pick it up without a restart was not tested).
+
+### Keycloak
+
+| Setting | Value |
+|---|---|
+| `KC_HTTP_ENABLED` | `false` |
+| `KC_HTTPS_CERTIFICATE_FILE` | `/certs/keycloak.crt` |
+| `KC_HTTPS_CERTIFICATE_KEY_FILE` | `/certs/keycloak.key` |
+
+Everything else of [Keycloak side](#keycloak-side) stays the same (`KC_HOSTNAME`, `KC_PROXY_HEADERS`,
+`KC_HOSTNAME_BACKCHANNEL_DYNAMIC`). Keycloak now listens on **8443**. Its **management port 9000** becomes HTTPS too,
+which breaks a probe in plain HTTP, such as the healthcheck of a compose file: probe it with the scheme HTTPS, or set
+`KC_HTTP_MANAGEMENT_SCHEME=http` to keep that port in HTTP.
+
+### Keycloak to PostgreSQL
+
+On the PostgreSQL side, turn on `ssl=on` with `ssl_cert_file` and `ssl_key_file` (for instance
+`-c ssl=on -c ssl_cert_file=/certs/postgres.crt -c ssl_key_file=/certs/postgres.key`). PostgreSQL refuses a key that is
+readable by others: the key must be `0600` and owned by the `postgres` user, so a key mounted from a secret may need to
+be copied first. On the Keycloak side:
+
+```
+KC_DB_URL=jdbc:postgresql://postgres:5432/keycloak?sslmode=verify-full&sslrootcert=/certs/ca.crt
+```
+
+`verify-full` also checks the name of the server against the certificate. This makes the connections use TLS; to make
+PostgreSQL **refuse** the ones without it, use `hostssl` in `pg_hba.conf` (not tested).
+
+### Orgkeep as a server
+
+| Setting | Value |
+|---|---|
+| `QUARKUS_HTTP_SSL_CERTIFICATE_FILES` | `/certs/orgkeep.crt` |
+| `QUARKUS_HTTP_SSL_CERTIFICATE_KEY_FILES` | `/certs/orgkeep.key` |
+| `QUARKUS_HTTP_INSECURE_REQUESTS` | `disabled` |
+
+Orgkeep then listens on **8443** (instead of 8282 or 8284) and refuses plain HTTP. Its **health port 9000 stays HTTP**,
+so its probes do not change.
+
+### Orgkeep as a client of Keycloak
+
+| Setting | Value |
+|---|---|
+| `KEYCLOAK_URL` | `https://keycloak:8443` |
+| `QUARKUS_TLS_KEYCLOAK_TRUST_STORE_PEM_CERTS` | `/certs/ca.crt` |
+| `QUARKUS_KEYCLOAK_ADMIN_CLIENT_TLS_CONFIGURATION_NAME` | `keycloak` |
+| `QUARKUS_OIDC_TLS_TLS_CONFIGURATION_NAME` | `keycloak` |
+| `QUARKUS_OIDC_DASHBOARD_TLS_TLS_CONFIGURATION_NAME` | `keycloak` (image with the dashboard only) |
+
+The first one defines a TLS configuration named `keycloak`, the other three plug it into the three clients of Keycloak:
+the admin API, the validation of the tokens of the REST API, and the login of the dashboard. With a certificate signed
+by a public CA, none of the four is needed.
+
+If the trust store or the admin client setting is missing, Orgkeep keeps logging "Keycloak still not reachable" in a loop
+at startup, and never says that the certificate is the cause. If the two `QUARKUS_OIDC_*` settings are missing, Orgkeep
+starts, but `/q/health/ready` stays DOWN ("OIDC Provider Health Check"), the REST API answers `500` to a token, the
+login of the dashboard fails, and the log says "OIDC Server is not available". With only one of them missing, only its part fails, and `/q/health/ready`
+is UP. In both cases, check these settings and
+that `ca.crt` is mounted.
+
+### The APIs of the realm owner
+
+Your own APIs call Keycloak too (the keys, the introspection), on the internal URL. They must **trust the same CA**:
+add `ca.crt` to their trust store.
 
 ## Keycloak side
 
@@ -41,7 +151,7 @@ Keycloak needs to know its own public URL and that it is behind a proxy:
 |---|---|---|
 | `KC_HOSTNAME` | `https://login.example.com` | The public URL browsers and token issuers use; without it Keycloak would advertise its internal address |
 | `KC_PROXY_HEADERS` | `xforwarded` | Trust `X-Forwarded-*` from the proxy to resolve the public scheme, host and port |
-| `KC_HTTP_ENABLED` | `true` | Keycloak itself serves plain HTTP; TLS is the proxy's job |
+| `KC_HTTP_ENABLED` | `false` | Keycloak serves HTTPS only, on 8443, with its own certificate (see [TLS on every hop](#keycloak)) |
 | `KC_HOSTNAME_BACKCHANNEL_DYNAMIC` | `true` | Orgkeep and the realm owner's APIs call Keycloak on its internal URL for token validation and the admin API; without this, Keycloak would only accept calls to `KC_HOSTNAME` |
 | `KC_HEALTH_ENABLED` | `true` | Keycloak's own health probes, used by the orchestrator the same way as Orgkeep's |
 
@@ -56,7 +166,7 @@ you prefer to keep `/admin/` off the public hostname.
 
 | Setting | Value | Why |
 |---|---|---|
-| `KEYCLOAK_URL` | the internal URL, e.g. `http://keycloak:8080` | How Orgkeep itself reaches Keycloak (admin API, token validation) |
+| `KEYCLOAK_URL` | the internal URL, e.g. `https://keycloak:8443` | How Orgkeep itself reaches Keycloak (admin API, token validation). Its CA must be trusted, see [TLS on every hop](#orgkeep-as-a-client-of-keycloak) |
 | `ORGKEEP_KEYCLOAK_PUBLIC_URL` | `https://login.example.com` | Keycloak as browsers see it: the token issuer, and the console link shown to the realm owner |
 | `ORGKEEP_DASHBOARD_URL` | `https://dashboard.example.com` | **Must equal the public origin exactly** (scheme, host, and port if not the default one). Orgkeep builds the dashboard client's redirect URI from it |
 
@@ -70,7 +180,7 @@ If a login request reaches Orgkeep with a resolved origin that does not match `O
 rate-limited WARN naming both origins, for example:
 
 ```
-Dashboard login reached as http://orgkeep:8284 but ORGKEEP_DASHBOARD_URL is https://dashboard.example.com: Keycloak
+Dashboard login reached as https://orgkeep:8443 but ORGKEEP_DASHBOARD_URL is https://dashboard.example.com: Keycloak
 will refuse the redirect_uri. Behind a reverse proxy, make it send X-Forwarded-Proto, X-Forwarded-Host and
 X-Forwarded-Port; otherwise fix ORGKEEP_DASHBOARD_URL.
 ```
@@ -119,6 +229,12 @@ configurable) before exiting with the same "unreachable" message as before. This
 together on an orchestrator without Orgkeep crash-looping while Keycloak comes up. Other failures (a wrong secret, a
 missing realm without bootstrap credentials) still fail immediately: retrying them would only delay the message.
 
+With TLS on the internal hop, a missing CA, trust store or admin client setting (see
+[Orgkeep as a client of Keycloak](#orgkeep-as-a-client-of-keycloak)) looks like Keycloak not being reachable: Orgkeep
+logs "Keycloak still not reachable" during the whole window, without naming the certificate. The `QUARKUS_OIDC_*`
+settings are different: Orgkeep starts without them. `/q/health/ready` stays DOWN when both are missing, but is UP when
+only one is: the REST API or the login of the dashboard then fails alone.
+
 The very first successful startup creates the realm, its owner, the login client and the default catalog. Every later
 startup completes what is missing, it never resets an existing realm.
 
@@ -134,25 +250,34 @@ in the images:
 | `/q/health/started` | The startup bootstrap finished |
 
 Port 9000 is not meant to be reached from outside the private network: do not proxy it, the same way you would not
-proxy Keycloak's own management port.
+proxy Keycloak's own management port. Orgkeep's port 9000 stays plain HTTP even when its main port is HTTPS; the one of
+Keycloak follows its main port (see [TLS on every hop](#keycloak)).
 
 ## Caddy snippet
 
-The shape below matches what the project's own TLS-enabled demo compose uses, with real hostnames instead of a
-self-signed certificate:
+Tested with Caddy 2.9. Caddy verifies the certificate of Orgkeep and of Keycloak against the internal CA:
 
 ```caddy
 dashboard.example.com {
-    reverse_proxy orgkeep:8284
+    reverse_proxy https://orgkeep:8443 {
+        transport http {
+            tls_trust_pool file /certs/ca.crt
+        }
+    }
 }
 
 login.example.com {
-    reverse_proxy keycloak:8080
+    reverse_proxy https://keycloak:8443 {
+        transport http {
+            tls_trust_pool file /certs/ca.crt
+        }
+    }
 }
 ```
 
-Caddy sends `X-Forwarded-Proto`, `X-Forwarded-Host` and `X-Forwarded-For` by default, obtains and renews certificates
-automatically, and needs no extra configuration for the forwarded headers Orgkeep relies on.
+Caddy sends `X-Forwarded-Proto`, `X-Forwarded-Host` and `X-Forwarded-For` by default, obtains and renews the certificate
+of the public names automatically, and needs no extra configuration for the forwarded headers Orgkeep relies on (on a
+public port other than 443, add `header_up X-Forwarded-Port <port>`).
 
 ## nginx snippet
 
@@ -163,8 +288,18 @@ server {
 
     # ... ssl_certificate, ssl_certificate_key ...
 
+    # The dashboard's own session cookie coming back in on later requests needs room on the way in (this directive
+    # is only allowed at the http or server level, not in a location).
+    large_client_header_buffers 4 16k;
+
     location / {
-        proxy_pass http://orgkeep:8284;
+        proxy_pass https://orgkeep:8443;
+        # Verify the certificate of Orgkeep against the internal CA. Without proxy_ssl_verify on, nginx encrypts
+        # but does not check who it talks to.
+        proxy_ssl_trusted_certificate /certs/ca.crt;
+        proxy_ssl_verify on;
+        proxy_ssl_server_name on;
+        proxy_ssl_name orgkeep;
         proxy_set_header Host $host;
         proxy_set_header X-Forwarded-Proto $scheme;
         proxy_set_header X-Forwarded-Host $host;
@@ -176,19 +311,18 @@ server {
         proxy_buffer_size 16k;
         proxy_buffers 4 16k;
         proxy_busy_buffers_size 16k;
-        # The dashboard's own session cookie coming back in on later requests needs the same room on the way in.
-        large_client_header_buffers 4 16k;
     }
 }
 ```
 
-A matching `server` block, pointed at `keycloak:8080`, proxies Keycloak on its own hostname (`login.example.com`).
+A matching `server` block, with `proxy_pass https://keycloak:8443;` and `proxy_ssl_name keycloak;`, proxies Keycloak on
+its own hostname (`login.example.com`).
 
-The buffer values above are not measured against a running deployment in this repository (the TLS compose used to
-verify the Caddy snippet does not exercise nginx): they follow the sizing nginx's and Keycloak's own reverse-proxy
-documentation recommend for large cookies, scaled up from nginx's default (4k or 8k depending on the platform) to a
-safe round number. Treat them as a starting point, and raise them further if your proxy's own logs still show
-"upstream sent too big header" for a particular deployment (extra claims, many organizations or roles on a token can
+Tested with the stable version of nginx: with these values, a complete login to the dashboard works. The size of the
+buffers is still not measured: the values follow the sizing nginx's and Keycloak's own reverse-proxy documentation
+recommend for large cookies, scaled up from nginx's default (4k or 8k depending on the platform) to a safe round number.
+Treat them as a starting point, and raise them further if your proxy's own logs still show
+"upstream sent too big header" for a particular deployment (extra claims, many organisations or roles on a token can
 grow the cookies further).
 
 ## Kubernetes
@@ -220,13 +354,17 @@ spec:
         - name: orgkeep
           image: ghcr.io/orgkeep/orgkeep:<version>
           ports:
-            - containerPort: 8284
+            - containerPort: 8443
             - containerPort: 9000
           envFrom:
             - configMapRef:
                 name: orgkeep-config
             - secretRef:
                 name: orgkeep-secrets
+          volumeMounts:
+            - name: tls
+              mountPath: /certs
+              readOnly: true
           startupProbe:
             httpGet:
               path: /q/health/started
@@ -241,7 +379,17 @@ spec:
             httpGet:
               path: /q/health/live
               port: 9000
+      volumes:
+        - name: tls
+          secret:
+            secretName: orgkeep-tls # tls.crt, tls.key and ca.crt, for instance made by cert-manager
 ```
+
+The settings of [TLS on every hop](#orgkeep-as-a-server) go in `orgkeep-config`, with the paths of the mounted files
+(`/certs/tls.crt`, `/certs/tls.key`, `/certs/ca.crt`). The Service and the Ingress or the proxy point at port **8443**
+and speak HTTPS to it. The probes of Orgkeep stay in HTTP on 9000. For Keycloak, mount its own certificate the same way,
+and give its probes on port 9000 `scheme: HTTPS` in `httpGet` (unless you keep that port in HTTP with
+`KC_HTTP_MANAGEMENT_SCHEME=http`).
 
 `strategy: Recreate` avoids a rolling update briefly running two instances at once; the probes above only make sense
 with `replicas: 1`. `startupProbe` gates the other two probes until it succeeds, so `failureThreshold` needs enough
@@ -250,9 +398,29 @@ start on an existing realm.
 
 ## Security
 
-- Keep Orgkeep's port (8282 / 8284) and the management port (9000) off the public network; only the reverse proxy
-  should be reachable from the browser side.
+- Keep Orgkeep's port (8443, or 8282 / 8284 without TLS) and the management port (9000) off the public network; only the
+  reverse proxy should be reachable from the browser side. The same goes for the ports of Keycloak (8443 and 9000).
 - `QUARKUS_HTTP_PROXY_TRUSTED_PROXIES` is worth setting if Orgkeep's port could otherwise be reached directly: without
   it, anyone reaching that port can forge `X-Forwarded-*` headers. The impact of a forged header is limited (Keycloak
   still only accepts the dashboard's real redirect URI, the actual OIDC URLs Orgkeep's own code uses are unaffected),
   but a forged request still trips the login-origin WARN, which is rate-limited precisely because of this.
+
+## Everything on a single machine
+
+:::note
+When Keycloak, Orgkeep, PostgreSQL and the proxy all run on **one machine**, and nothing else can listen on it, plain HTTP
+between the components is acceptable: only the proxy has TLS, which is the simplest setup, with a single certificate.
+Go back to HTTP like this:
+
+- **Keycloak**: `KC_HTTP_ENABLED=true`, and no `KC_HTTPS_CERTIFICATE_FILE` nor `KC_HTTPS_CERTIFICATE_KEY_FILE`. Remove
+  `sslmode` and `sslrootcert` from `KC_DB_URL`, and the `ssl` settings of PostgreSQL;
+- **Orgkeep as a server**: remove **all** the settings of [Orgkeep as a server](#orgkeep-as-a-server), including
+  `QUARKUS_HTTP_INSECURE_REQUESTS`. Orgkeep listens on **8284** (8282 for the image without the dashboard);
+- **Orgkeep as a client**: `KEYCLOAK_URL=http://keycloak:8080`, and remove the four TLS settings of
+  [Orgkeep as a client of Keycloak](#orgkeep-as-a-client-of-keycloak);
+- **The proxy**: to Keycloak, `reverse_proxy keycloak:8080` or `proxy_pass http://keycloak:8080;`; to Orgkeep,
+  `reverse_proxy orgkeep:8284` or `proxy_pass http://orgkeep:8284;`. Remove the `transport` block (Caddy) or the
+  `proxy_ssl_*` lines (nginx).
+
+The rest of this guide (forwarded headers, secrets, probes, the buffers of nginx) is the same.
+:::

@@ -29,16 +29,19 @@ objects only, and a realm may have to be created again. Feedback is welcome in t
 ## Where to start
 
 - [Getting started](getting-started/): run the demo stack and look around, in a few minutes.
+- [The dashboard](guides/dashboard/): what each role sees and where the settings of the realm are.
 - [Configuration](reference/configuration/): every setting of the core and of the dashboard.
 - [Two-factor enrolment API](reference/two-factor-enrolment/): enrol a member's authenticator app from your own backend.
-- [Production deployment](deploy/production/): behind a reverse proxy, with health probes.
+- [Production deployment](deploy/production/): TLS on every hop, behind a reverse proxy, with health probes.
+- The REST API has a complete OpenAPI contract at `/q/openapi` of your instance, to generate a client from (see
+  [Getting started](getting-started/#the-rest-api)).
 
 ## Concepts
 
 The model behind Orgkeep, in the order it is easiest to read:
 
-- [Organisations](concepts/organisations/): the realm owner, the organisations, their roles, members, service accounts
-  and how an organisation is laid out in Keycloak.
+- [Organisations](concepts/organisations/): the realm owner, the organisations, their roles, owners, members, service
+  accounts, and how an organisation is laid out in Keycloak.
 - [Catalogs, products and features](concepts/catalogs/): what the realm owner sells, simple and metered products,
   parameters, catalog roles, and what an organisation bought.
 - [Teams](concepts/teams/): how an org admin gives products, features and catalog roles to its users.
@@ -52,8 +55,9 @@ The model behind Orgkeep, in the order it is easiest to read:
 - [Integrating your applications and APIs](guides/integrators/): how an application gets its tokens, and how an API
   verifies them, checks a feature, counts against the pools and reads the parameters, with the Java library
   [orgkeep-token](https://github.com/orgkeep/orgkeep-token) for Spring Boot, Quarkus and plain Java.
-
-More is coming: guides for the realm owner and the org admins.
+- [The dashboard](guides/dashboard/): what each role sees, the tabs of the Configuration page, the language and the
+  dark mode.
+- [Managing accounts](guides/accounts/): suspension, seats, attributes of an organisation, account ids and lockout.
 
 ## Links
 

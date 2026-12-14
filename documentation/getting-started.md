@@ -60,6 +60,8 @@ The realm is `demo`, and every password is `password`.
 
    ![The organisations in the dashboard](./images/organisations.png)
 
+   The screenshots come from a realm with five organisations: the demo starts with `acme` only.
+
 2. Open the **catalogs**: a catalog groups the products you sell, with their features and quotas. Open a product to
    see its features.
 
@@ -83,8 +85,14 @@ The realm is `demo`, and every password is `password`.
 6. As `realm-owner`, open **Configuration**, **Tokens** tab, and turn on **Lightweight tokens**. Ask for a new token and call
    again: the token is much smaller, and the API reads the same rights by introspection.
 
+## The REST API
+
 The REST API has its own documentation in Swagger UI, http://localhost:8284/q/swagger-ui (**Authorize** with
-`realm-owner` / `password`), and its contract is at http://localhost:8284/q/openapi.
+`realm-owner` / `password`), and its contract is at http://localhost:8284/q/openapi. The contract is complete, so you
+can generate a client from it with the tool of your language. Orgkeep publishes **no generated client**. The `pattern`
+of some parameters (the key of an organisation attribute, the redirect URI fields) uses possessive quantifiers (`*+`,
+`++`), which Java understands and JavaScript does not: a client generated for JavaScript or TypeScript has to drop or
+rewrite those patterns, and the server validates them anyway.
 
 ## Start over, or stop
 
@@ -101,6 +109,8 @@ is kept between restarts.
   quotas and pools, and what a [token](../concepts/token/) looks like, with the tokens of `paul` and `emma`.
 - The [guide for integrators](../guides/integrators/) shows how your applications get their tokens and how your APIs
   check a feature, count against the pools and read the parameters.
+- [The dashboard](../guides/dashboard/) shows what each role sees, and
+  [Managing accounts](../guides/accounts/) covers suspension, seats, attributes and account ids.
 - Every setting of the `orgkeep` service is in the [configuration reference](../reference/configuration/).
 - The demo README in
   [orgkeep-examples](https://github.com/orgkeep/orgkeep-examples/tree/main/docker-compose) explains how the services

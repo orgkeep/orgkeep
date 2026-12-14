@@ -10,7 +10,7 @@ teams give them. This page shows what that looks like, and how an API reads it. 
 [orgkeep-token](https://github.com/orgkeep/orgkeep-token) (`org.orgkeep:orgkeep-token`) reads it for you, and what an
 API then does with it is in the [guide for integrators](../../guides/integrators/). The examples are those of the
 [demo stack](../../getting-started/), so you can reproduce them: the realm owner sees the claims that a member would
-get with **Token preview** in the dashboard (the page of a member, or of a team).
+get with **Token preview** in the dashboard (the **Members** tab of an organisation, or the page of a team).
 
 ![The token preview of a member](../images/token-preview.png)
 
@@ -54,7 +54,8 @@ A few rules:
 - Only the **access token** (and its introspection) carries them: neither the ID token nor the userinfo endpoint.
 
 In every example below, the claims that Keycloak adds anyway (`iss`, `sub`, `exp`, `aud`, `scope`, the roles of the
-client `account`...) are left out, only the claims that Orgkeep writes are kept.
+client `account`...) are left out, only the claims that Orgkeep writes are kept, plus `organization`, the native claim
+of Keycloak that tells the organisation: it is the key of the counters (see [A service account](#a-service-account)).
 
 ## A simple product, the pool of the organisation only
 
@@ -91,6 +92,7 @@ organisation, `monthly`). The same member now gets two pools:
 
 ```json
 {
+  "organization": ["acme"],
   "resource_access": {
     "org-acme": { "roles": ["org-user"] },
     "products": { "roles": ["billing"] }
@@ -115,6 +117,7 @@ parts of the token for `prod` are shown:
 
 ```json
 {
+  "organization": ["acme"],
   "resource_access": {
     "prod": {
       "roles": [
@@ -153,6 +156,7 @@ Token asked with `scope=openid prod`:
 
 ```json
 {
+  "organization": ["acme"],
   "resource_access": {
     "org-acme": { "roles": ["org-user"] },
     "prod": {
@@ -203,6 +207,7 @@ new (the larger quotas of the sandbox, and no team quota there):
 
 ```json
 {
+  "organization": ["acme"],
   "resource_access": {
     "prod": { "roles": ["billing:search", "billing:stats", "shop:search", "shop:write"] },
     "sandbox": { "roles": ["billing:search", "billing:stats", "shop:search", "shop:write"] }
@@ -238,6 +243,7 @@ assigned to an organisation at 1000 a month, with a team `ops` that has a team q
 
 ```json
 {
+  "organization": ["acme"],
   "resource_access": {
     "prod": { "roles": ["shop-repository"] }
   },
@@ -256,6 +262,7 @@ product:
 
 ```json
 {
+  "organization": ["acme"],
   "resource_access": {
     "prod": { "roles": ["billing:search"] }
   },
@@ -315,6 +322,26 @@ of this team:
 - The realm owner can switch the tokens of a service account to lightweight tokens, see
   [Lightweight tokens](#lightweight-tokens).
 
+## Attributes of the organisation and account id
+
+Two more claims come from the realm owner's own data, see [Managing accounts](../../guides/accounts/). For `paul`, with
+the attribute `plan` of `acme` set to `gold` and exposed, and the account id `CRM-1042`:
+
+```json
+{
+  "organization": ["acme"],
+  "org": { "plan": "gold" },
+  "account_id": "CRM-1042"
+}
+```
+
+- `org.<key>` is the claim of an attribute of the organisation that the realm owner **exposed** (up to 10 keys for the
+  realm). In the JSON it is one `org` object with one entry per key. An organisation that did not set the attribute
+  has no entry. It is in the access token and the introspection, **not** in the ID token, the
+  userinfo or a lightweight token.
+- `account_id` is at the top level, because it describes the account, not the organisation. It is in lightweight tokens
+  too.
+
 ## Which catalogs are in the token
 
 Each catalog is an **optional client scope**: the token holds a catalog (`resource_access.<catalog>`, the claims
@@ -363,14 +390,24 @@ dashboard (`lightweightTokens` in `PUT /api/admin/login-client`). It applies to 
 tokens of the users of the organisations): the tokens of the service accounts stay full unless the realm owner switches
 them (see below), and the ones used to call the REST API of Orgkeep always stay full. Every API that receives user tokens must then introspect. A lightweight token carries the claim
 `"lightweight": true`, a marker of Orgkeep, so that an API that receives both kinds introspects only the ones that
-carry it. It keeps standard claims such as `iss`, `client_id`, `exp`, `iat` and `jti`, and the `scope` claim, but
-neither `sub` nor `aud` (the API reads the subject from the introspection), no roles, no profile.
+carry it. It keeps the standard claims `exp`, `iat`, `jti`, `iss`, `sub`, `typ`, `azp` (the client, there is no
+`client_id` in it) and `sid`, the `scope` claim, the claim `organization` and, when the realm owner set one,
+[`account_id`](../../guides/accounts/#account-ids), but no `aud`, no roles, no profile and no `org.<key>` claim (see
+below). In a realm created before 0.3, `sub` and `organization` are only in the introspection.
 
 ```json
 {
+  "exp": 1765720000,
+  "iat": 1765719700,
+  "jti": "8d1f7c3e-52b0-4f0a-9c1e-6a5b2d9e4f10",
   "iss": "http://localhost:8280/realms/demo",
-  "client_id": "demo",
-  "scope": "openid profile email prod",
+  "sub": "5c1d4a52-7f0e-4c58-9a57-0d0f2a9c3b11",
+  "typ": "Bearer",
+  "azp": "demo",
+  "sid": "2b7e1a90-3c4d-4e5f-8a6b-7c8d9e0f1a2b",
+  "scope": "openid organization profile products prod email",
+  "account_id": "CRM-1042",
+  "organization": ["acme"],
   "lightweight": true
 }
 ```
@@ -381,7 +418,7 @@ the organisation), or `PUT /api/admin/organisations/{org}/service-accounts/{sa}/
 org admins neither see nor change it. The realm owner also sets a **default for the new service accounts**, in the
 **Service accounts** section of the **Tokens** tab of **Configuration**, or with `PUT /api/admin/service-accounts/settings`: it
 applies to the service accounts created afterwards and leaves the existing ones unchanged. Once switched, the
-tokens of a service account are lightweight like the users' ones, so the roles and the `organization` claim are only in the introspection.
+tokens of a service account are lightweight like the users' ones, so the roles are only in the introspection (the claim `organization` is in both).
 
 The introspection answers with the claims computed from the current state of the session, not frozen at issue time, so
 the rights are up to date, and a token is inactive after a logout (`"active": false`). For the token of a member of
@@ -391,6 +428,7 @@ of the previous sections (the claims of the other catalogs and the standard ones
 ```json
 {
   "active": true,
+  "organization": ["acme"],
   "resource_access": {
     "org-acme": { "roles": ["org-user"] },
     "prod": { "roles": ["billing:search", "billing:stats", "shop:search", "shop:write"] }

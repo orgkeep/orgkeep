@@ -172,7 +172,7 @@ In the demo, `acme` bought:
 |---|---|---|
 | `products/billing` | | 1000 / monthly |
 | `prod/billing` | `read`, `write`, `stats`, `search`, `dig` | `search` 200 / daily, `dig` 100 / daily |
-| `prod/shop` | `write`, `stats`, `search` | `search` 100 / daily |
+| `prod/shop` | `write`, `stats`, `search` | `search` 100 / daily, soft |
 | `sandbox/billing` | the same as in `prod` | `search` 1000 / daily, `dig` 1000 / daily |
 | `sandbox/shop` | the same as in `prod` | `search` 1000 / daily |
 

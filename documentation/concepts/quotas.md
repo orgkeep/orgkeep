@@ -92,7 +92,7 @@ old periods remain for overage reports and billing.
 
 The organisation is part of the key because two organisations both have a pool `/`. The token tells which one, the same
 way for a person and for a service account: the claim `organization`, an array with the organisation (`["acme"]`). It is
-in every full token and in the introspection answer.
+in every full token, in lightweight tokens too, and in the introspection answer.
 
 A person also has the key `org-<org>` of `resource_access` (`org-acme`, with the roles `org-user`, `org-admin` or
 `org-owner`); no catalog can be named with the prefix `org-`, so such a key is always an organisation. A service account

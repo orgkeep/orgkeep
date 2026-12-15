@@ -49,7 +49,7 @@ say what to check:
 | Message | Cause |
 |---|---|
 | `Realm '...' not found at ...` | The realm does not exist and `KEYCLOAK_ADMIN_USER` / `KEYCLOAK_ADMIN_PASSWORD` are not set. Set them for the first startup, and check `KEYCLOAK_URL` and `ORGKEEP_REALM_NAME` |
-| `Keycloak refused the client '...'` | Wrong `ORGKEEP_KEYCLOAK_CLIENT_SECRET`, or the client was deleted or disabled (see Clients > `orgkeep-admin` > Credentials; the events of the realm tell which). A deleted client is created again: confidential, service account enabled, *Full scope allowed* on, service account role `realm-management/realm-admin` |
+| `Keycloak refused the client '...'` | Wrong `ORGKEEP_KEYCLOAK_CLIENT_SECRET`, or the client was deleted or disabled (see Clients > `orgkeep-admin` > Credentials; if the admin events are on in the realm, they tell which). A deleted client is created again: confidential, service account enabled, *Full scope allowed* on, service account role `realm-management/realm-admin` |
 | `The client '...' lacks rights on the admin API` | The service account lost `realm-management/realm-admin`, or *Full scope allowed* is off (Clients > `orgkeep-admin` > Client scopes > Dedicated scope) |
 | `Keycloak refused KEYCLOAK_ADMIN_USER / KEYCLOAK_ADMIN_PASSWORD` | The admin of `master` was refused at the first startup |
 
@@ -120,8 +120,13 @@ server in the dashboard (**Configuration**, **Email server** tab, see [The dashb
 | `ORGKEEP_SMTP_FROM` | **required** with a host | Sender address |
 | `ORGKEEP_SMTP_FROM_DISPLAY_NAME` | none | Sender name |
 | `ORGKEEP_SMTP_USERNAME` / `ORGKEEP_SMTP_PASSWORD` | none | Authentication, enabled when the username is set |
-| `ORGKEEP_SMTP_STARTTLS` / `ORGKEEP_SMTP_SSL` | `false` | |
+| `ORGKEEP_SMTP_STARTTLS` / `ORGKEEP_SMTP_SSL` | `false` | Turn one on for a server outside your network: invitation and password-reset links travel in these emails |
 | `ORGKEEP_INVITATION_LINK_LIFESPAN` | `72h` | Validity of the link of the invitation email |
+
+## Concurrency and background operations
+
+| Variable | Default | What |
+|---|---|---|
 | `ORGKEEP_LOCKS_MAX_WAIT` | `2s` | How long a short write (adding or removing a member, creating an organisation) waits for a change in progress on the same organisation before answering `409`. Enabling, disabling and deleting an organisation never wait |
 | `ORGKEEP_ORGANISATIONS_OPERATIONS_CONCURRENCY` | `2` | Organisations enabled or disabled at the same time in the background (at least 1). The members of one organisation are processed one by one |
 | `ORGKEEP_ORGANISATIONS_OPERATIONS_RETRY_DELAYS` | `10s,1m,5m` | Delay before each retry of a failed enable or disable: its size is the number of retries, after which the operation is reported as failed on the organisation |

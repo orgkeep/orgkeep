@@ -7,7 +7,8 @@ Never in a public issue or pull request. Use
 the repository: the report stays private between you and the maintainer.
 
 Everything comes here: the core, the dashboard, the theme, the
-[examples](https://github.com/orgkeep/orgkeep-examples), and any report when in doubt.
+[examples](https://github.com/orgkeep/orgkeep-examples), the Java library
+[orgkeep-token](https://github.com/orgkeep/orgkeep-token), and any report when in doubt.
 
 Please include:
 

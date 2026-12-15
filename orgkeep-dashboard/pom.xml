@@ -84,7 +84,7 @@
         <dependency>
             <groupId>org.htmlunit</groupId>
             <artifactId>htmlunit</artifactId>
-            <version>4.11.1</version>
+            <version>5.9.0</version>
             <scope>test</scope>
         </dependency>
         <!-- waits for the OIDC health check of both tenants right after startup, version managed by the Quarkus BOM -->

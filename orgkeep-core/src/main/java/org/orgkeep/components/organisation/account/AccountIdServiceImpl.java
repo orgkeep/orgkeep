@@ -31,6 +31,7 @@ import org.orgkeep.repository.keycloak.KeycloakClients;
 import org.orgkeep.repository.keycloak.KeycloakGroups;
 import org.orgkeep.repository.keycloak.KeycloakOrgs;
 import org.orgkeep.repository.keycloak.KeycloakUsers;
+import org.orgkeep.util.LogSafe;
 
 import java.util.List;
 import java.util.Map;
@@ -71,7 +72,8 @@ public class AccountIdServiceImpl implements AccountIdService {
                 throw new MemberNotFoundException(orgName, userId);
             }
             setAccountId(realm, userId, accountId);
-            log.info("Account id of member {} of organisation '{}' in realm '{}' set", userId, orgName, realm);
+            log.info("Account id of member {} of organisation '{}' in realm '{}' set", LogSafe.of(userId),
+                    LogSafe.of(orgName), LogSafe.of(realm));
         }
         return memberOf(realm, orgName, userId);
     }
@@ -90,7 +92,8 @@ public class AccountIdServiceImpl implements AccountIdService {
                 throw new MemberNotFoundException(orgName, userId);
             }
             users.removeAttributes(realm, userId, List.of(AccountIds.ATTRIBUTE));
-            log.info("Account id of member {} of organisation '{}' in realm '{}' removed", userId, orgName, realm);
+            log.info("Account id of member {} of organisation '{}' in realm '{}' removed", LogSafe.of(userId),
+                    LogSafe.of(orgName), LogSafe.of(realm));
         }
         return memberOf(realm, orgName, userId);
     }
@@ -107,7 +110,8 @@ public class AccountIdServiceImpl implements AccountIdService {
             ServiceAccounts.Resolved resolved = serviceAccounts.resolve(realm, orgName, name);
             requireSameUser(first, resolved);
             setAccountId(realm, resolved.user().getId(), accountId);
-            log.info("Account id of service account '{}' of organisation '{}' in realm '{}' set", name, orgName, realm);
+            log.info("Account id of service account '{}' of organisation '{}' in realm '{}' set", LogSafe.of(name),
+                    LogSafe.of(orgName), LogSafe.of(realm));
             return serviceAccountOf(realm, orgName, resolved);
         }
     }
@@ -123,7 +127,8 @@ public class AccountIdServiceImpl implements AccountIdService {
             ServiceAccounts.Resolved resolved = serviceAccounts.resolve(realm, orgName, name);
             requireSameUser(first, resolved);
             users.removeAttributes(realm, resolved.user().getId(), List.of(AccountIds.ATTRIBUTE));
-            log.info("Account id of service account '{}' of organisation '{}' in realm '{}' removed", name, orgName, realm);
+            log.info("Account id of service account '{}' of organisation '{}' in realm '{}' removed", LogSafe.of(name),
+                    LogSafe.of(orgName), LogSafe.of(realm));
             return serviceAccountOf(realm, orgName, resolved);
         }
     }

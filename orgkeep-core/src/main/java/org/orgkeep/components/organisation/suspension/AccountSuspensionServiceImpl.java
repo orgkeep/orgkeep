@@ -29,6 +29,7 @@ import org.orgkeep.repository.keycloak.KeycloakClients;
 import org.orgkeep.repository.keycloak.KeycloakGroups;
 import org.orgkeep.repository.keycloak.KeycloakOrgs;
 import org.orgkeep.repository.keycloak.KeycloakUsers;
+import org.orgkeep.util.LogSafe;
 
 import java.util.List;
 import java.util.Map;
@@ -177,7 +178,7 @@ public class AccountSuspensionServiceImpl implements AccountSuspensionService {
         if (SuspensionAttributes.of(written).isEmpty()) {
             log.error("Realm '{}' does not declare the suspension attributes in its user profile: user {} left "
                     + "untouched. The realm was created before this feature and must be recreated (no migration in "
-                    + "0.x)", realm, userId);
+                    + "0.x)", LogSafe.of(realm), LogSafe.of(userId));
             throw new IllegalStateException(("Realm '%s' does not declare the suspension attributes in its user "
                     + "profile: it was created before this feature and must be recreated (no migration in 0.x)")
                     .formatted(realm));

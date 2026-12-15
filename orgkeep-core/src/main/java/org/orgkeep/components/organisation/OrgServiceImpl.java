@@ -52,6 +52,7 @@ import org.keycloak.representations.idm.MemberRepresentation;
 import org.keycloak.representations.idm.OrganizationRepresentation;
 import org.keycloak.representations.idm.RoleRepresentation;
 import org.keycloak.representations.idm.UserRepresentation;
+import org.orgkeep.util.LogSafe;
 
 import java.time.Instant;
 import java.util.ArrayList;
@@ -130,12 +131,13 @@ public class OrgServiceImpl implements OrgService {
         } catch (RuntimeException e) {
             // admin API calls are not transactional: undo the org, its client and its groups so that a retry starts clean.
             // A newly created owner user is kept, a retry will simply reuse it.
-            log.warn("Provisioning of organisation '{}' in realm '{}' failed, rolling back", request.name(), realm);
+            log.warn("Provisioning of organisation '{}' in realm '{}' failed, rolling back", LogSafe.of(request.name()),
+                    LogSafe.of(realm));
             rollback(realm, request.name(), orgId, clientUuid, groupId, e);
             throw e;
         }
 
-        log.info("Organisation '{}' created in realm '{}'", request.name(), realm);
+        log.info("Organisation '{}' created in realm '{}'", LogSafe.of(request.name()), LogSafe.of(realm));
         return new CreateOrgResponse(orgId, request.name(), request.emailDomains(),
                 OrgClients.clientId(request.name()), clientUuid, groupId, ownerId);
     }
@@ -348,13 +350,14 @@ public class OrgServiceImpl implements OrgService {
             // (with their direct reserved roles) would stay valid. A failure half way leaves the org in place: the
             // same call, repeated, finishes the job
             int serviceAccountsDeleted = serviceAccounts.deleteAll(realm, orgName);
-            log.info("{} service account(s) of organisation '{}' deleted from realm '{}'",
-                    serviceAccountsDeleted, orgName, realm);
+            log.info("{} service account(s) of organisation '{}' deleted from realm '{}'", serviceAccountsDeleted,
+                    LogSafe.of(orgName), LogSafe.of(realm));
 
             // the account id dies with the org link (#40): cleared on every person member still holding one,
             // while the members can still be found, before the organisation itself goes
             int accountIdsCleared = clearAccountIds(realm, org);
-            log.info("{} account id(s) of organisation '{}' cleared from realm '{}'", accountIdsCleared, orgName, realm);
+            log.info("{} account id(s) of organisation '{}' cleared from realm '{}'", accountIdsCleared,
+                    LogSafe.of(orgName), LogSafe.of(realm));
 
             orgs.delete(realm, org.getId());
             String orgClientId = OrgClients.clientId(orgName);
@@ -363,9 +366,9 @@ public class OrgServiceImpl implements OrgService {
             String rootPath = OrgGroups.root(orgName);
             groups.findId(realm, rootPath).ifPresentOrElse(
                     groupId -> groups.delete(realm, rootPath, groupId),
-                    () -> log.warn("Organisation '{}' had no group {}", orgName, rootPath));
+                    () -> log.warn("Organisation '{}' had no group {}", LogSafe.of(orgName), LogSafe.of(rootPath)));
 
-            log.info("Organisation '{}' deleted from realm '{}'", orgName, realm);
+            log.info("Organisation '{}' deleted from realm '{}'", LogSafe.of(orgName), LogSafe.of(realm));
         }
     }
 

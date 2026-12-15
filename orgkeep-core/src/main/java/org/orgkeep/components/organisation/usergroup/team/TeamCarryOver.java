@@ -12,6 +12,7 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.keycloak.representations.idm.GroupRepresentation;
 import org.keycloak.representations.idm.RoleRepresentation;
+import org.orgkeep.util.LogSafe;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -69,11 +70,13 @@ public class TeamCarryOver {
         }
         if (!carried.isEmpty()) {
             log.info("Teams of organisation '{}' carried over from '{}' to '{}' in catalog '{}' of realm '{}': {}",
-                    org, from, to, catalog, realm, carried);
+                    LogSafe.of(org), LogSafe.of(from), LogSafe.of(to), LogSafe.of(catalog), LogSafe.of(realm),
+                    LogSafe.of(carried));
         }
         if (!skipped.isEmpty()) {
             log.warn("Teams of organisation '{}' not carried over from '{}' to '{}' in catalog '{}' of realm '{}' "
-                    + "(nothing left to give): {}", org, from, to, catalog, realm, skipped);
+                    + "(nothing left to give): {}", LogSafe.of(org), LogSafe.of(from), LogSafe.of(to),
+                    LogSafe.of(catalog), LogSafe.of(realm), LogSafe.of(skipped));
         }
     }
 

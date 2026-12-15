@@ -22,6 +22,7 @@ import org.orgkeep.config.OrgkeepConfig;
 import org.orgkeep.repository.keycloak.KeycloakCallFailedException;
 import org.orgkeep.repository.keycloak.KeycloakOrgs;
 import org.orgkeep.repository.keycloak.KeycloakUnreachableException;
+import org.orgkeep.util.LogSafe;
 
 import java.time.Duration;
 import java.util.List;
@@ -90,14 +91,16 @@ public class OrgOperationRunner {
     private void submit(String realm, String org, boolean resumeFailed) {
         OrgOperations.RunningOperation operation = operations.register(realm, org, resumeFailed);
         if (operation == null) {
-            log.debug("Organisation '{}' of realm '{}' already has an operation on this instance", org, realm);
+            log.debug("Organisation '{}' of realm '{}' already has an operation on this instance", LogSafe.of(org),
+                    LogSafe.of(realm));
             return;
         }
         try {
             pool.execute(() -> attempt(operation, 0));
         } catch (RejectedExecutionException e) {
             operations.remove(realm, org);
-            log.info("Shutting down: the operation on organisation '{}' will be resumed at next start", org);
+            log.info("Shutting down: the operation on organisation '{}' will be resumed at next start",
+                    LogSafe.of(org));
         }
     }
 
@@ -126,7 +129,8 @@ public class OrgOperationRunner {
                             continue;
                         }
                         if (!operations.isRegistered(realm, org.getName())) {
-                            log.info("Resuming operation {} on organisation '{}' of realm '{}'", value, org.getName(), realm);
+                            log.info("Resuming operation {} on organisation '{}' of realm '{}'", value,
+                                    LogSafe.of(org.getName()), LogSafe.of(realm));
                             submit(realm, org.getName(), includeFailed);
                         }
                     }
@@ -134,7 +138,7 @@ public class OrgOperationRunner {
                 } while (page.size() == PAGE_SIZE);
             }
         } catch (RuntimeException e) {
-            log.error("Looking for pending organisation operations in realm '{}' failed", realm, e);
+            log.error("Looking for pending organisation operations in realm '{}' failed", LogSafe.of(realm), e);
         }
     }
 
@@ -156,7 +160,8 @@ public class OrgOperationRunner {
         pool.shutdownNow();
         try {
             if (!pool.awaitTermination(SHUTDOWN_WAIT.toSeconds(), TimeUnit.SECONDS)) {
-                log.warn("Organisation operations still running after {}s, left for the next start", SHUTDOWN_WAIT.toSeconds());
+                log.warn("Organisation operations still running after {}s, left for the next start",
+                        SHUTDOWN_WAIT.toSeconds());
             }
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
@@ -180,7 +185,7 @@ public class OrgOperationRunner {
             held = locks.acquire(LockRequest.org(realm, org, LockMode.EXCLUSIVE));
         } catch (ResourceBusyException e) {
             // another change holds the org: postponed by the first delay, not counted as a retry
-            log.debug("Organisation '{}' busy, operation postponed", org);
+            log.debug("Organisation '{}' busy, operation postponed", LogSafe.of(org));
             operation.state(OrgOperations.State.WAITING_RETRY);
             later(operation, attempt, firstDelay(), false);
             return;
@@ -188,7 +193,8 @@ public class OrgOperationRunner {
         try (held) {
             operation.state(OrgOperations.State.RUNNING);
             operation.reset();
-            log.info("Operation on organisation '{}' of realm '{}': attempt {}", org, realm, attempt + 1);
+            log.info("Operation on organisation '{}' of realm '{}': attempt {}", LogSafe.of(org), LogSafe.of(realm),
+                    attempt + 1);
             OrgStatusJob.Result result = job.run(realm, org, operation.resumeFailed() && attempt == 0, operation,
                     () -> stopping);
             operations.remove(realm, org);
@@ -198,11 +204,13 @@ public class OrgOperationRunner {
             }
         } catch (RuntimeException e) {
             if (stopping) {
-                log.info("Operation on organisation '{}' interrupted by the shutdown, resumed at next start", org);
+                log.info("Operation on organisation '{}' interrupted by the shutdown, resumed at next start",
+                        LogSafe.of(org));
                 operations.remove(realm, org);
                 return;
             }
-            log.error("Attempt {} of the operation on organisation '{}' of realm '{}' failed", attempt + 1, org, realm, e);
+            log.error("Attempt {} of the operation on organisation '{}' of realm '{}' failed", attempt + 1,
+                    LogSafe.of(org), LogSafe.of(realm), e);
             held.close();
             if (attempt < retryDelays.size()) {
                 operation.state(OrgOperations.State.WAITING_RETRY);
@@ -216,7 +224,8 @@ public class OrgOperationRunner {
             // the entry is removed and the user can retry. The lock is already released by the try-with-resources, so
             // giveUp can take ORG X again; the resumer skips failed markers, so a persistent Error does not loop.
             // Logged, not rethrown: a rethrown Error would only reach the uncaught handler of the pool thread.
-            log.error("Operation on organisation '{}' of realm '{}' aborted by an error", org, realm, e);
+            log.error("Operation on organisation '{}' of realm '{}' aborted by an error", LogSafe.of(org),
+                    LogSafe.of(realm), e);
             giveUp(operation, OrgOperationError.UNEXPECTED);
         }
     }
@@ -240,13 +249,14 @@ public class OrgOperationRunner {
         String org = operation.org();
         try (HeldLocks ignored = locks.acquire(LockRequest.org(realm, org, LockMode.EXCLUSIVE))) {
             job.recordFailure(realm, org, error);
-            log.error("Operation on organisation '{}' of realm '{}' gave up ({})", org, realm, error);
+            log.error("Operation on organisation '{}' of realm '{}' gave up ({})", LogSafe.of(org), LogSafe.of(realm),
+                    error);
         } catch (ResourceBusyException e) {
             log.error("Operation on organisation '{}' of realm '{}' gave up but the organisation is busy: "
-                    + "the marker is left pending, the next pass retries", org, realm);
+                    + "the marker is left pending, the next pass retries", LogSafe.of(org), LogSafe.of(realm));
         } catch (RuntimeException e) {
             log.error("Operation on organisation '{}' of realm '{}' gave up and the failure could not be recorded",
-                    org, realm, e);
+                    LogSafe.of(org), LogSafe.of(realm), e);
         } finally {
             operations.remove(realm, org);
         }

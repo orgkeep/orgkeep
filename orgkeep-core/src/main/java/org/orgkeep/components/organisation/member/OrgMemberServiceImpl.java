@@ -35,6 +35,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.keycloak.representations.idm.MemberRepresentation;
 import org.keycloak.representations.idm.OrganizationRepresentation;
 import org.keycloak.representations.idm.UserRepresentation;
+import org.orgkeep.util.LogSafe;
 
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -266,7 +267,8 @@ public class OrgMemberServiceImpl implements OrgMemberService {
                         "Organisation '%s' has no group %s".formatted(orgName, OrgGroups.users(orgName))));
         groups.join(realm, userId, usersGroupId);
 
-        log.info("User {} added to organisation '{}' in realm '{}'", request.email(), orgName, realm);
+        log.info("User {} added to organisation '{}' in realm '{}'", LogSafe.of(request.email()), LogSafe.of(orgName),
+                LogSafe.of(realm));
         // a new member only joined the users group
         UserRepresentation user = users.get(realm, userId);
         return toOrgMember(user, OrgRole.ORG_USER);
@@ -373,7 +375,7 @@ public class OrgMemberServiceImpl implements OrgMemberService {
             users.setAttributes(realm, userId,
                     Map.of(Suspensions.ORG_CHOICE, SuspensionAttributes.OrgChoice.DISABLED.value()));
             log.info("Member {} of organisation '{}' in realm '{}' disabled (suspended by the provider, recorded)",
-                    userId, orgName, realm);
+                    LogSafe.of(userId), LogSafe.of(orgName), LogSafe.of(realm));
             return;
         }
         users.setEnabled(realm, userId, enabled);
@@ -381,8 +383,8 @@ public class OrgMemberServiceImpl implements OrgMemberService {
             // the refresh tokens stop working; an access token already issued lives until it expires
             users.logout(realm, userId);
         }
-        log.info("Member {} of organisation '{}' in realm '{}' {}", userId, orgName, realm,
-                enabled ? "enabled" : "disabled");
+        log.info("Member {} of organisation '{}' in realm '{}' {}", LogSafe.of(userId), LogSafe.of(orgName),
+                LogSafe.of(realm), enabled ? "enabled" : "disabled");
     }
 
     /**
@@ -441,7 +443,8 @@ public class OrgMemberServiceImpl implements OrgMemberService {
 
         orgs.removeMember(realm, org.getId(), userId);
         leaveDisabledMembers(realm, orgName, userId);
-        log.info("User {} removed from organisation '{}' in realm '{}'", userId, orgName, realm);
+        log.info("User {} removed from organisation '{}' in realm '{}'", LogSafe.of(userId), LogSafe.of(orgName),
+                LogSafe.of(realm));
     }
 
     /**
@@ -481,12 +484,14 @@ public class OrgMemberServiceImpl implements OrgMemberService {
             // lifts the suspension
             users.setAttributes(realm, userId,
                     Map.of(Suspensions.ORG_CHOICE, SuspensionAttributes.OrgChoice.ENABLED.value()));
-            log.info("Suspended user {} joined an organisation in realm '{}': recorded, not enabled", userId, realm);
+            log.info("Suspended user {} joined an organisation in realm '{}': recorded, not enabled",
+                    LogSafe.of(userId), LogSafe.of(realm));
             return;
         }
         if (Boolean.FALSE.equals(user.isEnabled())) {
             users.setEnabled(realm, userId, true);
-            log.info("Disabled user {} enabled again by joining an organisation in realm '{}'", userId, realm);
+            log.info("Disabled user {} enabled again by joining an organisation in realm '{}'", LogSafe.of(userId),
+                    LogSafe.of(realm));
         }
     }
 
@@ -519,7 +524,8 @@ public class OrgMemberServiceImpl implements OrgMemberService {
         } catch (RuntimeException e) {
             refusal.addSuppressed(e);
             log.warn("User {} could not be removed from the disabled organisation '{}' in realm '{}' and may still be "
-                    + "enabled: disable the organisation again", userId, org.getName(), realm, e);
+                    + "enabled: disable the organisation again", LogSafe.of(userId), LogSafe.of(org.getName()),
+                    LogSafe.of(realm), e);
         }
         return refusal;
     }
@@ -555,7 +561,8 @@ public class OrgMemberServiceImpl implements OrgMemberService {
             }
             users.clearLockout(realm, userId);
         }
-        log.info("Lockout cleared for user {} of organisation '{}' in realm '{}'", userId, orgName, realm);
+        log.info("Lockout cleared for user {} of organisation '{}' in realm '{}'", LogSafe.of(userId),
+                LogSafe.of(orgName), LogSafe.of(realm));
     }
 
     private String createUser(String realm, String orgName, AddMemberRequest request) {

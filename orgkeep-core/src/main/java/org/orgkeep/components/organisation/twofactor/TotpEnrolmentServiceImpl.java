@@ -24,6 +24,7 @@ import org.orgkeep.components.organisation.serviceaccount.ServiceAccounts;
 import org.orgkeep.repository.keycloak.KeycloakOrgs;
 import org.orgkeep.repository.keycloak.KeycloakRealms;
 import org.orgkeep.repository.keycloak.KeycloakUsers;
+import org.orgkeep.util.LogSafe;
 
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
@@ -100,7 +101,7 @@ public class TotpEnrolmentServiceImpl implements TotpEnrolmentService {
             finishOrRollBack(realm, userId, pendingLabel,
                     hasText(request.label()) ? request.label() : DEFAULT_LABEL);
             eventBus.publish(TwoFactorEnrolled.ADDRESS, new TwoFactorEnrolled(realm, userId, callerId));
-            log.info("Authenticator of user {} in realm '{}' enrolled", userId, realm);
+            log.info("Authenticator of user {} in realm '{}' enrolled", LogSafe.of(userId), LogSafe.of(realm));
         }
     }
 

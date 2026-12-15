@@ -1,5 +1,11 @@
 # The actions of the workflows are pinned to a commit (a tag can be moved): Dependabot opens a pull request when a
 # new version is out, with the new commit and its tag in the comment.
+# Same monthly rhythm for the other ecosystems: the minor and patch updates of one ecosystem come in one pull request,
+# a major update has its own.
+# keycloak.version (pom.xml) drives the Keycloak of Dev Services and of the theme image; no ecosystem below reads it,
+# so it stays a manual bump. The admin client follows the Quarkus platform: check a quarkus.platform.version bump
+# against keycloak.version.
+# For docker, Dependabot reads the files named Dockerfile* (Dockerfile.jvm included) of each directory.
 version: 2
 updates:
   - package-ecosystem: github-actions
@@ -8,4 +14,34 @@ updates:
       interval: monthly
     groups:
       actions:
-        patterns: ['*']
+        update-types: [minor, patch]
+
+  # the reactor: the root pom and the modules
+  - package-ecosystem: maven
+    directory: /
+    schedule:
+      interval: monthly
+    open-pull-requests-limit: 5
+    groups:
+      maven:
+        update-types: [minor, patch]
+
+  - package-ecosystem: npm
+    directory: /orgkeep-dashboard/src/main/webui
+    schedule:
+      interval: monthly
+    open-pull-requests-limit: 5
+    groups:
+      npm:
+        update-types: [minor, patch]
+
+  # base image of the core and of the dashboard
+  - package-ecosystem: docker
+    directories:
+      - /orgkeep-core/src/main/docker
+      - /orgkeep-dashboard/src/main/docker
+    schedule:
+      interval: monthly
+    groups:
+      docker:
+        update-types: [minor, patch]

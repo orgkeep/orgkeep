@@ -29,6 +29,9 @@ For `linux/amd64` and `linux/arm64`, on the GitHub Container Registry:
 | `ghcr.io/orgkeep/orgkeep-core:{{version}}` | The REST API alone, to build your own screens ([configuration](https://orgkeep.org/docs/latest/reference/configuration/)) |
 | `ghcr.io/orgkeep/orgkeep-keycloak:{{version}}` | Keycloak with the Orgkeep theme |
 
+Verify an image: `gh attestation verify oci://ghcr.io/orgkeep/orgkeep:{{version}} --owner orgkeep` (the SBOM of each
+image is attached below).
+
 ### Keycloak theme
 
 `orgkeep-theme.jar` below, for `/opt/keycloak/providers/`: login page, emails and account console in the Orgkeep

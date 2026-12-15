@@ -27,7 +27,16 @@ public class KeycloakUrls {
             int realms = authServerUrl.indexOf(REALMS);
             return realms < 0 ? authServerUrl : authServerUrl.substring(0, realms);
         });
+        return withoutTrailingSlash(url);
+    }
+
+    private static String withoutTrailingSlash(String url) {
         return url.endsWith("/") ? url.substring(0, url.length() - 1) : url;
+    }
+
+    /** orgkeep.keycloak-admin-url (the console's own hostname), or else the public URL. */
+    public String adminUrl() {
+        return config.keycloakAdminUrl().map(KeycloakUrls::withoutTrailingSlash).orElseGet(this::publicUrl);
     }
 
     /** The "iss" claim of the tokens of the realm, also the base of its OpenID discovery document. */
@@ -47,6 +56,6 @@ public class KeycloakUrls {
 
     /** The admin console of the realm: a realm owner logs in there with their own account. */
     public String console(String realm) {
-        return publicUrl() + "/admin/" + realm + "/console/";
+        return adminUrl() + "/admin/" + realm + "/console/";
     }
 }

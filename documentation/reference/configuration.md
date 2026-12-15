@@ -26,7 +26,8 @@ secrets, health probes and the settings below that must never reach a real deplo
 | `ORGKEEP_KEYCLOAK_CLIENT_SECRET` | **required** | Secret of the client `orgkeep-admin` of the realm, whose service account Orgkeep calls the Keycloak admin API with. Given to the client when Orgkeep creates the realm |
 | `ORGKEEP_KEYCLOAK_CLIENT_ID` | `orgkeep-admin` | The id of that client |
 | `KEYCLOAK_ADMIN_USER` / `KEYCLOAK_ADMIN_PASSWORD` | none | An admin of the `master` realm, **for the first startup only**: Orgkeep uses it to create the realm and its client, nothing else. Remove them afterwards |
-| `ORGKEEP_KEYCLOAK_PUBLIC_URL` | the base of `KEYCLOAK_URL` | Keycloak as the browsers see it (`https://login.example.com`): the issuer of the tokens and the console link shown to the realm owner. Set it when `KEYCLOAK_URL` is an internal URL |
+| `ORGKEEP_KEYCLOAK_PUBLIC_URL` | the base of `KEYCLOAK_URL` | Keycloak as the browsers see it (`https://login.example.com`): the issuer of the tokens. Set it when `KEYCLOAK_URL` is an internal URL |
+| `ORGKEEP_KEYCLOAK_ADMIN_URL` | `ORGKEEP_KEYCLOAK_PUBLIC_URL` | The Keycloak console as the realm owner's browser sees it (`https://admin.example.com`, the `KC_HOSTNAME_ADMIN` of Keycloak): the console link shown to the realm owner. Only that link uses it |
 
 ### How Orgkeep calls Keycloak
 

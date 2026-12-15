@@ -17,9 +17,9 @@ To try it without building anything: the demo stack of
 [orgkeep-examples](https://github.com/orgkeep/orgkeep-examples) (`docker compose up`, then http://localhost:8284), or the
 [getting started guide](https://orgkeep.org/docs/latest/getting-started/).
 
-> **Status: early preview (0.x).** Orgkeep is ready to be tried, including in production behind a reverse proxy
-> (see the [production deployment guide](https://orgkeep.org/docs/latest/deploy/production/)). Feedback is welcome
-> in the [issues](https://github.com/orgkeep/orgkeep/issues).
+> **Status: early preview (0.x).** Orgkeep is ready to be tried and evaluated, not yet for production: it will be
+> production-ready with its 1.0 (see [Towards 1.0](#towards-10)). Feedback is welcome in the
+> [issues](https://github.com/orgkeep/orgkeep/issues).
 > - No upgrade path between 0.x versions: a change of format applies to new objects only, and a realm may have to
 >   be created again.
 > - Known limitation: one realm per Orgkeep instance.
@@ -28,6 +28,15 @@ To try it without building anything: the demo stack of
 >   administration stops.
 > - Known limitation: no audit trail of administrative actions yet.
 > - Known limitation: two-factor authentication supports TOTP only.
+
+## Towards 1.0
+
+- 1.0 is the first production-ready version. From 1.0 on, each change of format comes with its migration, so that
+  you can upgrade from one version to the next, unlike 0.x.
+- Planned for 0.5: least privilege for the Keycloak rights of `orgkeep-admin` and of the realm owner
+  ([#123](https://github.com/orgkeep/orgkeep/issues/123)), and two-factor authentication required for the realm owner
+  by default ([#124](https://github.com/orgkeep/orgkeep/issues/124)).
+- The rest is on the [roadmap](https://github.com/orgs/orgkeep/projects/3).
 
 ## What is in this repository
 
@@ -40,7 +49,8 @@ Three modules, released together with one version:
 | [`orgkeep-theme`](orgkeep-theme) | A Keycloak theme in the look of Orgkeep (login page of the dashboard, emails, account console) | `ghcr.io/orgkeep/orgkeep-keycloak` (Keycloak with the theme) | [![Quality Gate Status](https://sonarcloud.io/api/project_badges/measure?project=orgkeep-theme&metric=alert_status)](https://sonarcloud.io/summary/new_code?id=orgkeep-theme) |
 
 How to run each one is in its README. The documentation, with the configuration reference, is at
-https://orgkeep.org/docs/latest/ (its source is [`documentation/`](documentation)).
+https://orgkeep.org/docs/latest/ (its source is [`documentation/`](documentation)). How the components fit together and
+what each one can do is in [Architecture and security](https://orgkeep.org/docs/latest/concepts/architecture/).
 
 ## Build
 

@@ -1,0 +1,82 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 500" width="900" height="500" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" role="img" aria-labelledby="t d">
+  <title id="t">Orgkeep architecture</title>
+  <desc id="d">Keycloak is at the centre, with PostgreSQL under it. Orgkeep configures Keycloak through its admin REST API. Users and applications log in to Keycloak. The APIs of the realm owner validate Keycloak's tokens and do not know Orgkeep.</desc>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#374151"/>
+    </marker>
+  </defs>
+
+  <rect x="0" y="0" width="900" height="500" rx="16" fill="#ffffff" stroke="#d1d5db"/>
+
+  <!-- Top row -->
+  <rect x="20" y="20" width="170" height="90" rx="10" fill="#f3f4f6" stroke="#4b5563" stroke-width="2"/>
+  <text x="105" y="46" text-anchor="middle" font-size="18" font-weight="700" fill="#111827">Administration</text>
+  <text x="105" y="70" text-anchor="middle" font-size="13" fill="#374151">realm owner,</text>
+  <text x="105" y="88" text-anchor="middle" font-size="13" fill="#374151">org admins</text>
+
+  <rect x="280" y="20" width="340" height="90" rx="10" fill="#f3f4f6" stroke="#4b5563" stroke-width="2"/>
+  <text x="450" y="46" text-anchor="middle" font-size="18" font-weight="700" fill="#111827">Users, browsers, apps</text>
+  <text x="450" y="70" text-anchor="middle" font-size="13" fill="#374151">members, org admins, realm owner,</text>
+  <text x="450" y="88" text-anchor="middle" font-size="13" fill="#374151">service accounts</text>
+
+  <rect x="710" y="20" width="170" height="90" rx="10" fill="#f3f4f6" stroke="#4b5563" stroke-width="2"/>
+  <text x="795" y="46" text-anchor="middle" font-size="18" font-weight="700" fill="#111827">Applications</text>
+  <text x="795" y="70" text-anchor="middle" font-size="13" fill="#374151">call the APIs</text>
+  <text x="795" y="88" text-anchor="middle" font-size="13" fill="#374151">with a token</text>
+
+  <!-- Vertical arrows from the top row -->
+  <line x1="105" y1="112" x2="105" y2="198" stroke="#374151" stroke-width="2" marker-end="url(#arrow)"/>
+  <text x="117" y="160" font-size="13" fill="#111827">REST API</text>
+  <text x="117" y="177" font-size="13" fill="#111827">or dashboard</text>
+  <line x1="450" y1="112" x2="450" y2="188" stroke="#374151" stroke-width="2" marker-start="url(#arrow)" marker-end="url(#arrow)"/>
+  <text x="462" y="155" font-size="13" fill="#111827">login, tokens (OIDC)</text>
+  <line x1="795" y1="112" x2="795" y2="198" stroke="#374151" stroke-width="2" marker-end="url(#arrow)"/>
+
+  <!-- Orgkeep (left) -->
+  <rect x="20" y="200" width="170" height="130" rx="10" fill="#e0f2fe" stroke="#0369a1" stroke-width="2"/>
+  <text x="105" y="228" text-anchor="middle" font-size="20" font-weight="700" fill="#0c4a6e">Orgkeep</text>
+  <text x="105" y="252" text-anchor="middle" font-size="14" fill="#0c4a6e">core REST API</text>
+  <text x="105" y="270" text-anchor="middle" font-size="14" fill="#0c4a6e">+ dashboard</text>
+  <text x="105" y="288" text-anchor="middle" font-size="14" fill="#0c4a6e">(optional)</text>
+  <text x="105" y="314" text-anchor="middle" font-size="13" fill="#075985">no database of its own</text>
+
+  <!-- Keycloak (centre, bigger) -->
+  <rect x="330" y="190" width="240" height="150" rx="12" fill="#fef3c7" stroke="#b45309" stroke-width="3"/>
+  <text x="450" y="228" text-anchor="middle" font-size="24" font-weight="700" fill="#78350f">Keycloak</text>
+  <text x="450" y="260" text-anchor="middle" font-size="14" fill="#78350f">identity, organisations,</text>
+  <text x="450" y="280" text-anchor="middle" font-size="14" fill="#78350f">roles, groups, tokens</text>
+
+  <!-- Your APIs (right) -->
+  <rect x="710" y="200" width="170" height="130" rx="10" fill="#dcfce7" stroke="#15803d" stroke-width="2"/>
+  <text x="795" y="228" text-anchor="middle" font-size="20" font-weight="700" fill="#14532d">Your APIs</text>
+  <text x="795" y="252" text-anchor="middle" font-size="14" fill="#14532d">APIs of the</text>
+  <text x="795" y="270" text-anchor="middle" font-size="14" fill="#14532d">realm owner</text>
+  <text x="795" y="302" text-anchor="middle" font-size="13" fill="#166534">do not know Orgkeep</text>
+
+  <!-- Orgkeep to Keycloak -->
+  <line x1="192" y1="265" x2="328" y2="265" stroke="#374151" stroke-width="2" marker-end="url(#arrow)"/>
+  <text x="260" y="212" text-anchor="middle" font-size="13" fill="#111827">admin REST API</text>
+  <text x="260" y="229" text-anchor="middle" font-size="13" fill="#111827">service account</text>
+  <text x="260" y="246" text-anchor="middle" font-size="13" fill="#111827">orgkeep-admin</text>
+
+  <!-- APIs to Keycloak -->
+  <line x1="708" y1="265" x2="572" y2="265" stroke="#374151" stroke-width="2" marker-end="url(#arrow)"/>
+  <text x="640" y="229" text-anchor="middle" font-size="13" fill="#111827">tokens: JWKS</text>
+  <text x="640" y="246" text-anchor="middle" font-size="13" fill="#111827">or introspection</text>
+
+  <!-- PostgreSQL -->
+  <line x1="450" y1="342" x2="450" y2="398" stroke="#374151" stroke-width="2" marker-end="url(#arrow)"/>
+  <rect x="300" y="400" width="300" height="80" rx="10" fill="#ede9fe" stroke="#6d28d9" stroke-width="2"/>
+  <text x="450" y="425" text-anchor="middle" font-size="18" font-weight="700" fill="#4c1d95">PostgreSQL</text>
+  <text x="450" y="447" text-anchor="middle" font-size="13" fill="#5b21b6">Keycloak's database:</text>
+  <text x="450" y="465" text-anchor="middle" font-size="13" fill="#5b21b6">everything is stored here</text>
+
+  <!-- Note -->
+  <text x="20" y="372" font-size="15" font-weight="700" fill="#111827">Orgkeep is not on</text>
+  <text x="20" y="391" font-size="15" font-weight="700" fill="#111827">the token path.</text>
+  <text x="20" y="414" font-size="13" fill="#374151">While it is down, logins,</text>
+  <text x="20" y="431" font-size="13" fill="#374151">token issuance and token</text>
+  <text x="20" y="448" font-size="13" fill="#374151">validation keep working:</text>
+  <text x="20" y="465" font-size="13" fill="#374151">only administration stops.</text>
+</svg>

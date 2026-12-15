@@ -7,6 +7,7 @@ package org.orgkeep.api.model;
  * @param fromDisplayName optional
  * @param username        optional, authentication is enabled when set
  * @param password        optional, used with username; masked by {@link #toString()}
+ * @param starttls        stored false when ssl is true: implicit TLS and STARTTLS are exclusive
  */
 public record SmtpSettings(
     String host,
@@ -17,6 +18,11 @@ public record SmtpSettings(
     String password,
     boolean starttls,
     boolean ssl){
+
+    /** SSL wins over STARTTLS, for the configuration and for the PUT alike. */
+    public SmtpSettings {
+        starttls = starttls && !ssl;
+    }
 
     @Override
     public String toString() {

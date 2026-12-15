@@ -12,8 +12,8 @@
 #   KEYCLOAK_URL, ORGKEEP_KEYCLOAK_CLIENT_SECRET, KEYCLOAK_ADMIN_USER and KEYCLOAK_ADMIN_PASSWORD (first startup only),
 #   ORGKEEP_REALM_NAME, ORGKEEP_OWNER_EMAIL, ORGKEEP_OWNER_PASSWORD, ORGKEEP_DEMO_ENABLED...
 ####
-# TODO pin a tag (check registry.access.redhat.com/ubi9/openjdk-25), "latest" is not reproducible
-FROM registry.access.redhat.com/ubi9/openjdk-25:latest
+# Pinned to an exact tag, so a build is reproducible: Dependabot proposes the updates
+FROM registry.access.redhat.com/ubi9/openjdk-25:1.24-6
 
 ENV LANGUAGE='en_US:en'
 

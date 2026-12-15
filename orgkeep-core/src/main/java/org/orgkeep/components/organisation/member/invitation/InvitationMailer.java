@@ -16,6 +16,7 @@ import jakarta.ws.rs.core.Response;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.keycloak.representations.idm.UserRepresentation;
+import org.orgkeep.util.LogSafe;
 
 import java.util.List;
 
@@ -48,7 +49,8 @@ public class InvitationMailer {
         try {
             invite(event.realmName(), event.userId(), event.owner());
         } catch (Exception e) {
-            log.error("Invitation email failed for user {} in realm {}", event.userId(), event.realmName(), e);
+            log.error("Invitation email failed for user {} in realm {}", LogSafe.of(event.userId()),
+                    LogSafe.of(event.realmName()), e);
         }
     }
 
@@ -56,7 +58,7 @@ public class InvitationMailer {
     void invite(String realm, String userId, boolean owner) {
         if (!realms.hasSmtpServer(realm)) {
             log.warn("No SMTP server on realm '{}': user {} gets no invitation and cannot log in until a password is set",
-                    realm, userId);
+                    LogSafe.of(realm), LogSafe.of(userId));
             return;
         }
         send(realm, userId, targetClientId(realm, owner));
@@ -143,7 +145,7 @@ public class InvitationMailer {
                 throw e;
             }
             log.info("Invitation of user {} in realm '{}' sent without client: Keycloak refused client '{}' ({})",
-                    userId, realm, clientId, e.getResponse().getStatus());
+                    LogSafe.of(userId), LogSafe.of(realm), LogSafe.of(clientId), e.getResponse().getStatus());
             try {
                 sendActions(realm, userId, null, ACTIONS_WITH_VERIFY_EMAIL);
             } catch (InvalidRequiredActionsException e2) {
@@ -152,14 +154,14 @@ public class InvitationMailer {
                 return;
             }
         }
-        log.info("Invitation email sent to user {} in realm '{}'", userId, realm);
+        log.info("Invitation email sent to user {} in realm '{}'", LogSafe.of(userId), LogSafe.of(realm));
     }
 
     private void retryWithoutVerifyEmail(String realm, String userId, String clientId) {
         log.warn("VERIFY_EMAIL refused on realm '{}': invitation of user {} sent without email verification",
-                realm, userId);
+                LogSafe.of(realm), LogSafe.of(userId));
         sendActions(realm, userId, clientId, ACTIONS_WITHOUT_VERIFY_EMAIL);
-        log.info("Invitation email sent to user {} in realm '{}'", userId, realm);
+        log.info("Invitation email sent to user {} in realm '{}'", LogSafe.of(userId), LogSafe.of(realm));
     }
 
     private void sendActions(String realm, String userId, String clientId, List<String> actions) {

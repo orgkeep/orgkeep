@@ -43,6 +43,7 @@ import org.keycloak.representations.idm.GroupRepresentation;
 import org.keycloak.representations.idm.OrganizationRepresentation;
 import org.keycloak.representations.idm.ProtocolMapperRepresentation;
 import org.keycloak.representations.idm.RoleRepresentation;
+import org.orgkeep.util.LogSafe;
 
 import java.util.ArrayList;
 import java.util.Collection;
@@ -118,7 +119,8 @@ public class ProductServiceImpl implements ProductService {
             remove(realm, catalog, ids, request.name());
             throw e;
         }
-        log.info("Product '{}' created in catalog '{}' of realm '{}'", request.name(), catalog, realm);
+        log.info("Product '{}' created in catalog '{}' of realm '{}'", LogSafe.of(request.name()), LogSafe.of(catalog),
+                LogSafe.of(realm));
         return get(realm, catalog, request.name());
     }
 
@@ -177,14 +179,15 @@ public class ProductServiceImpl implements ProductService {
                 });
             } catch (ResourceBusyException e) {
                 log.warn("Product '{}' of catalog '{}' not updated in organisation '{}' of realm '{}': a change is in progress",
-                        product, catalog, org, realm);
+                        LogSafe.of(product), LogSafe.of(catalog), LogSafe.of(org), LogSafe.of(realm));
                 busy.add(org);
             }
         });
         if (!busy.isEmpty()) {
             throw ResourceBusyException.inSomeOrganisations();
         }
-        log.info("Product '{}' of catalog '{}' updated in realm '{}'", product, catalog, realm);
+        log.info("Product '{}' of catalog '{}' updated in realm '{}'", LogSafe.of(product), LogSafe.of(catalog),
+                LogSafe.of(realm));
         return get(realm, catalog, product);
     }
 
@@ -200,7 +203,8 @@ public class ProductServiceImpl implements ProductService {
                     "Product '%s' is still assigned to organisations, unassign it first".formatted(product));
         }
         remove(realm, catalog, ids, product);
-        log.info("Product '{}' deleted from catalog '{}' of realm '{}'", product, catalog, realm);
+        log.info("Product '{}' deleted from catalog '{}' of realm '{}'", LogSafe.of(product), LogSafe.of(catalog),
+                LogSafe.of(realm));
     }
 
     @Override
@@ -246,7 +250,8 @@ public class ProductServiceImpl implements ProductService {
             if (metered) {
                 scopes.addMapper(realm, ids.scopeId(), productMapper.toFeatureMapper(catalog, product, feature));
             }
-            log.info("Feature '{}' added to product '{}' of catalog '{}' in realm '{}'", feature, product, catalog, realm);
+            log.info("Feature '{}' added to product '{}' of catalog '{}' in realm '{}'", LogSafe.of(feature),
+                    LogSafe.of(product), LogSafe.of(catalog), LogSafe.of(realm));
         }
         return get(realm, catalog, product);
     }
@@ -288,7 +293,8 @@ public class ProductServiceImpl implements ProductService {
                 teamAlignment.align(realm, org, catalog, product);
             } catch (ResourceBusyException e) {
                 log.warn("Feature '{}' of product '{}' in catalog '{}' not removed in organisation '{}' of realm '{}': "
-                        + "a change is in progress", feature, product, catalog, org, realm);
+                        + "a change is in progress", LogSafe.of(feature), LogSafe.of(product), LogSafe.of(catalog),
+                        LogSafe.of(org), LogSafe.of(realm));
                 busy.add(org);
             }
         });
@@ -301,7 +307,8 @@ public class ProductServiceImpl implements ProductService {
             scopes.removeMappers(realm, ids.scopeId(),
                     List.of(productMapper.toFeatureMapper(catalog, product, feature).getName()));
         }
-        log.info("Feature '{}' removed from product '{}' of catalog '{}' in realm '{}'", feature, product, catalog, realm);
+        log.info("Feature '{}' removed from product '{}' of catalog '{}' in realm '{}'", LogSafe.of(feature),
+                LogSafe.of(product), LogSafe.of(catalog), LogSafe.of(realm));
         return get(realm, catalog, product);
     }
 
@@ -344,7 +351,8 @@ public class ProductServiceImpl implements ProductService {
             GroupRepresentation group = existing.get();
             groupId = group.getId();
             groups.replaceAttributes(realm, group, attributes);
-            log.info("Product '{}' of catalog '{}' renegotiated by organisation '{}' in realm '{}'", product, catalog, orgName, realm);
+            log.info("Product '{}' of catalog '{}' renegotiated by organisation '{}' in realm '{}'",
+                    LogSafe.of(product), LogSafe.of(catalog), LogSafe.of(orgName), LogSafe.of(realm));
             // idempotent, and what makes a repeated assign finish one that failed after the group was created
             serviceAccounts.makeCatalogAvailable(realm, orgName, catalog);
             recordAssignment(realm, orgName, catalog, product);
@@ -361,7 +369,8 @@ public class ProductServiceImpl implements ProductService {
                 groups.delete(realm, assignmentPath, groupId);
                 throw e;
             }
-            log.info("Product '{}' of catalog '{}' assigned to organisation '{}' in realm '{}'", product, catalog, orgName, realm);
+            log.info("Product '{}' of catalog '{}' assigned to organisation '{}' in realm '{}'", LogSafe.of(product),
+                    LogSafe.of(catalog), LogSafe.of(orgName), LogSafe.of(realm));
             carryOverTeams(realm, orgName, catalog, product, productRole, assignmentPath, groupId, request, params);
             // the service accounts of the org can now ask for the catalog (scope=<catalog>): the counterpart of what
             // unassign does with the last product of a catalog
@@ -403,11 +412,12 @@ public class ProductServiceImpl implements ProductService {
                 teamAlignment.revoke(realm, orgName, catalog, product);
                 groups.delete(realm, assignmentPath, groupId);
                 log.warn("Carry-over of the teams of organisation '{}' from '{}' to '{}' failed, assignment rolled back",
-                        orgName, replaced, product);
+                        LogSafe.of(orgName), LogSafe.of(replaced), LogSafe.of(product));
             } catch (RuntimeException rollbackError) {
                 log.error("Carry-over of the teams of organisation '{}' from '{}' to '{}' failed and the rollback failed too: "
                         + "the carry-over may be partial, finish it by hand (teams giving '{}', group '{}')",
-                        orgName, replaced, product, product, assignmentPath, rollbackError);
+                        LogSafe.of(orgName), LogSafe.of(replaced), LogSafe.of(product), LogSafe.of(product),
+                        LogSafe.of(assignmentPath), rollbackError);
                 e.addSuppressed(rollbackError);
             }
             throw e;
@@ -518,7 +528,8 @@ public class ProductServiceImpl implements ProductService {
                 // and the service accounts of the org no longer have it by default (they could not ask it either)
                 serviceAccounts.makeCatalogOptional(realm, orgName, catalog);
             }
-            log.info("Product '{}' of catalog '{}' unassigned from organisation '{}' in realm '{}'", product, catalog, orgName, realm);
+            log.info("Product '{}' of catalog '{}' unassigned from organisation '{}' in realm '{}'",
+                    LogSafe.of(product), LogSafe.of(catalog), LogSafe.of(orgName), LogSafe.of(realm));
         }
     }
 

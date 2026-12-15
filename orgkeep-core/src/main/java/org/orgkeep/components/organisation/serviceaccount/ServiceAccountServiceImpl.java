@@ -38,6 +38,7 @@ import org.orgkeep.repository.keycloak.KeycloakGroups;
 import org.orgkeep.repository.keycloak.KeycloakOrgs;
 import org.orgkeep.repository.keycloak.KeycloakRealms;
 import org.orgkeep.repository.keycloak.KeycloakUsers;
+import org.orgkeep.util.LogSafe;
 
 import java.util.Comparator;
 import java.util.LinkedHashSet;
@@ -144,13 +145,14 @@ public class ServiceAccountServiceImpl implements ServiceAccountService {
             requireEnabledAndSettled(orgs.getByName(realm, orgName));
 
             ClientRepresentation client = clients.get(realm, clientUuid);
-            log.info("Service account '{}' created in organisation '{}' of realm '{}'", request.name(), orgName, realm);
+            log.info("Service account '{}' created in organisation '{}' of realm '{}'", LogSafe.of(request.name()),
+                    LogSafe.of(orgName), LogSafe.of(realm));
             return new ServiceAccountCreated(
                     toServiceAccount(realm, orgName, client, user, catalogScopeIds),
                     new ServiceAccountCredentials(client.getClientId(), secret, urls.token(realm)));
         } catch (RuntimeException e) {
             log.warn("Creation of service account '{}' in organisation '{}' of realm '{}' failed, rolling back",
-                    request.name(), orgName, realm);
+                    LogSafe.of(request.name()), LogSafe.of(orgName), LogSafe.of(realm));
             rollback(realm, OrgClients.serviceAccountClientId(orgName, request.name()), clientUuid, e);
             throw e;
         }
@@ -225,7 +227,8 @@ public class ServiceAccountServiceImpl implements ServiceAccountService {
             // a catalog leaving the list goes back to optional, it is not removed
             catalogSetup.setDefaultCatalogs(realm, clientUuid, catalogScopeIds, defaultCatalogs);
 
-            log.info("Service account '{}' of organisation '{}' updated in realm '{}'", name, orgName, realm);
+            log.info("Service account '{}' of organisation '{}' updated in realm '{}'", LogSafe.of(name),
+                    LogSafe.of(orgName), LogSafe.of(realm));
             return toServiceAccount(realm, orgName, clients.get(realm, clientUuid), resolved.user(), catalogScopeIds);
         }
     }
@@ -237,7 +240,8 @@ public class ServiceAccountServiceImpl implements ServiceAccountService {
         try (HeldLocks ignored = lockServiceAccount(realm, orgName, first)) {
             ServiceAccounts.Resolved resolved = resolve(realm, orgName, name);
             String secret = clients.regenerateSecret(realm, resolved.client().getId());
-            log.info("Secret of service account '{}' of organisation '{}' regenerated in realm '{}'", name, orgName, realm);
+            log.info("Secret of service account '{}' of organisation '{}' regenerated in realm '{}'", LogSafe.of(name),
+                    LogSafe.of(orgName), LogSafe.of(realm));
             return new ServiceAccountCredentials(resolved.client().getClientId(), secret, urls.token(realm));
         }
     }
@@ -283,7 +287,7 @@ public class ServiceAccountServiceImpl implements ServiceAccountService {
             users.setAttributes(realm, userId,
                     Map.of(Suspensions.ORG_CHOICE, SuspensionAttributes.OrgChoice.DISABLED.value()));
             log.info("Service account '{}' of organisation '{}' in realm '{}' disabled (suspended by the "
-                    + "provider, recorded)", name, orgName, realm);
+                    + "provider, recorded)", LogSafe.of(name), LogSafe.of(orgName), LogSafe.of(realm));
             return;
         }
         users.setEnabled(realm, userId, enabled);
@@ -292,8 +296,8 @@ public class ServiceAccountServiceImpl implements ServiceAccountService {
             // issued lives until it expires
             users.logout(realm, userId);
         }
-        log.info("Service account '{}' of organisation '{}' in realm '{}' {}", name, orgName, realm,
-                enabled ? "enabled" : "disabled");
+        log.info("Service account '{}' of organisation '{}' in realm '{}' {}", LogSafe.of(name), LogSafe.of(orgName),
+                LogSafe.of(realm), enabled ? "enabled" : "disabled");
     }
 
     /**
@@ -314,7 +318,8 @@ public class ServiceAccountServiceImpl implements ServiceAccountService {
             if (DisabledMembers.remove(org, List.of(resolved.user().getId()))) {
                 orgs.update(realm, org);
             }
-            log.info("Service account '{}' of organisation '{}' deleted from realm '{}'", name, orgName, realm);
+            log.info("Service account '{}' of organisation '{}' deleted from realm '{}'", LogSafe.of(name),
+                    LogSafe.of(orgName), LogSafe.of(realm));
         }
     }
 

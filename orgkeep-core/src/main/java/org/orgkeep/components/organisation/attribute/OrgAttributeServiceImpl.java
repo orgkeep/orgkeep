@@ -18,6 +18,7 @@ import org.orgkeep.components.realm.attribute.ExposedAttributeMappers;
 import org.orgkeep.repository.keycloak.KeycloakClientScopes;
 import org.orgkeep.repository.keycloak.KeycloakGroups;
 import org.orgkeep.repository.keycloak.KeycloakOrgs;
+import org.orgkeep.util.LogSafe;
 
 import java.util.List;
 import java.util.Map;
@@ -77,7 +78,8 @@ public class OrgAttributeServiceImpl implements OrgAttributeService {
             IntegratorAttributes.set(org, key, value);
             orgs.update(realm, org);
             mirror(realm, orgName, org);
-            log.info("Attribute '{}' of organisation '{}' in realm '{}' set", key, orgName, realm);
+            log.info("Attribute '{}' of organisation '{}' in realm '{}' set", LogSafe.of(key), LogSafe.of(orgName),
+                    LogSafe.of(realm));
             return new OrgAttribute(key, value, exposedKeys(realm).contains(key));
         }
     }
@@ -90,7 +92,8 @@ public class OrgAttributeServiceImpl implements OrgAttributeService {
             IntegratorAttributes.remove(org, key);
             orgs.update(realm, org);
             mirror(realm, orgName, org);
-            log.info("Attribute '{}' of organisation '{}' in realm '{}' removed", key, orgName, realm);
+            log.info("Attribute '{}' of organisation '{}' in realm '{}' removed", LogSafe.of(key), LogSafe.of(orgName),
+                    LogSafe.of(realm));
         }
     }
 

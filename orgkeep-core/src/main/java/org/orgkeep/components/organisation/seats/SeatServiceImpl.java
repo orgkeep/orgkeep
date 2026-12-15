@@ -12,6 +12,7 @@ import org.orgkeep.components.lock.LockMode;
 import org.orgkeep.components.lock.LockRequest;
 import org.orgkeep.components.lock.ResourceLocks;
 import org.orgkeep.repository.keycloak.KeycloakOrgs;
+import org.orgkeep.util.LogSafe;
 
 @Slf4j
 @ApplicationScoped
@@ -39,7 +40,7 @@ public class SeatServiceImpl implements SeatService {
             SeatLimits.set(org, request.maxMembers(), request.maxServiceAccounts());
             orgs.update(realm, org);
             log.info("Seats of organisation '{}' in realm '{}' set to maxMembers={}, maxServiceAccounts={}",
-                    orgName, realm, request.maxMembers(), request.maxServiceAccounts());
+                    LogSafe.of(orgName), LogSafe.of(realm), request.maxMembers(), request.maxServiceAccounts());
             return seatGuard.seats(realm, org);
         }
     }

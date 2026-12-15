@@ -22,6 +22,7 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.keycloak.representations.idm.OrganizationRepresentation;
 import org.keycloak.representations.idm.UserRepresentation;
+import org.orgkeep.util.LogSafe;
 
 import java.util.List;
 
@@ -80,7 +81,8 @@ public class OrgOwnerServiceImpl implements OrgOwnerService {
             groups.findId(realm, OrgGroups.owners(orgName)).ifPresent(groupId -> groups.join(realm, userId, groupId));
             groups.findId(realm, OrgGroups.users(orgName)).ifPresent(groupId -> groups.leave(realm, userId, groupId));
 
-            log.info("Member {} of organisation '{}' in realm '{}' made owner", userId, orgName, realm);
+            log.info("Member {} of organisation '{}' in realm '{}' made owner", LogSafe.of(userId), LogSafe.of(orgName),
+                    LogSafe.of(realm));
             // invitationPending is always false for an owner, as in the owners of the organisation lists and details
             return memberMapper.toOrgMember(user, OrgRole.ORG_OWNER, Boolean.FALSE);
         }
@@ -112,7 +114,8 @@ public class OrgOwnerServiceImpl implements OrgOwnerService {
             groups.findId(realm, OrgGroups.owners(orgName)).ifPresent(groupId -> groups.leave(realm, userId, groupId));
             clients.revokeFromUser(realm, clientUuid, userId, OrgRole.ORG_OWNER.getRoleName());
 
-            log.info("Member {} of organisation '{}' in realm '{}' is no longer an owner", userId, orgName, realm);
+            log.info("Member {} of organisation '{}' in realm '{}' is no longer an owner", LogSafe.of(userId),
+                    LogSafe.of(orgName), LogSafe.of(realm));
         }
     }
 

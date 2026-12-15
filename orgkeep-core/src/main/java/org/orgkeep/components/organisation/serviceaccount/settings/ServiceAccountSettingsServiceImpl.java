@@ -16,6 +16,7 @@ import org.orgkeep.components.realm.lightweight.LightweightClients;
 import org.orgkeep.repository.keycloak.KeycloakClients;
 import org.orgkeep.repository.keycloak.KeycloakOrgs;
 import org.orgkeep.repository.keycloak.KeycloakRealms;
+import org.orgkeep.util.LogSafe;
 
 /**
  * Settings of the service accounts, for the realm owner: the mode of the tokens of one service account, and the
@@ -45,7 +46,7 @@ public class ServiceAccountSettingsServiceImpl implements ServiceAccountSettings
     public ServiceAccountSettings updateRealmDefaults(String realm, UpdateServiceAccountSettingsRequest request) {
         realms.setAttribute(realm, LightweightTokens.SERVICE_ACCOUNTS_REALM_ATTRIBUTE,
                 request.lightweightTokens().toString());
-        log.info("Default of the service accounts of realm '{}' updated: lightweight tokens {}", realm,
+        log.info("Default of the service accounts of realm '{}' updated: lightweight tokens {}", LogSafe.of(realm),
                 request.lightweightTokens());
         return realmDefaults(realm);
     }
@@ -73,8 +74,8 @@ public class ServiceAccountSettingsServiceImpl implements ServiceAccountSettings
             ServiceAccounts.Resolved resolved = serviceAccounts.resolve(realm, orgName, name);
             String clientUuid = resolved.client().getId();
             lightweightClients.apply(realm, clientUuid, request.lightweightTokens());
-            log.info("Service account '{}' of organisation '{}' in realm '{}': lightweight tokens {}", name, orgName,
-                    realm, request.lightweightTokens());
+            log.info("Service account '{}' of organisation '{}' in realm '{}': lightweight tokens {}", LogSafe.of(name),
+                    LogSafe.of(orgName), LogSafe.of(realm), request.lightweightTokens());
             return new ServiceAccountSettings(LightweightClients.isLightweight(clients.get(realm, clientUuid)));
         }
     }

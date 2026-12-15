@@ -23,6 +23,11 @@ To try it without building anything: the demo stack of
 > - No upgrade path between 0.x versions: a change of format applies to new objects only, and a realm may have to
 >   be created again.
 > - Known limitation: one realm per Orgkeep instance.
+> - Known limitation: one Orgkeep instance per realm, no high availability (the locks are in memory and the
+>   bootstrap is single). While Orgkeep is down, Keycloak keeps issuing and validating tokens: only the
+>   administration stops.
+> - Known limitation: no audit trail of administrative actions yet.
+> - Known limitation: two-factor authentication supports TOTP only.
 
 ## What is in this repository
 

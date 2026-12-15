@@ -120,7 +120,7 @@ On a large organisation this takes a while, so `PUT /api/admin/organisations/{or
 the field `operation` of `GET /api/admin/organisations/{org}` says what is going on: its `type` (`ENABLING` or
 `DISABLING`), `done` and `total` members, and `failed` with an `error` code when Orgkeep gave up. It becomes `null` when
 the operation is over. A failed attempt is retried after a delay (`ORGKEEP_ORGANISATIONS_OPERATIONS_RETRY_DELAYS`, see
-the [configuration](../../reference/configuration/)); after the last retry the operation stays reported as failed, and a
+the [configuration](../../reference/configuration/#concurrency-and-background-operations)); after the last retry the operation stays reported as failed, and a
 new call to enable or disable starts it again. A restart of Orgkeep resumes an operation in progress, and also retries
 one reported as failed.
 

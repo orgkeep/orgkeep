@@ -12,9 +12,9 @@ components is only for everything on a single machine, see [the box at the end](
 
 Example hostnames below are neutral placeholders: `dashboard.example.com` (the dashboard, browsers), `login.example.com`
 (Keycloak, browsers) and `api.example.com` (a realm owner API protected by Orgkeep). Never use `orgkeep.*` hostnames:
-the login hostname is seen by every user of every organisation, and nothing in it should reveal that Orgkeep sits
-behind Keycloak. The internal names (`keycloak`, `orgkeep`, `postgres`) are those of the services on your private
-network: the names of a compose file or of Kubernetes services.
+the login hostname is seen by every user of every organisation, and nothing in it should reveal that Orgkeep is used.
+The internal names (`keycloak`, `orgkeep`, `postgres`) are those of the services on your private network: the names of
+a compose file or of Kubernetes services.
 
 ## Architecture
 
@@ -104,7 +104,8 @@ KC_DB_URL=jdbc:postgresql://postgres:5432/keycloak?sslmode=verify-full&sslrootce
 ```
 
 `verify-full` also checks the name of the server against the certificate. This makes the connections use TLS; to make
-PostgreSQL **refuse** the ones without it, use `hostssl` in `pg_hba.conf` (not tested).
+PostgreSQL **refuse** the ones without it, use `hostssl` in `pg_hba.conf` (the TLS variant of the demo in
+[orgkeep-examples](https://github.com/orgkeep/orgkeep-examples/tree/main/docker-compose) uses it).
 
 ### Orgkeep as a server
 
@@ -404,6 +405,10 @@ start on an existing realm.
   it, anyone reaching that port can forge `X-Forwarded-*` headers. The impact of a forged header is limited (Keycloak
   still only accepts the dashboard's real redirect URI, the actual OIDC URLs Orgkeep's own code uses are unaffected),
   but a forged request still trips the login-origin WARN, which is rate-limited precisely because of this.
+- There is no audit trail of administrative actions yet. Orgkeep writes to Keycloak as its service account
+  `orgkeep-admin`, so the admin events of Keycloak (off by default) record that account, not the person who acted.
+  The log of Orgkeep names the organisation and the realm of a change, and the person who acted only for the
+  two-factor settings.
 
 ## Everything on a single machine
 

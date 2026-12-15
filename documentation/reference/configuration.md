@@ -34,6 +34,12 @@ At runtime, Orgkeep calls the Keycloak admin API as the service account of the c
 realm**, with the role `realm-management/realm-admin` of that realm only: a leak of its secret exposes that realm, not
 the whole Keycloak. The credentials of the `master` realm are never kept.
 
+This role, with *Full scope allowed*, lets Orgkeep do everything in that realm (users, clients and their secrets, roles,
+groups, flows, realm settings, impersonation) and nothing in other realms or in `master`. The smallest set of rights
+Orgkeep needs has not been established yet: reducing them is planned for 0.5
+([#123](https://github.com/orgkeep/orgkeep/issues/123)). The details are in
+[Privileges](../../concepts/architecture/#privileges).
+
 - **First startup**: the realm does not exist yet. With `KEYCLOAK_ADMIN_USER` and `KEYCLOAK_ADMIN_PASSWORD`, Orgkeep
   creates, in one call to Keycloak, the realm, the client `orgkeep-admin` (with the secret `ORGKEEP_KEYCLOAK_CLIENT_SECRET`)
   and its service account, then does everything else as that service account. Remove the two variables afterwards.

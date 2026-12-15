@@ -16,9 +16,8 @@ integrity of what it writes in Keycloak and needs no database of its own: everyt
 To try it without building anything: the demo stack of
 [orgkeep-examples](https://github.com/orgkeep/orgkeep-examples) (`docker compose up`).
 
-> **Status: early preview (0.x).** Orgkeep is ready to be tried, including in production behind a reverse proxy
-> (see the [production deployment guide](https://orgkeep.org/docs/latest/deploy/production/)). Feedback is welcome
-> in the [issues](https://github.com/orgkeep/orgkeep/issues).
+> **Status: early preview (0.x).** Orgkeep is ready to be tried and evaluated, not yet for production: it will be
+> production-ready with its 1.0. Feedback is welcome in the [issues](https://github.com/orgkeep/orgkeep/issues).
 > - No upgrade path between 0.x versions: a change of format applies to new objects only, and a realm may have to
 >   be created again.
 > - Known limitation: one realm per Orgkeep instance.

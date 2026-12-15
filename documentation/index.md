@@ -21,13 +21,16 @@ There are two ways to use it:
   admins.
 
 :::note[Early preview (0.x)]
-Orgkeep is ready to be tried. There is no upgrade path between 0.x versions: a change of format applies to new
+Orgkeep is ready to be tried and evaluated, not yet for production: it will be production-ready with its 1.0. There
+is no upgrade path between 0.x versions: a change of format applies to new
 objects only, and a realm may have to be created again. Feedback is welcome in the
 [issues](https://github.com/orgkeep/orgkeep/issues).
 :::
 
 ## Where to start
 
+- [Architecture and security](concepts/architecture/): the components, what flows where, what is stored where, and
+  what each account can do in Keycloak. The page to read before an evaluation.
 - [Getting started](getting-started/): run the demo stack and look around, in a few minutes.
 - [The dashboard](guides/dashboard/): what each role sees and where the settings of the realm are.
 - [Configuration](reference/configuration/): every setting of the core and of the dashboard.
@@ -40,6 +43,8 @@ objects only, and a realm may have to be created again. Feedback is welcome in t
 
 The model behind Orgkeep, in the order it is easiest to read:
 
+- [Architecture and security](concepts/architecture/): the components, the data flows, the privileges and the limits
+  of Orgkeep.
 - [Organisations](concepts/organisations/): the realm owner, the organisations, their roles, owners, members, service
   accounts, and how an organisation is laid out in Keycloak.
 - [Catalogs, products and features](concepts/catalogs/): what the realm owner sells, simple and metered products,

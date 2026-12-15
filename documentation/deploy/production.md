@@ -5,6 +5,14 @@ sidebar:
   order: 11
 ---
 
+:::caution
+Orgkeep 0.x is not production-ready yet: there is no upgrade path between 0.x versions, there is a single instance per
+realm and no high availability, and the other known limitations are listed in the
+[README](https://github.com/orgkeep/orgkeep#readme). Orgkeep will be production-ready with its 1.0. This guide is what
+a production deployment will look like; follow it for a pilot or an evaluation on real servers. See also
+[Architecture and security](../../concepts/architecture/).
+:::
+
 This guide covers a real deployment of Orgkeep: a reverse proxy in front of Keycloak and Orgkeep, with **TLS on every
 hop**, the certificates and the settings each side needs, the secrets to manage, the settings to never carry over from a
 demo, health probes and two reverse proxy snippets (Caddy, nginx) plus a Kubernetes snippet. Plain HTTP between the
@@ -405,6 +413,10 @@ start on an existing realm.
   it, anyone reaching that port can forge `X-Forwarded-*` headers. The impact of a forged header is limited (Keycloak
   still only accepts the dashboard's real redirect URI, the actual OIDC URLs Orgkeep's own code uses are unaffected),
   but a forged request still trips the login-origin WARN, which is rate-limited precisely because of this.
+- Turn on two-factor authentication for the realm owner account: in the Keycloak console, add the required action
+  "Configure OTP" to the user. The realm owner can do a lot in Keycloak (see
+  [Privileges](../../concepts/architecture/#privileges)), and Orgkeep does not require a second factor of this account
+  yet.
 - There is no audit trail of administrative actions yet. Orgkeep writes to Keycloak as its service account
   `orgkeep-admin`, so the admin events of Keycloak (off by default) record that account, not the person who acted.
   The log of Orgkeep names the organisation and the realm of a change, and the person who acted only for the

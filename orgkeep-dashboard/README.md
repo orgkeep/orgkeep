@@ -11,9 +11,8 @@ tokens, as with the core alone.
 To try it without building anything: the demo stack of
 [orgkeep-examples](https://github.com/orgkeep/orgkeep-examples) (`docker compose up`, then http://localhost:8284).
 
-> **Status: early preview (0.x).** Orgkeep is ready to be tried, including in production behind a reverse proxy
-> (see the [production deployment guide](https://orgkeep.org/docs/latest/deploy/production/)). Feedback is welcome
-> in the [issues](https://github.com/orgkeep/orgkeep/issues). No upgrade path between 0.x versions, and known
+> **Status: early preview (0.x).** Orgkeep is ready to be tried and evaluated, not yet for production: it will be
+> production-ready with its 1.0. Feedback is welcome in the [issues](https://github.com/orgkeep/orgkeep/issues). No upgrade path between 0.x versions, and known
 > limitations: see the [status](../README.md).
 
 ## Requirements

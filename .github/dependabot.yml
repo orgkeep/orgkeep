@@ -35,6 +35,21 @@ updates:
       npm:
         update-types: [minor, patch]
 
+  # the tools that generate src/api/schema.d.ts (openapi-typescript): their own package, with their own TypeScript 5,
+  # because openapi-typescript needs the JavaScript API of TypeScript, which TypeScript 7 does not have: no major
+  # TypeScript update here
+  - package-ecosystem: npm
+    directory: /orgkeep-dashboard/src/main/webui/tools/openapi
+    schedule:
+      interval: monthly
+    open-pull-requests-limit: 5
+    groups:
+      npm-tools:
+        update-types: [minor, patch]
+    ignore:
+      - dependency-name: typescript
+        update-types: ["version-update:semver-major"]
+
   # base image of the core and of the dashboard
   - package-ecosystem: docker
     directories:

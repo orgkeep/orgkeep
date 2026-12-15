@@ -19,8 +19,9 @@ demo, health probes and two reverse proxy snippets (Caddy, nginx) plus a Kuberne
 components is only for everything on a single machine, see [the box at the end](#everything-on-a-single-machine).
 
 Example hostnames below are neutral placeholders: `dashboard.example.com` (the dashboard, browsers), `login.example.com`
-(Keycloak, browsers) and `api.example.com` (a realm owner API protected by Orgkeep). Never use `orgkeep.*` hostnames:
-the login hostname is seen by every user of every organisation, and nothing in it should reveal that Orgkeep is used.
+(Keycloak, browsers), `admin.example.com` (the Keycloak console, internal network only) and `api.example.com` (a
+realm owner API protected by Orgkeep). Never use `orgkeep.*` hostnames: the login hostname is seen by every user of
+every organisation, and nothing in it should reveal that Orgkeep is used.
 The internal names (`keycloak`, `orgkeep`, `postgres`) are those of the services on your private network: the names of
 a compose file or of Kubernetes services.
 
@@ -33,6 +34,9 @@ Browser ──TLS─▶ Proxy ─┬─TLS─▶ Keycloak ──TLS─▶ Postgr
                        │          │
                        └─TLS─▶ Orgkeep
 ```
+
+The proxy serves Keycloak on two hostnames: the login hostname (`login.example.com`), open to every user, and the admin
+hostname (`admin.example.com`) for the Keycloak console, reachable only from the internal network or a VPN.
 
 Every arrow is TLS, and Keycloak and Orgkeep both listen on 8443. The reverse proxy decrypts what the browser sends, then
 encrypts it again towards Keycloak or Orgkeep (a proxy that only passes the TLS through could not add the
@@ -61,7 +65,8 @@ closed.
 You need an **internal CA**, and **one certificate per component** whose subject alternative name (SAN) is the internal
 name the others use to reach it: `keycloak`, `orgkeep` and `postgres`. Every client of a component gets `ca.crt` to
 verify it. The reverse proxy has its own certificate for the public names (`dashboard.example.com`,
-`login.example.com`), usually from a public CA, which Caddy gets and renews by itself.
+`login.example.com`, `admin.example.com`), usually from a public CA, which Caddy gets and renews by itself. A hostname
+reachable only from the internal network may need a DNS challenge, or an internal CA, to get its certificate.
 
 A short example with `openssl` (a CA valid ten years, certificates valid one year):
 
@@ -95,8 +100,8 @@ deployment: automate the renewal. After a renewal, restart the component to be s
 | `KC_HTTPS_CERTIFICATE_FILE` | `/certs/keycloak.crt` |
 | `KC_HTTPS_CERTIFICATE_KEY_FILE` | `/certs/keycloak.key` |
 
-Everything else of [Keycloak side](#keycloak-side) stays the same (`KC_HOSTNAME`, `KC_PROXY_HEADERS`,
-`KC_HOSTNAME_BACKCHANNEL_DYNAMIC`). Keycloak now listens on **8443**. Its **management port 9000** becomes HTTPS too,
+Everything else of [Keycloak side](#keycloak-side) stays the same (`KC_HOSTNAME`, `KC_HOSTNAME_ADMIN`,
+`KC_PROXY_HEADERS`, `KC_HOSTNAME_BACKCHANNEL_DYNAMIC`). Keycloak now listens on **8443**. Its **management port 9000** becomes HTTPS too,
 which breaks a probe in plain HTTP, such as the healthcheck of a compose file: probe it with the scheme HTTPS, or set
 `KC_HTTP_MANAGEMENT_SCHEME=http` to keep that port in HTTP.
 
@@ -159,6 +164,7 @@ Keycloak needs to know its own public URL and that it is behind a proxy:
 | Setting | Value | Why |
 |---|---|---|
 | `KC_HOSTNAME` | `https://login.example.com` | The public URL browsers and token issuers use; without it Keycloak would advertise its internal address |
+| `KC_HOSTNAME_ADMIN` | `https://admin.example.com` | The Keycloak console on its own hostname, not on the login hostname every user of every organisation sees; the proxy then keeps that hostname off the internet |
 | `KC_PROXY_HEADERS` | `xforwarded` | Trust `X-Forwarded-*` from the proxy to resolve the public scheme, host and port |
 | `KC_HTTP_ENABLED` | `false` | Keycloak serves HTTPS only, on 8443, with its own certificate (see [TLS on every hop](#keycloak)) |
 | `KC_HOSTNAME_BACKCHANNEL_DYNAMIC` | `true` | Orgkeep and the realm owner's APIs call Keycloak on its internal URL for token validation and the admin API; without this, Keycloak would only accept calls to `KC_HOSTNAME` |
@@ -167,16 +173,29 @@ Keycloak needs to know its own public URL and that it is behind a proxy:
 The management port **9000** (Keycloak's health and metrics) is not proxied, for the same reason as Orgkeep's: it is
 not meant to be reachable from the browser side.
 
-Paths to proxy to Keycloak: `/realms/`, `/resources/` and, in ON_PREM mode, `/admin/` too, since the realm owner uses
-the Keycloak console (confined to its own realm). A separate admin hostname is possible with `KC_HOSTNAME_ADMIN` if
-you prefer to keep `/admin/` off the public hostname.
+Paths to proxy to Keycloak:
+
+- On the **login hostname** (`login.example.com`): only `/realms/` and `/resources/`. Never `/admin/`: the console is not
+  published there.
+- On the **admin hostname** (`admin.example.com`): `/admin/` (the console and its admin API) and `/resources/`. The
+  console signs in through the login hostname (Keycloak sends it to `KC_HOSTNAME`), which already serves `/realms/`.
+  Proxying the whole admin hostname, as the snippets below do, is fine. Restrict it at the proxy to the internal
+  network, a VPN or a list of allowed IPs.
+
+Tested with Keycloak 26.8.1, Caddy 2.9 and nginx: `/admin/` answers 404 on the login hostname, the console works on the
+admin hostname, and the admin hostname answers 403 outside the allow-list.
+
+The realm owner uses the console in ON_PREM mode (confined to its own realm). The alternative is no admin hostname at all:
+the console is then reached only on an internal port of Keycloak, and `ORGKEEP_KEYCLOAK_ADMIN_URL` points the realm
+owner's link there.
 
 ## Orgkeep side
 
 | Setting | Value | Why |
 |---|---|---|
 | `KEYCLOAK_URL` | the internal URL, e.g. `https://keycloak:8443` | How Orgkeep itself reaches Keycloak (admin API, token validation). Its CA must be trusted, see [TLS on every hop](#orgkeep-as-a-client-of-keycloak) |
-| `ORGKEEP_KEYCLOAK_PUBLIC_URL` | `https://login.example.com` | Keycloak as browsers see it: the token issuer, and the console link shown to the realm owner |
+| `ORGKEEP_KEYCLOAK_PUBLIC_URL` | `https://login.example.com` | Keycloak as browsers see it: the token issuer |
+| `ORGKEEP_KEYCLOAK_ADMIN_URL` | `https://admin.example.com` | The Keycloak console as the realm owner's browser sees it: the console link of the dashboard. Without it, the link points to the public URL, where the console is not published |
 | `ORGKEEP_DASHBOARD_URL` | `https://dashboard.example.com` | **Must equal the public origin exactly** (scheme, host, and port if not the default one). Orgkeep builds the dashboard client's redirect URI from it |
 
 Orgkeep accepts forwarded headers out of the box in the image (no extra setting needed): it resolves the request's
@@ -276,13 +295,34 @@ dashboard.example.com {
 }
 
 login.example.com {
-    reverse_proxy https://keycloak:8443 {
-        transport http {
-            tls_trust_pool file /certs/ca.crt
+    # Only what the login needs: the console (/admin/) is not published on this hostname
+    @login path /realms/* /resources/*
+    handle @login {
+        reverse_proxy https://keycloak:8443 {
+            transport http {
+                tls_trust_pool file /certs/ca.crt
+            }
         }
     }
+    respond 404
+}
+
+admin.example.com {
+    # The Keycloak console, for the internal network and the VPN only
+    @internal remote_ip 10.0.0.0/8 192.168.0.0/16
+    handle @internal {
+        reverse_proxy https://keycloak:8443 {
+            transport http {
+                tls_trust_pool file /certs/ca.crt
+            }
+        }
+    }
+    respond 403
 }
 ```
+
+Behind another proxy or a load balancer, `remote_ip` sees that proxy's address: see `trusted_proxies` in the Caddy
+documentation.
 
 Caddy sends `X-Forwarded-Proto`, `X-Forwarded-Host` and `X-Forwarded-For` by default, obtains and renews the certificate
 of the public names automatically, and needs no extra configuration for the forwarded headers Orgkeep relies on (on a
@@ -325,7 +365,22 @@ server {
 ```
 
 A matching `server` block, with `proxy_pass https://keycloak:8443;` and `proxy_ssl_name keycloak;`, proxies Keycloak on
-its own hostname (`login.example.com`).
+its own hostname (`login.example.com`), with the same `proxy_ssl_*` and buffer lines, but only for the paths of the login:
+
+```nginx
+location /realms/ { ... }
+location /resources/ { ... }
+location / { return 404; }
+```
+
+(the same `proxy_*` lines in the first two, and nothing for `/admin/`, which answers 404 like on the Caddy side). The console gets a third `server` block, with
+`server_name admin.example.com;`, the same `proxy_*` lines in a `location / { ... }`, and an allow-list inside it:
+
+```nginx
+    allow 10.0.0.0/8;
+    allow 192.168.0.0/16;
+    deny all;
+```
 
 Tested with the stable version of nginx: with these values, a complete login to the dashboard works. The size of the
 buffers is still not measured: the values follow the sizing nginx's and Keycloak's own reverse-proxy documentation
@@ -396,8 +451,11 @@ spec:
 
 The settings of [TLS on every hop](#orgkeep-as-a-server) go in `orgkeep-config`, with the paths of the mounted files
 (`/certs/tls.crt`, `/certs/tls.key`, `/certs/ca.crt`). The Service and the Ingress or the proxy point at port **8443**
-and speak HTTPS to it. The probes of Orgkeep stay in HTTP on 9000. For Keycloak, mount its own certificate the same way,
-and give its probes on port 9000 `scheme: HTTPS` in `httpGet` (unless you keep that port in HTTP with
+and speak HTTPS to it. For Keycloak, give the Ingress the same split as the proxy snippets: one host for the login
+(`/realms/` and `/resources/` only), and one for the console (`/admin/` and `/resources/`, or the whole host; the console
+signs in through the login host) restricted to your internal network (for instance with the allow-list annotation of
+your Ingress controller). The probes of Orgkeep stay in HTTP on 9000. For Keycloak, mount its own certificate the
+same way, and give its probes on port 9000 `scheme: HTTPS` in `httpGet` (unless you keep that port in HTTP with
 `KC_HTTP_MANAGEMENT_SCHEME=http`).
 
 `strategy: Recreate` avoids a rolling update briefly running two instances at once; the probes above only make sense

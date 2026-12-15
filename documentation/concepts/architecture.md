@@ -67,6 +67,8 @@ owner). Treat the logs of Orgkeep as personal data too.
   `org-admin`, which includes `org-user`: client roles of the client `org-<org>`. An org admin can only reach their own
   organisation, whatever the request. See [Organisations](../organisations/).
 - **Tokens.** What a token contains is in [The token](../token/).
+- **The Keycloak console** is on its own admin hostname (`KC_HOSTNAME_ADMIN`), which the production guide keeps
+  unreachable from the internet: see [Production deployment](../../deploy/production/#keycloak-side).
 - **TLS** on every hop, with the settings it needs: [Production deployment](../../deploy/production/#tls-on-every-hop).
 - **Two-factor authentication.** An organisation can require it of its members, see
   [Two-factor authentication](../two-factor/). It is not required of the realm owner yet: see

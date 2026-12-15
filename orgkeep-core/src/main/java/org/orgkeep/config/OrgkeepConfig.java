@@ -16,9 +16,16 @@ public interface OrgkeepConfig {
 
     /**
      * Keycloak as the browsers see it (e.g. https://login.example.com), shown to the realm owner: issuer of the
-     * tokens, admin console. Defaults to the base of quarkus.oidc.auth-server-url, an internal URL in Docker.
+     * tokens, and the console too unless keycloak-admin-url is set. Defaults to the base of quarkus.oidc.auth-server-url, an internal URL in Docker.
      */
     Optional<String> keycloakPublicUrl();
+
+    /**
+     * The Keycloak console as the realm owner's browser sees it (e.g. https://admin.example.com, KC_HOSTNAME_ADMIN),
+     * for the console link shown to the realm owner. Defaults to the public URL. Only the link uses it: the issuer, the
+     * tokens and the introspection stay on the public URL.
+     */
+    Optional<String> keycloakAdminUrl();
 
     /** The client of the managed realm whose service account Orgkeep uses to call the Keycloak admin API (ON_PREM). */
     Keycloak keycloak();

@@ -127,7 +127,8 @@ server in the dashboard (**Configuration**, **Email server** tab, see [The dashb
 | `ORGKEEP_SMTP_FROM` | **required** with a host | Sender address |
 | `ORGKEEP_SMTP_FROM_DISPLAY_NAME` | none | Sender name |
 | `ORGKEEP_SMTP_USERNAME` / `ORGKEEP_SMTP_PASSWORD` | none | Authentication, enabled when the username is set |
-| `ORGKEEP_SMTP_STARTTLS` / `ORGKEEP_SMTP_SSL` | `false` | Turn one on for a server outside your network: invitation and password-reset links travel in these emails |
+| `ORGKEEP_SMTP_STARTTLS` | `true` | On by default: invitation and password-reset links travel in these emails. Turn it off only for a relay on your own network (Mailpit in the demo). Opportunistic: the connection is upgraded to TLS when the server offers STARTTLS, and the mail goes in clear when it does not, so an attacker on the network path can remove the offer and read the mail. For a server outside your network, use `ORGKEEP_SMTP_SSL` |
+| `ORGKEEP_SMTP_SSL` | `false` | Implicit TLS from the first byte (usually port 465). Never falls back to clear text. Exclusive with STARTTLS: when `true`, STARTTLS is stored `false` |
 | `ORGKEEP_INVITATION_LINK_LIFESPAN` | `72h` | Validity of the link of the invitation email |
 
 ## Concurrency and background operations

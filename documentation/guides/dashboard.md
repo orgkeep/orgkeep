@@ -66,7 +66,7 @@ flow (a public client: authorization code with PKCE, no secret). Then **Your app
 ### Email server
 
 The SMTP server through which Keycloak sends the invitations, the password resets and the email verifications: host,
-port, from address and name, STARTTLS, SSL, username and password. **Remove the email server** stops all emails, and
+port, from address and name, STARTTLS (on by default for a new server), SSL, username and password. **Remove the email server** stops all emails, and
 invitations are not sent. When the server comes from `ORGKEEP_SMTP_HOST` (see the
 [configuration](../../reference/configuration/#emails)), the fields are read-only: remove the `ORGKEEP_SMTP_*`
 variables and restart Orgkeep to manage it here.

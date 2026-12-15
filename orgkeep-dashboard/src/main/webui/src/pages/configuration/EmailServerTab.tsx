@@ -73,7 +73,8 @@ function toValues(smtp: SmtpServer): FormValues {
     port: smtp.port ?? 25,
     from: smtp.from ?? '',
     fromDisplayName: smtp.fromDisplayName ?? '',
-    starttls: smtp.starttls,
+    // No server yet: STARTTLS on, like the default of the core
+    starttls: smtp.host ? smtp.starttls : true,
     ssl: smtp.ssl,
     username: smtp.username ?? '',
     password: '',

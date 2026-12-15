@@ -397,6 +397,34 @@ class OnPremiseBootstrapTest {
                 null, null, null, false, false));
     }
 
+    @Test
+    void starttlsIsWrittenWhenConfiguredAndSslIsOff() {
+        existingRealm();
+        when(smtp.host()).thenReturn(Optional.of("smtp.example.com"));
+        when(smtp.from()).thenReturn(Optional.of("no-reply@example.com"));
+        when(smtp.starttls()).thenReturn(true);
+
+        bootstrap.onStart(null);
+
+        verify(realmService).configureSmtp("acme", new SmtpSettings("smtp.example.com", 25, "no-reply@example.com",
+                null, null, null, true, false));
+    }
+
+    @Test
+    void sslWinsOverStarttls() {
+        existingRealm();
+        when(smtp.host()).thenReturn(Optional.of("smtp.example.com"));
+        when(smtp.from()).thenReturn(Optional.of("no-reply@example.com"));
+        when(smtp.port()).thenReturn(465);
+        when(smtp.starttls()).thenReturn(true);
+        when(smtp.ssl()).thenReturn(true);
+
+        bootstrap.onStart(null);
+
+        verify(realmService).configureSmtp("acme", new SmtpSettings("smtp.example.com", 465, "no-reply@example.com",
+                null, null, null, false, true));
+    }
+
     private void existingRealm() {
         when(adminAccess.probe()).thenReturn(Probe.OK);
         when(realmService.exists("acme")).thenReturn(true);

@@ -189,11 +189,23 @@ class SmtpResourceWritableTest {
 
     @Test
     @TestSecurity(user = "owner", roles = "realm-owner")
-    void putWithStarttlsAndSslBothTrueIsAccepted() {
-        put(new UpdateSmtpRequest("smtp.acme.test", 587, "no-reply@acme.test", null, null, null, true, true))
+    void putWithStarttlsAndSslBothTrueStoresStarttlsFalse() {
+        put(new UpdateSmtpRequest("smtp.acme.test", 465, "no-reply@acme.test", null, null, null, true, true))
+                .then().statusCode(200)
+                .body("starttls", equalTo(false))
+                .body("ssl", equalTo(true));
+        assertEquals("false", realms.smtpServer(testRealm.name()).get("starttls"));
+    }
+
+    @Test
+    @TestSecurity(user = "owner", roles = "realm-owner")
+    void putWithoutStarttlsDefaultsToStarttlsOnAndSslOff() {
+        given().contentType(ContentType.JSON)
+                .body("{\"host\":\"smtp.acme.test\",\"port\":587,\"from\":\"no-reply@acme.test\"}")
+                .when().put(BASE)
                 .then().statusCode(200)
                 .body("starttls", equalTo(true))
-                .body("ssl", equalTo(true));
+                .body("ssl", equalTo(false));
     }
 
     @ParameterizedTest

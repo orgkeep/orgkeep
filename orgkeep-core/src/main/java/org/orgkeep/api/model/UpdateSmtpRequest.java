@@ -6,6 +6,7 @@ import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
+import org.eclipse.microprofile.openapi.annotations.media.Schema;
 
 /**
  * Replaces the SMTP server of the realm (see {@link SmtpServer}): only the keys Orgkeep owns (host, port, from,
@@ -24,8 +25,15 @@ public record UpdateSmtpRequest(
     String fromDisplayName,
     String username,
     String password,
-    boolean starttls,
+    @Schema(description = "Absent: true, unless ssl is true. Ignored when ssl is true: stored false.") Boolean starttls,
     boolean ssl){
+
+    /** starttls absent: on, unless ssl is true (implicit TLS and STARTTLS are exclusive). An explicit value is kept. */
+    public UpdateSmtpRequest {
+        if (starttls == null) {
+            starttls = !ssl;
+        }
+    }
 
     @Override
     public String toString() {

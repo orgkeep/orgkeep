@@ -6592,6 +6592,7 @@ export interface components {
             fromDisplayName?: string;
             username?: string;
             password?: string;
+            /** @description Absent: true, unless ssl is true. Ignored when ssl is true: stored false. */
             starttls?: boolean;
             ssl?: boolean;
         };

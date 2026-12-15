@@ -6,6 +6,7 @@ import org.junit.jupiter.api.Test;
 import java.time.Duration;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
@@ -41,5 +42,20 @@ class OrgkeepConfigSmtpTest {
         assertEquals("smtp.example.com", config.smtp().host().orElseThrow());
         assertEquals("no-reply@example.com", config.smtp().from().orElseThrow());
         assertEquals(25, config.smtp().port());
+    }
+
+    @Test
+    void starttlsIsOnAndSslOffByDefault() {
+        OrgkeepConfig config = bind("orgkeep.smtp.host", "smtp.example.com", "orgkeep.smtp.from", "no-reply@example.com");
+
+        assertTrue(config.smtp().starttls());
+        assertFalse(config.smtp().ssl());
+    }
+
+    @Test
+    void starttlsCanBeTurnedOff() {
+        OrgkeepConfig config = bind("orgkeep.smtp.starttls", "false");
+
+        assertFalse(config.smtp().starttls());
     }
 }

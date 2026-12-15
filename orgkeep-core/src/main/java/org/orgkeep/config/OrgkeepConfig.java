@@ -102,9 +102,14 @@ public interface OrgkeepConfig {
         Optional<String> username();
         Optional<String> password();
 
-        @WithDefault("false")
+        /**
+         * On by default: invitation and password-reset links travel in these emails. Opportunistic on the Keycloak
+         * side (the mail goes in clear if the server does not offer STARTTLS). Ignored when ssl is true.
+         */
+        @WithDefault("true")
         boolean starttls();
 
+        /** Implicit TLS (usually port 465). Exclusive with starttls: when true, starttls is not applied. */
         @WithDefault("false")
         boolean ssl();
     }

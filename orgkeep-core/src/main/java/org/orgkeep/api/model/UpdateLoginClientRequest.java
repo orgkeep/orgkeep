@@ -1,8 +1,12 @@
 package org.orgkeep.api.model;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
+import jakarta.validation.constraints.AssertTrue;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
+
+import org.eclipse.microprofile.openapi.annotations.media.Schema;
 
 import java.util.List;
 
@@ -28,6 +32,9 @@ import java.util.List;
  *       "data:", "myapp:") never passes. Safe because the login client is public with PKCE S256: an app that
  *       registers the same scheme gets the code but cannot redeem it without the verifier.</li>
  * </ul>
+ * postLogoutRedirectUris follow the same rules, and also accept "+" (Keycloak: the same URIs as the redirect URIs),
+ * which must then be the only element of the list. redirectUris never accept "+".
+ * <p>
  * homeUrl never enters an OAuth flow (no redirect_uri is sent), but is validated the same way (https or local http,
  * no user info), without wildcard, query or fragment: it only ever becomes the href of a link.
  */
@@ -35,7 +42,7 @@ public record UpdateLoginClientRequest(
     @NotNull
     List<@NotNull @Pattern(regexp = LOGIN_REDIRECT_URI, message = LOGIN_REDIRECT_URI_MESSAGE) String> redirectUris,
     @NotNull
-    List<@NotNull @Pattern(regexp = LOGIN_REDIRECT_URI, message = LOGIN_REDIRECT_URI_MESSAGE) String> postLogoutRedirectUris,
+    List<@NotNull @Pattern(regexp = POST_LOGOUT_REDIRECT_URI, message = POST_LOGOUT_REDIRECT_URI_MESSAGE) String> postLogoutRedirectUris,
     @NotNull
     List<@NotNull @Pattern(regexp = WEB_ORIGIN, message = WEB_ORIGIN_MESSAGE) String> webOrigins,
     List<@NotBlank String> defaultCatalogs,
@@ -57,6 +64,19 @@ public record UpdateLoginClientRequest(
     public UpdateLoginClientRequest(List<String> redirectUris, List<String> postLogoutRedirectUris, List<String> webOrigins,
                                     List<String> defaultCatalogs, Boolean lightweightTokens) {
         this(redirectUris, postLogoutRedirectUris, webOrigins, defaultCatalogs, lightweightTokens, null);
+    }
+
+    /**
+     * Bean Validation reads this "is" method like a property (reported as postLogoutRedirectUrisPlusAlone): "+" (Keycloak:
+     * the same URIs as the redirect URIs) must be the only element of postLogoutRedirectUris, mixed with other values
+     * its meaning would be ambiguous. Hidden from JSON and from the OpenAPI schema.
+     */
+    @JsonIgnore
+    @Schema(hidden = true)
+    @AssertTrue(message = "\"+\" must be alone in postLogoutRedirectUris")
+    public boolean isPostLogoutRedirectUrisPlusAlone() {
+        return postLogoutRedirectUris == null || postLogoutRedirectUris.size() == 1
+                || !postLogoutRedirectUris.contains("+");
     }
 
     /** Whitespace, control characters (ASCII and C1) and Unicode separators: never part of a URI. */
@@ -98,6 +118,10 @@ public record UpdateLoginClientRequest(
     static final String LOGIN_REDIRECT_URI_MESSAGE =
             "https URL (http on localhost only) or app URI in reverse domain notation (com.example.app:/callback), "
                     + "a wildcard is only allowed as the last path segment (/*)";
+
+    /** The post logout redirect URIs: a login redirect URI, or "+" alone (Keycloak: the same URIs as the redirect URIs). */
+    static final String POST_LOGOUT_REDIRECT_URI = "\\+|" + LOGIN_REDIRECT_URI;
+    static final String POST_LOGOUT_REDIRECT_URI_MESSAGE = LOGIN_REDIRECT_URI_MESSAGE + ", or + alone";
 
     /** An origin without path, or "+" (Keycloak: the origins of the redirect URIs). */
     static final String WEB_ORIGIN = "\\+|" + ORIGIN;

@@ -1,9 +1,14 @@
 package org.orgkeep.api.model;
 
+import jakarta.validation.Validation;
+import jakarta.validation.Validator;
+
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
+import java.util.List;
+import java.util.Set;
 import java.util.regex.Pattern;
 
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -11,6 +16,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.orgkeep.api.model.UpdateLoginClientRequest.LOGIN_REDIRECT_URI;
 import static org.orgkeep.api.model.UpdateLoginClientRequest.HOME_URL;
 import static org.orgkeep.api.model.UpdateLoginClientRequest.REDIRECT_URI;
+import static org.orgkeep.api.model.UpdateLoginClientRequest.POST_LOGOUT_REDIRECT_URI;
 import static org.orgkeep.api.model.UpdateLoginClientRequest.WEB_ORIGIN;
 
 /**
@@ -99,5 +105,36 @@ class UpdateLoginClientRequestTest {
     void webRuleRefusesAppSchemes() {
         assertFalse(Pattern.matches(REDIRECT_URI, "com.example.app:/callback"));
         assertFalse(Pattern.matches(REDIRECT_URI, "com.example.app://callback"));
+    }
+
+    // "+" (Keycloak: the same URIs as the redirect URIs) is only for the post logout redirect URIs
+    @Test
+    void plusIsOnlyAcceptedAsPostLogoutRedirectUri() {
+        assertTrue(Pattern.matches(POST_LOGOUT_REDIRECT_URI, "+"));
+        assertTrue(Pattern.matches(POST_LOGOUT_REDIRECT_URI, "https://app.example.com/"));
+        assertFalse(Pattern.matches(POST_LOGOUT_REDIRECT_URI, "++"));
+        assertFalse(Pattern.matches(POST_LOGOUT_REDIRECT_URI, "+https://app.example.com/"));
+        assertFalse(Pattern.matches(LOGIN_REDIRECT_URI, "+"));
+    }
+
+    @Test
+    void plusMustBeAloneInPostLogoutRedirectUris() {
+        assertTrue(violations(List.of(), List.of("+")).isEmpty());
+        assertTrue(violations(List.of(), List.of("https://a.example.com/", "https://b.example.com/")).isEmpty());
+        assertFalse(violations(List.of(), List.of("+", "https://a.example.com/")).isEmpty());
+        assertFalse(violations(List.of(), List.of("https://a.example.com/", "+")).isEmpty());
+        assertFalse(violations(List.of(), List.of("+", "+")).isEmpty());
+    }
+
+    @Test
+    void plusIsRefusedInRedirectUris() {
+        assertFalse(violations(List.of("+"), List.of()).isEmpty());
+    }
+
+    private static Set<?> violations(List<String> redirectUris, List<String> postLogoutRedirectUris) {
+        try (var factory = Validation.buildDefaultValidatorFactory()) {
+            Validator validator = factory.getValidator();
+            return validator.validate(new UpdateLoginClientRequest(redirectUris, postLogoutRedirectUris, List.of()));
+        }
     }
 }

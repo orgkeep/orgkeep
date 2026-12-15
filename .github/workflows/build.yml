@@ -42,8 +42,8 @@ jobs:
 
       # The TypeScript types of the API (schema.d.ts) are committed: generated again here from the OpenAPI contract
       # the build above just wrote (orgkeep-dashboard/target/openapi), they must not differ from the committed file,
-      # otherwise a record changed without `npm run api:generate`. Node.js and node_modules are the ones Quinoa
-      # installed during the build.
+      # otherwise a record changed without `npm run api:generate`. Node.js is the one Quinoa installed during the
+      # build; the generator comes from its own package (src/main/webui/tools/openapi), installed by the script.
       - name: Check the generated API types are up to date
         working-directory: orgkeep-dashboard/src/main/webui
         run: |

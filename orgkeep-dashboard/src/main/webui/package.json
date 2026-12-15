@@ -7,7 +7,7 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc && vite build",
-    "api:generate": "openapi-typescript ../../../target/openapi/openapi.json --properties-required-by-default -o src/api/schema.d.ts",
+    "api:generate": "npm ci --prefix tools/openapi && tools/openapi/node_modules/.bin/openapi-typescript ../../../target/openapi/openapi.json --properties-required-by-default -o src/api/schema.d.ts",
     "preview": "vite preview"
   },
   "dependencies": {
@@ -25,8 +25,7 @@
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.1.0",
     "@vitejs/plugin-react": "^4.5.0",
-    "openapi-typescript": "7.13.0",
-    "typescript": "~5.8.3",
+    "typescript": "^7.0.2",
     "vite": "^6.4.6"
   }
 }

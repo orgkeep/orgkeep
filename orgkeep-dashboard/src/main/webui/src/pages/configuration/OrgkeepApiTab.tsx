@@ -80,7 +80,7 @@ function OrgkeepApiClientForm({ apiClient }: { apiClient: OrgkeepApiClient }) {
         />
         <TagsInput
           label={t('loginClient.settings.postLogoutRedirectUris')}
-          description={t('loginClient.settings.postLogoutRedirectUrisDescription')}
+          description={t('loginClient.orgkeepApi.postLogoutRedirectUrisDescription')}
           placeholder="https://app.example.com/"
           {...form.getInputProps('postLogoutRedirectUris')}
         />

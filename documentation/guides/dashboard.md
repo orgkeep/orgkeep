@@ -40,7 +40,8 @@ flow (a public client: authorization code with PKCE, no secret). Then **Your app
 
 - **Redirect URIs** and **Post logout redirect URIs**: where users come back after the login and the logout. `https`
   (`http` only on `localhost`), or the URI of a mobile app in reverse domain notation (`com.example.app:/callback`); a
-  wildcard only at the end. Until there is one, nobody can log in through this client;
+  wildcard only at the end. The post logout redirect URIs also accept `+` alone, meaning the same URIs as the redirect
+  URIs. Until there is one, nobody can log in through this client;
 - **Web origins**: the origins allowed to call Keycloak from a browser (CORS);
 - **Default catalogs**: the catalogs that are in every token of this client. The others are only there when the
   application asks for them (`scope=<catalog>`, see [The token](../../concepts/token/#which-catalogs-are-in-the-token));

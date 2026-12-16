@@ -37,6 +37,7 @@ import java.util.stream.Collectors;
 
 import static io.restassured.RestAssured.given;
 import static org.hamcrest.Matchers.containsInAnyOrder;
+import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.empty;
 import static org.hamcrest.Matchers.equalTo;
 import static org.hamcrest.Matchers.nullValue;
@@ -152,6 +153,44 @@ class LoginClientResourceTest {
                 client.getAttributes().get("post.logout.redirect.uris"));
         // the client is sent back whole: what the request does not cover must stay as it was
         assertEquals("S256", client.getAttributes().get("pkce.code.challenge.method"));
+    }
+
+    // "+" alone: Keycloak reads it as "the same as the redirect URIs"; stored and returned as is, not expanded
+    @Test
+    @TestSecurity(user = "owner", roles = "realm-owner")
+    void plusAloneIsAcceptedAsPostLogoutRedirectUri() {
+        UpdateLoginClientRequest request = new UpdateLoginClientRequest(
+                List.of("https://app.example.com/*"), List.of("+"), List.of());
+
+        given().contentType(ContentType.JSON).body(request)
+                .when().put(BASE)
+                .then().statusCode(200)
+                .body("postLogoutRedirectUris", equalTo(List.of("+")));
+
+        given().when().get(BASE)
+                .then().statusCode(200)
+                .body("postLogoutRedirectUris", equalTo(List.of("+")))
+                .body("redirectUris", equalTo(List.of("https://app.example.com/*")));
+        assertEquals("+", loginClient().getAttributes().get("post.logout.redirect.uris"));
+    }
+
+    @Test
+    @TestSecurity(user = "owner", roles = "realm-owner")
+    void plusWithOtherPostLogoutRedirectUrisReturns400() {
+        given().contentType(ContentType.JSON)
+                .body(new UpdateLoginClientRequest(List.of(), List.of("+", "https://app.example.com/"), List.of()))
+                .when().put(BASE)
+                .then().statusCode(400)
+                .body("violations[0].field", containsString("postLogoutRedirectUrisPlusAlone"));
+    }
+
+    @Test
+    @TestSecurity(user = "owner", roles = "realm-owner")
+    void plusIsRefusedAsRedirectUri() {
+        given().contentType(ContentType.JSON).body(new UpdateLoginClientRequest(List.of("+"), List.of(), List.of()))
+                .when().put(BASE)
+                .then().statusCode(400)
+                .body("violations[0].field", containsString("redirectUris"));
     }
 
     // each of these would let the authorization code leave for a host the realm owner does not control

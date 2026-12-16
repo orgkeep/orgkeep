@@ -4,7 +4,7 @@ import './i18n';
 
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
-import { MantineProvider, type MantineColorSchemeManager } from '@mantine/core';
+import { createTheme, MantineProvider, v8CssVariablesResolver, type MantineColorSchemeManager } from '@mantine/core';
 import { MutationCache, QueryCache, QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { BrowserRouter } from 'react-router';
 import { ApiError, SessionExpiredError } from './api/http';
@@ -36,6 +36,10 @@ const osColorSchemeManager: MantineColorSchemeManager = {
   clear: () => {},
 };
 
+// Keeps the look of Mantine 8 after the move to Mantine 9: the radius (4px, "sm") and the colours of the "light"
+// variant. The Keycloak login theme copies these Mantine 8 values, so the dashboard and the login page stay alike.
+const theme = createTheme({ defaultRadius: 'sm' });
+
 // Entry point: wires the "application context" once, a bit like a Spring @Configuration.
 // MantineProvider gives the UI theme, QueryClientProvider gives the API cache to every component,
 // BrowserRouter follows the URL of the browser to pick the page (see the routes in App.tsx).
@@ -51,7 +55,12 @@ const queryClient = new QueryClient({
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    <MantineProvider defaultColorScheme="auto" colorSchemeManager={osColorSchemeManager}>
+    <MantineProvider
+      theme={theme}
+      cssVariablesResolver={v8CssVariablesResolver}
+      defaultColorScheme="auto"
+      colorSchemeManager={osColorSchemeManager}
+    >
       <QueryClientProvider client={queryClient}>
         <BrowserRouter>
           <App />

@@ -1,7 +1,7 @@
 package org.orgkeep.web.openapi;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
 import org.orgkeep.api.model.OrgMember;
 import org.orgkeep.api.model.OrgRole;

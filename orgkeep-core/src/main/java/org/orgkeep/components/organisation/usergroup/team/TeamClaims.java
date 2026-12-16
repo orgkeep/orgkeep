@@ -1,7 +1,7 @@
 package org.orgkeep.components.organisation.usergroup.team;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.node.ObjectNode;
+import tools.jackson.databind.json.JsonMapper;
+import tools.jackson.databind.node.ObjectNode;
 import org.orgkeep.api.exceptions.InvalidRequestException;
 import org.orgkeep.api.model.ParamDefinition;
 import org.orgkeep.api.model.ParamType;
@@ -24,7 +24,7 @@ public final class TeamClaims {
     /** Keycloak stores a group attribute value in 255 characters. */
     public static final int MAX_VALUE_LENGTH = 255;
 
-    private static final ObjectMapper JSON = new ObjectMapper();
+    private static final JsonMapper JSON = JsonMapper.builder().build();
 
     private TeamClaims() {
     }

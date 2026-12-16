@@ -1,7 +1,7 @@
 package org.orgkeep.components.organisation.usergroup.team;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 import org.orgkeep.api.CatalogRoleService;
 import org.orgkeep.api.CatalogService;
 import org.orgkeep.api.OrgMemberService;
@@ -472,7 +472,7 @@ class TeamTokenTest {
     /** The names of the top-level claims under a prefix: for a product, those of its metered features. */
     private static Set<String> claimNames(JsonNode claims, String prefix) {
         Set<String> names = new HashSet<>();
-        CatalogClaims.of(claims, prefix).fieldNames().forEachRemaining(names::add);
+        names.addAll(CatalogClaims.of(claims, prefix).propertyNames());
         return names;
     }
 }

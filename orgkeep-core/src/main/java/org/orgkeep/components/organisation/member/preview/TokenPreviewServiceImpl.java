@@ -1,8 +1,9 @@
 package org.orgkeep.components.organisation.member.preview;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
-import com.fasterxml.jackson.core.type.TypeReference;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.core.type.TypeReference;
+import tools.jackson.databind.MapperFeature;
+import tools.jackson.databind.ObjectMapper;
 import org.orgkeep.api.TokenPreviewService;
 import org.orgkeep.api.exceptions.InvalidRequestException;
 import org.orgkeep.api.exceptions.LoginClientNotFoundException;
@@ -116,8 +117,11 @@ public class TokenPreviewServiceImpl implements TokenPreviewService {
      * has none of them, and the preview must look like what the APIs receive.
      */
     private Map<String, Object> claims(AccessToken token) {
-        return objectMapper.copy()
-                .setDefaultPropertyInclusion(JsonInclude.Include.NON_NULL)
+        return objectMapper.rebuild()
+                .changeDefaultPropertyInclusion(inclusion -> JsonInclude.Value.construct(JsonInclude.Include.NON_NULL, JsonInclude.Include.NON_NULL))
+                // Jackson 3 sorts the properties by name: keep the order of the claims of the real token
+                .disable(MapperFeature.SORT_PROPERTIES_ALPHABETICALLY)
+                .build()
                 .convertValue(token, new TypeReference<>() { });
     }
 }

@@ -1,8 +1,9 @@
 package org.orgkeep.components.realm.login;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.MapperFeature;
+import tools.jackson.databind.ObjectMapper;
 import org.orgkeep.api.CatalogService;
 import org.orgkeep.api.LoginClientService;
 import org.orgkeep.api.OrgMemberService;
@@ -392,8 +393,10 @@ class LightweightTokenTest {
     void theEvaluateEndpointAppliesTheLightweightMode() {
         setLightweightTokens(true);
 
-        JsonNode evaluated = json.copy()
-                .setDefaultPropertyInclusion(JsonInclude.Include.NON_NULL)
+        JsonNode evaluated = json.rebuild()
+                .changeDefaultPropertyInclusion(inclusion -> JsonInclude.Value.construct(JsonInclude.Include.NON_NULL, JsonInclude.Include.NON_NULL))
+                .disable(MapperFeature.SORT_PROPERTIES_ALPHABETICALLY)
+                .build()
                 .valueToTree(testRealm.resource().clients().get(loginClientUuid()).clientScopesEvaluate()
                         .generateAccessToken("openid prod", paulId, null));
 

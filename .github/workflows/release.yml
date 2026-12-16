@@ -38,6 +38,12 @@ jobs:
         with:
           ref: ${{ env.TAG }}
 
+      # An empty Docker config, so the public images (Testcontainers, base images) are pulled anonymously: the
+      # credentials of the runner image for Docker Hub make these pulls fail with a 401 (see build.yml). It comes before
+      # the login below, which then writes the ghcr.io credentials into this config.
+      - name: Pull Docker images anonymously
+        run: mkdir -p "$RUNNER_TEMP/docker-config" && echo '{}' > "$RUNNER_TEMP/docker-config/config.json" && echo "DOCKER_CONFIG=$RUNNER_TEMP/docker-config" >> "$GITHUB_ENV"
+
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: temurin

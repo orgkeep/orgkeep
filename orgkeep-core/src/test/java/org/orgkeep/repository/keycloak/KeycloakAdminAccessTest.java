@@ -1,5 +1,6 @@
 package org.orgkeep.repository.keycloak;
 
+import io.quarkus.test.junit.QuarkusTest;
 import jakarta.ws.rs.ProcessingException;
 import jakarta.ws.rs.WebApplicationException;
 import jakarta.ws.rs.core.Response;
@@ -14,9 +15,12 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 /**
- * Plain JUnit, no Quarkus: {@link KeycloakAdminAccess#probe()} only wraps a mocked {@link TokenManager}, so what
- * matters is which exception type comes out of each kind of failure (#37, tells a startup retry from a fatal error).
+ * A {@code @QuarkusTest} only for its class loader, nothing is injected: the Keycloak admin client class cannot be
+ * initialised outside of Quarkus (two providers of its HTTP client are on the class path, Quarkus keeps one).
+ * {@link KeycloakAdminAccess#probe()} only wraps a mocked {@link TokenManager}, so what matters is which exception
+ * type comes out of each kind of failure (#37, tells a startup retry from a fatal error).
  */
+@QuarkusTest
 class KeycloakAdminAccessTest {
     private final Keycloak keycloak = mock(Keycloak.class);
     private final TokenManager tokenManager = mock(TokenManager.class);

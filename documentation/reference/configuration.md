@@ -173,7 +173,7 @@ Read by the core even without the dashboard, since the core manages the realm.
 
 | Variable | Default | What |
 |---|---|---|
-| `QUARKUS_SWAGGER_UI_ENABLE` | `false` | Swagger UI on `/q/swagger-ui` (always in the image, off by default) |
+| `QUARKUS_SWAGGER_UI_ENABLED` | `false` | Swagger UI on `/q/swagger-ui` (always in the image, off by default) |
 | `ORGKEEP_SWAGGER_UI_LOGIN` | `false` | Login with a username and a password in Swagger UI, instead of pasting a token |
 | `ORGKEEP_SWAGGER_UI_AUTH_SERVER_URL` | the realm under `ORGKEEP_KEYCLOAK_PUBLIC_URL` | The realm as the browser sees it, for this login |
 | `ORGKEEP_DEMO_ENABLED` | `false` | Creates the demo organisation, accounts and catalogs (fixed passwords: never in production) |

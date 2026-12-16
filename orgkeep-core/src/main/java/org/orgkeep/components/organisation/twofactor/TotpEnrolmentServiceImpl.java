@@ -1,7 +1,7 @@
 package org.orgkeep.components.organisation.twofactor;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.json.JsonMapper;
 import io.vertx.core.eventbus.EventBus;
 import jakarta.enterprise.context.ApplicationScoped;
 import lombok.RequiredArgsConstructor;
@@ -46,7 +46,7 @@ import java.util.UUID;
 public class TotpEnrolmentServiceImpl implements TotpEnrolmentService {
     static final String DEFAULT_LABEL = "Authenticator";
     private static final String PENDING_PREFIX = "pending-";
-    private static final ObjectMapper JSON = new ObjectMapper();
+    private static final JsonMapper JSON = JsonMapper.builder().build();
 
     private final KeycloakUsers users;
     private final KeycloakOrgs orgs;
@@ -171,7 +171,7 @@ public class TotpEnrolmentServiceImpl implements TotpEnrolmentService {
             credential.setSecretData(JSON.writeValueAsString(Map.of("value", secret)));
             credential.setCredentialData(JSON.writeValueAsString(Map.of(
                     "subType", "totp", "digits", digits, "counter", 0, "period", period, "algorithm", macAlgorithm)));
-        } catch (JsonProcessingException e) {
+        } catch (JacksonException e) {
             throw new IllegalStateException(e);
         }
         return credential;

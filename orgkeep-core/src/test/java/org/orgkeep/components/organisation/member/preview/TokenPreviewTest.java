@@ -1,7 +1,7 @@
 package org.orgkeep.components.organisation.member.preview;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 import org.orgkeep.api.CatalogService;
 import org.orgkeep.api.LoginClientService;
 import org.orgkeep.api.OrgMemberService;

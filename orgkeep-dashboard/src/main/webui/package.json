@@ -15,7 +15,7 @@
     "@mantine/form": "^9.9.1",
     "@mantine/hooks": "^9.9.1",
     "@tanstack/react-query": "^5.108.7",
-    "i18next": "^26.4.7",
+    "i18next": "^27.2.12",
     "react": "^19.2.7",
     "react-dom": "^19.2.7",
     "react-i18next": "^17.0.20",

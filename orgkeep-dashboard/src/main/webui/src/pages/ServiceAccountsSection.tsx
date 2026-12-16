@@ -287,7 +287,7 @@ export default function ServiceAccountsSection({ org, realmOwner = false, locked
         <>
           {/* key: a new form per target, so "Edit reason" starts from its current reason (useForm reads it once) */}
           <SuspendModal
-            key={suspendTarget?.name ?? 'closed'}
+            key={suspendTarget?.name ?? 'suspend-closed'}
             opened={suspendTarget !== null}
             onClose={closeSuspend}
             target={suspendTarget?.name ?? ''}

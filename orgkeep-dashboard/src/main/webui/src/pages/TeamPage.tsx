@@ -227,7 +227,7 @@ function MembersSection({ org, team, realmOwner, locked }: SectionProps & { real
 
       {realmOwner && (
         <TokenPreviewModal
-          key={previewTarget?.id ?? 'closed'}
+          key={previewTarget?.id ?? 'preview-closed'}
           org={org}
           member={previewTarget}
           onClose={() => setPreviewTarget(null)}

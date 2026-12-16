@@ -705,9 +705,9 @@ function MembersTab({ org, locked }: MembersTabProps) {
         </Group>
       )}
 
-      {/* key: a new modal per member, so the catalog selection starts again from every catalog of the org */}
+      {/* key: a new modal per member, so the catalog selection starts again from every catalog of the org. Each sibling modal has its own "closed" key: two siblings must never share a key */}
       <TokenPreviewModal
-        key={previewTarget?.id ?? 'closed'}
+        key={previewTarget?.id ?? 'preview-closed'}
         org={org}
         member={previewTarget}
         onClose={() => setPreviewTarget(null)}
@@ -746,7 +746,7 @@ function MembersTab({ org, locked }: MembersTabProps) {
 
       {/* key: a new form per target, so "Edit reason" starts from its current reason (useForm reads it once) */}
       <SuspendModal
-        key={suspendTarget?.id ?? 'closed'}
+        key={suspendTarget?.id ?? 'suspend-closed'}
         opened={suspendTarget !== null}
         onClose={closeSuspend}
         target={suspendTarget ? personName(suspendTarget) : ''}
@@ -770,7 +770,7 @@ function MembersTab({ org, locked }: MembersTabProps) {
 
       {/* key: a new form per target, so it starts from the current account id (useForm reads it once) */}
       <AccountIdModal
-        key={accountIdTarget?.id ?? 'closed'}
+        key={accountIdTarget?.id ?? 'account-id-closed'}
         opened={accountIdTarget !== null}
         onClose={closeAccountIdModal}
         target={accountIdTarget ? personName(accountIdTarget) : ''}
@@ -894,7 +894,7 @@ function QuotaCell({ product, numberFormat }: { product: OrgProduct; numberForma
     return (
       <Stack gap={2}>
         {featureQuotas.map(([feature, quota]) => (
-          <Text key={feature} size="sm">
+          <Text key={feature} component="div" size="sm">
             <Text span ff="monospace" size="sm">
               {feature}
             </Text>{' '}
@@ -912,7 +912,7 @@ function QuotaCell({ product, numberFormat }: { product: OrgProduct; numberForma
     return <Text c="dimmed">-</Text>;
   }
   return (
-    <Text fw={600} size="sm">
+    <Text component="div" fw={600} size="sm">
       {t('orgDetail.products.quotaValue', {
         quota: numberFormat.format(product.quota),
         cycle: t(`orgDetail.cycles.${product.cycle}`),

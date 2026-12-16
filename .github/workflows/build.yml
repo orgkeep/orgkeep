@@ -33,6 +33,25 @@ jobs:
           java-version: '25'
           cache: maven
 
+      # Since the ubuntu-26.04 runner image 20261214.36.1, Testcontainers (docker-java, used by Quarkus Dev Services)
+      # fails to pull the public testcontainers/ryuk image with "401 authentication required", probably because the
+      # image now ships a ~/.docker/config.json with credentials or a credential helper. Nothing in this workflow
+      # needs a registry login, so the job points DOCKER_CONFIG to an empty config: every later step (Testcontainers,
+      # docker build) then pulls public images anonymously. The first part only prints the keys of the original
+      # config (never the values), to see what the runner image really contains.
+      - name: Pull Docker images anonymously
+        run: |
+          config="$HOME/.docker/config.json"
+          if [ -f "$config" ]; then
+            echo "Top-level keys:"; jq -r 'keys[]' "$config" || true
+            echo "Registries under auths:"; jq -r '(.auths // {}) | keys[]' "$config" || true
+            echo "Registries under credHelpers:"; jq -r '(.credHelpers // {}) | keys[]' "$config" || true
+            echo "credsStore:"; jq -r '.credsStore // empty' "$config" || true
+          else
+            echo "No $config"
+          fi
+          mkdir -p "$RUNNER_TEMP/docker-config" && echo '{}' > "$RUNNER_TEMP/docker-config/config.json" && echo "DOCKER_CONFIG=$RUNNER_TEMP/docker-config" >> "$GITHUB_ENV"
+
       # The core first, then the dashboard (which embeds it) and the theme. Quinoa is disabled in the test profile,
       # but the package phase builds the front (npm run build: TypeScript check, then Vite), with the Node.js version
       # it downloads itself. install (not verify) so the core jar lands in the local repo: the Sonar analyses below

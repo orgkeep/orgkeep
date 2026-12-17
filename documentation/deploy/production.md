@@ -471,10 +471,12 @@ start on an existing realm.
   it, anyone reaching that port can forge `X-Forwarded-*` headers. The impact of a forged header is limited (Keycloak
   still only accepts the dashboard's real redirect URI, the actual OIDC URLs Orgkeep's own code uses are unaffected),
   but a forged request still trips the login-origin WARN, which is rate-limited precisely because of this.
-- Turn on two-factor authentication for the realm owner account: in the Keycloak console, add the required action
-  "Configure OTP" to the user. The realm owner can do a lot in Keycloak (see
-  [Privileges](../../concepts/architecture/#privileges)), and Orgkeep does not require a second factor of this account
-  yet.
+- Turn on two-factor authentication for the realm owner account (recommended): in the Keycloak console, add the
+  required action "Configure OTP" to the user. The realm owner can do a lot in Keycloak (see
+  [Privileges](../../concepts/architecture/#privileges)), and the requirements of the organisations do not cover this
+  account. Orgkeep does not require it by default (it would get in the way of anyone trying Orgkeep), but logs a
+  warning at each startup of an existing realm (not at the very first one, which creates it) when the realm owner
+  has no authenticator and no enrolment pending, in a deployment that looks like production (`ORGKEEP_DASHBOARD_URL` is an `https` origin, demo mode off).
 - There is no audit trail of administrative actions yet. Orgkeep writes to Keycloak as its service account
   `orgkeep-admin`, so the admin events of Keycloak (off by default) record that account, not the person who acted.
   The log of Orgkeep names the organisation and the realm of a change, and the person who acted only for the

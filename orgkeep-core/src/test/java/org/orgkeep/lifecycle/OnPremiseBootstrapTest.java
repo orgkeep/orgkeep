@@ -60,10 +60,11 @@ class OnPremiseBootstrapTest {
     private final KeycloakAdminAccess adminAccess = mock(KeycloakAdminAccess.class);
     private final BootstrapCredentialsSource credentialsSource = mock(BootstrapCredentialsSource.class);
     private final ConfiguredLoginSecurity configuredLoginSecurity = mock(ConfiguredLoginSecurity.class);
+    private final RealmOwnerTwoFactorCheck twoFactorCheck = mock(RealmOwnerTwoFactorCheck.class);
     private final Sleeper sleeper = mock(Sleeper.class);
 
     private final OnPremiseBootstrap bootstrap = new OnPremiseBootstrap(config, realmService, realmBootstrap, adminAccess,
-            credentialsSource, configuredLoginSecurity);
+            credentialsSource, configuredLoginSecurity, twoFactorCheck);
 
     @BeforeEach
     void setUp() {
@@ -304,6 +305,7 @@ class OnPremiseBootstrapTest {
         bootstrap.onStart(null);
 
         verify(realmService).enforceSingleOwner("acme", Optional.of("alice"), "owner@acme.test");
+        verify(twoFactorCheck).check("acme", Optional.of("alice"), "owner@acme.test");
     }
 
     @Test

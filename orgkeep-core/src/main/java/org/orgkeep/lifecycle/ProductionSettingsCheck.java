@@ -27,11 +27,15 @@ public class ProductionSettingsCheck {
 
     private final OrgkeepConfig config;
 
+    /** True when {@code orgkeep.dashboard.url} is an {@code https} origin: the one signal of a production deployment. */
+    static boolean looksLikeProduction(OrgkeepConfig config) {
+        return config.dashboard().url().filter(url -> url.toLowerCase().startsWith("https://")).isPresent();
+    }
+
     // runs before OnPremiseBootstrap (whose observer keeps the default priority, APPLICATION + 500, see
     // DemoSeeder): the warnings show even when the bootstrap then fails or retries
     void onStart(@Observes @Priority(Interceptor.Priority.APPLICATION) StartupEvent ev) {
-        String dashboardUrl = config.dashboard().url().orElse(null);
-        if (dashboardUrl == null || !dashboardUrl.toLowerCase().startsWith("https://")) {
+        if (!looksLikeProduction(config)) {
             return;
         }
         if (config.demo().enabled()) {

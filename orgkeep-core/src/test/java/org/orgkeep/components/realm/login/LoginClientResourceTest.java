@@ -42,6 +42,8 @@ import static org.hamcrest.Matchers.empty;
 import static org.hamcrest.Matchers.equalTo;
 import static org.hamcrest.Matchers.nullValue;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * Settings of the login client by the realm owner: status codes, the URI validation (the security of the realm
@@ -225,6 +227,27 @@ class LoginClientResourceTest {
         given().contentType(ContentType.JSON).body(new UpdateLoginClientRequest(List.of(), List.of(uri), List.of()))
                 .when().put(BASE)
                 .then().statusCode(400);
+    }
+
+    // a client changed in the Keycloak console: the update sets the security settings back, the rest is kept
+    @Test
+    @TestSecurity(user = "owner", roles = "realm-owner")
+    void updateRestoresTheSecuritySettings() {
+        breakSecuritySettings(testRealm.name());
+
+        given().contentType(ContentType.JSON)
+                .body(new UpdateLoginClientRequest(List.of("https://app.example.com/*"), List.of(), List.of(), null, null, null))
+                .when().put(BASE)
+                .then().statusCode(200);
+
+        ClientRepresentation client = testRealm.resource().clients().findByClientId(testRealm.name()).get(0);
+        assertTrue(client.isPublicClient());
+        assertFalse(client.isDirectAccessGrantsEnabled());
+        assertFalse(client.isImplicitFlowEnabled());
+        assertTrue(client.isStandardFlowEnabled());
+        assertEquals("S256", client.getAttributes().get("pkce.code.challenge.method"));
+        assertEquals("kept", client.getAttributes().get("custom.attribute"));
+        assertEquals(List.of("https://app.example.com/*"), client.getRedirectUris());
     }
 
     // a native app (RFC 8252): private-use scheme in reverse domain notation, PKCE kept
@@ -473,5 +496,16 @@ class LoginClientResourceTest {
 
     private ClientRepresentation loginClient() {
         return testRealm.resource().clients().findByClientId(testRealm.name()).get(0);
+    }
+
+    private void breakSecuritySettings(String clientId) {
+        var resource = testRealm.resource().clients();
+        ClientRepresentation client = resource.findByClientId(clientId).get(0);
+        client.setPublicClient(false);
+        client.setDirectAccessGrantsEnabled(true);
+        client.setImplicitFlowEnabled(true);
+        client.getAttributes().remove("pkce.code.challenge.method");
+        client.getAttributes().put("custom.attribute", "kept");
+        resource.get(client.getId()).update(client);
     }
 }

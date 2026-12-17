@@ -123,6 +123,8 @@ class SubjectInTokensTest {
         allowPasswordGrant(testRealm.name());
         loginClientService.update(testRealm.name(),
                 new UpdateLoginClientRequest(List.of(), List.of(), List.of(), null, true));
+        // the update sets the security settings back: the password grant again
+        allowPasswordGrant(testRealm.name());
 
         JsonNode claims = claimsOf(testRealm.name(), null);
 

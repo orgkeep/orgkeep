@@ -331,6 +331,40 @@ class RealmProvisionerTest {
         assertFalse(scopes.contains("prod"), scopes.toString());
     }
 
+    // clients changed in the Keycloak console: ensureDefaults sets the security settings back and nothing else
+    @Test
+    void ensureDefaultsRepairsTheSecuritySettingsOfTheLoginAndApiClients() {
+        service.create(new CreateRealmRequest(realmName, "owner@acme.test", "s3cret"));
+        service.ensureDefaults(realmName);
+        for (String clientId : List.of(realmName, OrgkeepApiClient.CLIENT_ID)) {
+            var clientsResource = keycloak.realm(realmName).clients();
+            ClientRepresentation client = clientsResource.findByClientId(clientId).get(0);
+            client.setPublicClient(false);
+            client.setDirectAccessGrantsEnabled(true);
+            client.setImplicitFlowEnabled(true);
+            client.setServiceAccountsEnabled(true);
+            client.getAttributes().remove("pkce.code.challenge.method");
+            client.getAttributes().put("custom.attribute", "kept");
+            client.setRedirectUris(List.of("https://app.example.com/*"));
+            clientsResource.get(client.getId()).update(client);
+        }
+
+        service.ensureDefaults(realmName);
+
+        for (String clientId : List.of(realmName, OrgkeepApiClient.CLIENT_ID)) {
+            ClientRepresentation client = keycloak.realm(realmName).clients().findByClientId(clientId).get(0);
+            assertTrue(client.isPublicClient(), clientId);
+            assertFalse(client.isDirectAccessGrantsEnabled(), clientId);
+            assertFalse(client.isServiceAccountsEnabled(), clientId);
+            assertFalse(client.isImplicitFlowEnabled(), clientId);
+            assertTrue(client.isStandardFlowEnabled(), clientId);
+            assertEquals("S256", client.getAttributes().get("pkce.code.challenge.method"), clientId);
+            assertEquals("kept", client.getAttributes().get("custom.attribute"), clientId);
+            assertEquals(List.of("https://app.example.com/*"), client.getRedirectUris(), clientId);
+            assertFalse(client.isFullScopeAllowed(), clientId);
+        }
+    }
+
     // a login client older than this rule: the orgs created before it get their mappings when it switches
     @Test
     void switchingToFullScopeAllowedFalseMapsTheExistingOrgs() {

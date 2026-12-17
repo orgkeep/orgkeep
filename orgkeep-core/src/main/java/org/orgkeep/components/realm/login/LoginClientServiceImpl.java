@@ -11,6 +11,7 @@ import org.orgkeep.api.model.UpdateOrgkeepApiClientRequest;
 import org.orgkeep.components.catalog.CatalogSetup;
 import org.orgkeep.config.KeycloakUrls;
 import org.orgkeep.config.OrgkeepConfig;
+import org.orgkeep.components.realm.ClientSecuritySettings;
 import org.orgkeep.components.realm.lightweight.LightweightClients;
 import org.orgkeep.repository.keycloak.KeycloakClients;
 import jakarta.enterprise.context.ApplicationScoped;
@@ -59,6 +60,8 @@ public class LoginClientServiceImpl implements LoginClientService {
         // read, modify, write back: the admin API replaces the client with what it receives
         ClientRepresentation client = clients.get(realm, clientUuid);
         loginClientMapper.update(request, client);
+        // the demo gets its tokens with the password grant: leave that setting as it is
+        ClientSecuritySettings.apply(client, config.demo().enabled());
         clients.update(realm, clientUuid, client);
         if (request.defaultCatalogs() != null) {
             catalogSetup.setDefaultCatalogs(realm, clientUuid, catalogScopeIds, request.defaultCatalogs());
@@ -83,6 +86,7 @@ public class LoginClientServiceImpl implements LoginClientService {
         // read, modify, write back: the admin API replaces the client with what it receives
         ClientRepresentation client = clients.get(realm, clientUuid);
         loginClientMapper.update(request, client);
+        ClientSecuritySettings.apply(client);
         clients.update(realm, clientUuid, client);
         log.info("Client '{}' of realm '{}' updated: redirect URIs {}, web origins {}",
                 OrgkeepApiClient.CLIENT_ID, realm, request.redirectUris(), request.webOrigins());

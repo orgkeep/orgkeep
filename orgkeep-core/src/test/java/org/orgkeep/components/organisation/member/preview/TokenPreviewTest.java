@@ -151,6 +151,7 @@ class TokenPreviewTest {
                 .forEach(user -> testRealm.resource().users().get(user.getId()).remove());
         loginClientService.update(testRealm.name(),
                 new UpdateLoginClientRequest(List.of(), List.of(), List.of(), List.of(), false));
+        enablePasswordGrant();
     }
 
     @AfterAll
@@ -231,6 +232,7 @@ class TokenPreviewTest {
 
         loginClientService.update(testRealm.name(),
                 new UpdateLoginClientRequest(List.of(), List.of(), List.of(), List.of("prod")));
+        enablePasswordGrant();
 
         JsonNode introspection = previewResponse(paulId).path("introspection");
         assertEquals(Set.of("billing:stats", "billing:search"), strings(introspection.at("/resource_access/prod/roles")));
@@ -261,6 +263,8 @@ class TokenPreviewTest {
 
     private void setLightweightTokens(boolean on) {
         loginClientService.update(testRealm.name(), new UpdateLoginClientRequest(List.of(), List.of(), List.of(), null, on));
+        // every update sets the security settings back, the password grant of this test included
+        enablePasswordGrant();
     }
 
     /** {lightweight, token, introspection}, as the REST API answers. */

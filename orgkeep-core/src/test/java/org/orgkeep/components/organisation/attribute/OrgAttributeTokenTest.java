@@ -310,6 +310,8 @@ class OrgAttributeTokenTest {
 
     private void setLightweightTokens(boolean on) {
         loginClientService.update(realm, new UpdateLoginClientRequest(List.of(), List.of(), List.of(), null, on));
+        // every update sets the security settings back, the password grant of this test included
+        enableDirectAccessGrants();
     }
 
     // headless password grant succeeding at once is the proxy used here for "no extra login page" (spike Q4,

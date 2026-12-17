@@ -54,12 +54,7 @@ public interface RealmMapper {
         client.setClientId(realmName);
         client.setName(realmName);
         client.setEnabled(true);
-        client.setPublicClient(true);
-        client.setStandardFlowEnabled(true);
-        client.setImplicitFlowEnabled(false);
-        client.setDirectAccessGrantsEnabled(false);
-        client.setServiceAccountsEnabled(false);
-        client.setAttributes(Map.of("pkce.code.challenge.method", "S256"));
+        ClientSecuritySettings.apply(client);
         return client;
     }
 
@@ -73,13 +68,8 @@ public interface RealmMapper {
         client.setClientId(OrgkeepApiClient.CLIENT_ID);
         client.setName("Orgkeep API");
         client.setEnabled(true);
-        client.setPublicClient(true);
-        client.setStandardFlowEnabled(true);
-        client.setImplicitFlowEnabled(false);
-        client.setDirectAccessGrantsEnabled(false);
-        client.setServiceAccountsEnabled(false);
         client.setFullScopeAllowed(false);
-        client.setAttributes(Map.of("pkce.code.challenge.method", "S256"));
+        ClientSecuritySettings.apply(client);
         return client;
     }
 

@@ -123,10 +123,7 @@ class LightweightTokenTest {
         events.setEnabledEventTypes(List.of("INTROSPECT_TOKEN_ERROR"));
         testRealm.resource().updateRealmEventsConfig(events);
         // the password grant, for the test only (as DemoSeeder does)
-        var loginClient = testRealm.resource().clients().get(loginClientUuid());
-        ClientRepresentation client = loginClient.toRepresentation();
-        client.setDirectAccessGrantsEnabled(true);
-        loginClient.update(client);
+        enablePasswordGrant();
 
         catalogService.create(realm, new CreateCatalogRequest("prod", "Production", null));
         catalogService.create(realm, new CreateCatalogRequest("sandbox", "Sandbox", null));
@@ -443,6 +440,15 @@ class LightweightTokenTest {
     /** The toggle of the realm owner, through the service: the other settings of the login client are kept. */
     private void setLightweightTokens(boolean on) {
         loginClientService.update(testRealm.name(), new UpdateLoginClientRequest(List.of(), List.of(), List.of(), null, on));
+        // every update sets the security settings back, the password grant of this test included
+        enablePasswordGrant();
+    }
+
+    private void enablePasswordGrant() {
+        var loginClient = testRealm.resource().clients().get(loginClientUuid());
+        ClientRepresentation client = loginClient.toRepresentation();
+        client.setDirectAccessGrantsEnabled(true);
+        loginClient.update(client);
     }
 
     private ClientScopeRepresentation scope(String name) {

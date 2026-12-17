@@ -21,6 +21,17 @@ Turning a requirement on **ends the sessions** of all the members of the organis
 realm-wide setting): their refresh tokens stop working, and their next login goes through the requirement. Repeating
 the call ends the sessions again.
 
+## The realm owner
+
+The requirements above are about the members of the organisations. The **realm owner** account is not covered by them,
+and Orgkeep does not require a second factor of it by default: it would get in the way of anyone trying Orgkeep. It is
+still **recommended** in production, since this account can do a lot in Keycloak. To turn it on, add the required
+action "Configure OTP" to the user in the Keycloak console. When the deployment looks like production
+(`ORGKEEP_DASHBOARD_URL` is an `https` origin, demo mode off) and the realm owner has no authenticator and no
+enrolment pending, Orgkeep logs a warning at each startup of an existing realm (the very first start, which
+creates the realm, does not check). The warning cannot be silenced: the fix is to turn the
+second factor on.
+
 ## What a member sees
 
 - A member who has no second factor yet is sent to **Keycloak's own enrolment page** (under the login theme of your

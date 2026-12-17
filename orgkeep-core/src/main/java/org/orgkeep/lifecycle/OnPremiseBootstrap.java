@@ -47,6 +47,8 @@ public class OnPremiseBootstrap {
 
     private final ConfiguredLoginSecurity configuredLoginSecurity;
 
+    private final RealmOwnerTwoFactorCheck realmOwnerTwoFactorCheck;
+
     // not @Inject: plain fields, overridden in tests so a startup retry does not really wait two minutes
     StartupClock clock = StartupClock.system();
     Sleeper sleeper = Sleeper.system();
@@ -110,6 +112,7 @@ public class OnPremiseBootstrap {
                 log.info("Realm '{}' already exists, defaults checked", realmName);
                 // the configuration names the realm owner, and only them
                 realmService.enforceSingleOwner(realmName, config.owner().username(), ownerEmail);
+                realmOwnerTwoFactorCheck.check(realmName, config.owner().username(), ownerEmail);
             }
             // at each startup: also repairs a realm created by an older version
             realmService.grantConsoleAccess(realmName);

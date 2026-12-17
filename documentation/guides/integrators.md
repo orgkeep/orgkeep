@@ -34,7 +34,9 @@ the REST API of Orgkeep (core alone, without the dashboard).
 
 ### The login client
 
-Both clients are public and use the authorization code flow with PKCE (`S256`). The authorization request asks for the
+Both clients are public and use the authorization code flow with PKCE (`S256`). Orgkeep sets these settings back at
+every start and on every update of the client (public, authorization code flow only, PKCE `S256`), so changing them in
+the Keycloak console does not last. The authorization request asks for the
 catalogs of the APIs you are going to call:
 
 ```

@@ -33,6 +33,7 @@ import static org.hamcrest.Matchers.empty;
 import static org.hamcrest.Matchers.equalTo;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * The URIs of the client orgkeep-api, set by the realm owner: status codes, the URI validation (the same rules as the
@@ -119,6 +120,24 @@ class OrgkeepApiClientResourceTest {
         assertEquals(List.of(), client(testRealm.name()).getRedirectUris());
     }
 
+    // a client changed in the Keycloak console: the update sets the security settings back, the rest is kept
+    @Test
+    @TestSecurity(user = "owner", roles = "realm-owner")
+    void updateRestoresTheSecuritySettings() {
+        breakSecuritySettings(OrgkeepApiClient.CLIENT_ID);
+
+        put(new UpdateOrgkeepApiClientRequest(List.of("https://admin.example.com/*"), List.of(), List.of()))
+                .then().statusCode(200);
+
+        ClientRepresentation client = client(OrgkeepApiClient.CLIENT_ID);
+        assertTrue(client.isPublicClient());
+        assertFalse(client.isDirectAccessGrantsEnabled());
+        assertFalse(client.isImplicitFlowEnabled());
+        assertEquals("S256", client.getAttributes().get("pkce.code.challenge.method"));
+        assertEquals("kept", client.getAttributes().get("custom.attribute"));
+        assertFalse(client.isFullScopeAllowed());
+    }
+
     // the same unsafe values as for the login client
     @ParameterizedTest
     @ValueSource(strings = {"*", "http://app.example.com/callback", "https://app.example.com*",
@@ -135,5 +154,16 @@ class OrgkeepApiClientResourceTest {
 
     private ClientRepresentation client(String clientId) {
         return testRealm.resource().clients().findByClientId(clientId).get(0);
+    }
+
+    private void breakSecuritySettings(String clientId) {
+        var resource = testRealm.resource().clients();
+        ClientRepresentation client = resource.findByClientId(clientId).get(0);
+        client.setPublicClient(false);
+        client.setDirectAccessGrantsEnabled(true);
+        client.setImplicitFlowEnabled(true);
+        client.getAttributes().remove("pkce.code.challenge.method");
+        client.getAttributes().put("custom.attribute", "kept");
+        resource.get(client.getId()).update(client);
     }
 }

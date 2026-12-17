@@ -1,6 +1,7 @@
 package org.orgkeep.components.realm;
 
 import org.orgkeep.api.RealmProvisioner;
+import org.orgkeep.config.OrgkeepConfig;
 import org.orgkeep.api.events.UserCreated;
 import org.orgkeep.api.exceptions.RealmAlreadyExistsException;
 import org.orgkeep.api.model.AccountIds;
@@ -62,6 +63,7 @@ public class RealmProvisionerImpl implements RealmProvisioner {
     private static final String BASIC_SCOPE = "basic";
     private static final String SUB_MAPPER_TYPE = "oidc-sub-mapper";
 
+    private final OrgkeepConfig config;
     private final KeycloakRealms realms;
     private final KeycloakUsers users;
     private final KeycloakClients clients;
@@ -295,6 +297,9 @@ public class RealmProvisionerImpl implements RealmProvisioner {
                 .or(() -> clients.create(name, realmMapper.toLoginClient(name)))
                 .or(() -> clients.findUuid(name, name))
                 .orElseThrow(() -> new IllegalStateException("Login client not found in realm '%s'".formatted(name)));
+        if (existing.isPresent()) {
+            repairSecuritySettings(name, name, loginClientUuid, config.demo().enabled());
+        }
         restrictScope(name, loginClientUuid, existing.isEmpty());
 
         // the client of the API of Orgkeep, for the screens of an integrator: the roles Orgkeep reads, no catalog
@@ -309,7 +314,30 @@ public class RealmProvisionerImpl implements RealmProvisioner {
             catalogSetup.catalogScopeIds(name).values()
                     .forEach(scopeId -> clients.removeScope(name, apiClientUuid, scopeId));
         }
+        if (existingApiClient.isPresent()) {
+            repairSecuritySettings(name, OrgkeepApiClient.CLIENT_ID, apiClientUuid, false);
+        }
         restrictScope(name, apiClientUuid, existingApiClient.isEmpty());
+    }
+
+    /**
+     * Sets back the security settings (public, authorization code flow only, PKCE S256) of an existing login or
+     * orgkeep-api client, and only those: the realm owner may have changed them in the Keycloak console.
+     *
+     * @param allowPasswordGrant leave the direct access grants setting alone (login client of the demo)
+     */
+    private void repairSecuritySettings(String realm, String clientId, String clientUuid, boolean allowPasswordGrant) {
+        try {
+            ClientRepresentation client = clients.get(realm, clientUuid);
+            if (ClientSecuritySettings.apply(client, allowPasswordGrant)) {
+                clients.update(realm, clientUuid, client);
+                log.info("Client '{}' of realm '{}' repaired: public client, authorization code flow only, PKCE S256",
+                        clientId, realm);
+            }
+        } catch (RuntimeException e) {
+            throw new IllegalStateException("Cannot set back the security settings of client '%s' in realm '%s': %s"
+                    .formatted(clientId, realm, e.getMessage()), e);
+        }
     }
 
     /**

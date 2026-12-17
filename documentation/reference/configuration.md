@@ -199,6 +199,15 @@ with (`orgkeep-dashboard`) and repairs it at each startup, like the login client
 | `ORGKEEP_DASHBOARD_CLIENT_ID` | `orgkeep-dashboard` | The client id. A client left behind by a changed id is neither deleted nor touched |
 | `ORGKEEP_DASHBOARD_LOGIN_THEME` | none | `orgkeep` for the login page of the dashboard in the Orgkeep look (the theme must be in Keycloak) |
 
+### The login client and the `orgkeep-api` client
+
+At each startup, and on each update through the API, Orgkeep sets back what it owns on these two clients: public
+client, authorization code flow only (no implicit flow, no direct access grant, no service account), PKCE `S256`.
+Changing them in the Keycloak console does not last. Redirect URIs, web origins and the other settings are not touched.
+
+Exception: with `ORGKEEP_DEMO_ENABLED=true`, the direct access grant (password grant) of the login client is not set
+back, because the demo gets its tokens with it. Everything else stays enforced, and `orgkeep-api` always is.
+
 ### The dashboard client in Keycloak
 
 Nothing to create, and no secret to configure: Keycloak generates the secret when Orgkeep creates the client, and the

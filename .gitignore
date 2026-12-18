@@ -5,4 +5,5 @@ target/
 # the front of the dashboard (orgkeep-dashboard/src/main/webui), built by Quinoa
 node_modules/
 dist/
+coverage/
 .quinoa/

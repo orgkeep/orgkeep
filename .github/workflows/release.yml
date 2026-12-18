@@ -80,10 +80,10 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
-      # Same build as by hand (mvn package -Pdocker), with the tests: Quarkus builds the images of the core and of
-      # the dashboard with buildx and pushes them, labels included (application.properties of each module). The jar
-      # of the theme is built on the way. The revision is the commit of the tag, not the one of main when the
-      # workflow is run by hand.
+      # Same build as by hand (mvn package -Pdocker), with the Java tests (the front tests run in the verify phase of
+      # the CI build): Quarkus builds the images of the core and of the dashboard with buildx and pushes them, labels
+      # included (application.properties of each module). The jar of the theme is built on the way. The revision is
+      # the commit of the tag, not the one of main when the workflow is run by hand.
       - name: Build, test and push the images of the core and the dashboard
         run: >-
           mvn -B package -Pdocker

@@ -77,6 +77,10 @@ user: it never calls Keycloak and holds no business rule. A missing rule or chec
 
 - `src/main/webui`: the front, React and TypeScript with Vite, Mantine and TanStack Query. The code is meant to stay
   simple and readable: explicit rather than clever.
+- The front tests use Vitest and Testing Library, next to the code (`login.ts` and `login.test.ts`). From
+  `src/main/webui`: `npm test` runs them once and writes the coverage report (`coverage/lcov.info`),
+  `npm run test:watch` runs them again at each change. `mvn verify` runs them too, so a failing front test fails the
+  build.
 - `src/main/java`: only the authentication of the browser (the session and the CSRF protection).
 
 ### `orgkeep-theme`: the Keycloak theme

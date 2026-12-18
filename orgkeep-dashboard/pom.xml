@@ -19,9 +19,16 @@
         <sonar.sources>src/main/java,src/main/webui/src</sonar.sources>
         <!-- produced by quarkus-jacoco (below) from the @QuarkusTest runs -->
         <sonar.coverage.jacoco.xmlReportPaths>${project.build.directory}/jacoco-report/jacoco.xml</sonar.coverage.jacoco.xmlReportPaths>
-        <!-- The front has no test runner yet (see src/main/webui/package.json), so its lines would count as
-             uncovered and fail the quality gate on every front change. Remove this once Vitest is added (#112) -->
-        <sonar.coverage.exclusions>src/main/webui/**</sonar.coverage.exclusions>
+        <!-- the front tests (Vitest, run in the verify phase, see exec-maven-plugin below) write this lcov report.
+             Test files (same folder as the sources, picked out by sonar.test.inclusions) are tests for Sonar:
+             not counted in the coverage -->
+        <sonar.javascript.lcov.reportPaths>src/main/webui/coverage/lcov.info</sonar.javascript.lcov.reportPaths>
+        <sonar.tests>src/test/java,src/main/webui/src</sonar.tests>
+        <sonar.test.inclusions>src/test/java/**,src/main/webui/src/**/*.test.ts,src/main/webui/src/**/*.test.tsx,src/main/webui/src/test/**</sonar.test.inclusions>
+        <!-- the front tests sit in sonar.sources too (same folder as the front code): keep them out of the sources -->
+        <sonar.exclusions>src/main/webui/src/**/*.test.ts,src/main/webui/src/**/*.test.tsx,src/main/webui/src/test/**</sonar.exclusions>
+        <!-- -DskipTests also skips the front tests (exec-maven-plugin below) -->
+        <skipTests>false</skipTests>
     </properties>
 
     <dependencies>
@@ -107,6 +114,40 @@
                 <groupId>io.quarkus.platform</groupId>
                 <artifactId>quarkus-maven-plugin</artifactId>
                 <extensions>true</extensions>
+            </plugin>
+            <!-- The front tests, in the verify phase: the Node.js that Quinoa installs in .quinoa/node and the
+                 node_modules of its npm ci only exist once the package phase has built the front, so Quinoa's own
+                 run-tests option (npm test during the test phase, meant for a @QuarkusTest profile with Quinoa
+                 enabled, which the test profile here turns off) cannot be used. `npm test` also writes the lcov
+                 report (src/main/webui/coverage), and a failing test fails the build. That Node.js is put first in the
+                 PATH: the npm and vitest scripts start `node` through their shebang line. This expects the Unix layout of
+                 .quinoa/node (Linux, macOS, CI). Without .quinoa (Node.js not installed yet), run `mvn package`
+                 first. -DskipTests skips these tests too. -->
+            <plugin>
+                <groupId>org.codehaus.mojo</groupId>
+                <artifactId>exec-maven-plugin</artifactId>
+                <version>3.5.1</version>
+                <executions>
+                    <execution>
+                        <id>front-tests</id>
+                        <phase>verify</phase>
+                        <goals>
+                            <goal>exec</goal>
+                        </goals>
+                        <configuration>
+                            <skip>${skipTests}</skip>
+                            <executable>${project.basedir}/.quinoa/node/node</executable>
+                            <workingDirectory>${project.basedir}/src/main/webui</workingDirectory>
+                            <environmentVariables>
+                                <PATH>${project.basedir}/.quinoa/node${path.separator}${env.PATH}</PATH>
+                            </environmentVariables>
+                            <arguments>
+                                <argument>${project.basedir}/.quinoa/node/node_modules/npm/bin/npm-cli.js</argument>
+                                <argument>test</argument>
+                            </arguments>
+                        </configuration>
+                    </execution>
+                </executions>
             </plugin>
             <plugin>
                 <artifactId>maven-compiler-plugin</artifactId>

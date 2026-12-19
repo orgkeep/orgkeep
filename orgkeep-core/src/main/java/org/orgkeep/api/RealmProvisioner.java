@@ -54,11 +54,29 @@ public interface RealmProvisioner {
     void ensureDefaults(String name);
 
     /**
-     * Makes the realm role realm-owner a composite of the client role realm-management/realm-admin: the realm owners
-     * can then manage their realm in the Keycloak admin console, confined to it. For ON_PREM, where the realm owner
-     * runs their own Keycloak; not in SAAS. Idempotent.
+     * Makes the realm-management composites of the realm role realm-owner exactly the roles of
+     * {@link org.orgkeep.api.model.RealmManagementRoles#GRANTED}: the realm owners can then manage their realm in the
+     * Keycloak admin console, confined to it, without impersonation. Adds the missing roles first, then removes every
+     * other realm-management composite (realm-admin of a realm created before, or a role added by hand); composites
+     * of other clients and realm roles are left alone. For ON_PREM, where the realm owner runs their own Keycloak;
+     * not in SAAS. Idempotent: a conforming realm is only read.
      */
     void grantConsoleAccess(String name);
+
+    /**
+     * Restricts the admin rights of the realm to the roles of
+     * {@link org.orgkeep.api.model.RealmManagementRoles#GRANTED}, for both accounts that hold them: the service
+     * account of the client adminClientId (the one Orgkeep calls Keycloak with) and the realm role realm-owner.
+     * Steps, in this order, run by the service account itself (it holds realm-admin until the last one, so each step
+     * is allowed; a crash is resumed by the next startup): (1) the service account gets the missing roles of the set
+     * directly, (2) realm-owner gets them as composites, (3) realm-owner loses every other realm-management
+     * composite, (4) the service account loses every other direct realm-management role. It can only narrow: once
+     * realm-admin is gone, Keycloak refuses to give a role the service account does not hold, so a role of the set it
+     * lost cannot be given back by itself. Idempotent: a conforming realm is only read.
+     *
+     * @throws IllegalStateException if the client or its service account does not exist
+     */
+    void enforceAdminRights(String name, String adminClientId);
 
     /**
      * Makes the user named by the configuration the only direct holder of the realm roles of Orgkeep (realm-owner,

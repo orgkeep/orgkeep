@@ -466,6 +466,29 @@ public class KeycloakClients {
                 .collect(Collectors.toSet());
     }
 
+    /** Grants these roles of the client directly to the user, in one call (a role already granted is ignored by Keycloak). */
+    public void grantToUser(String realm, String clientUuid, String userId, Collection<String> roleNames) {
+        if (roleNames.isEmpty()) {
+            return;
+        }
+        List<RoleRepresentation> roles = roleNames.stream().map(name -> role(realm, clientUuid, name)).toList();
+        keycloak.realm(realm).users().get(userId).roles().clientLevel(clientUuid).add(roles);
+    }
+
+    /** Revokes these roles of the client granted directly to the user, in one call. */
+    public void revokeFromUser(String realm, String clientUuid, String userId, Collection<String> roleNames) {
+        if (roleNames.isEmpty()) {
+            return;
+        }
+        var userRoles = keycloak.realm(realm).users().get(userId).roles().clientLevel(clientUuid);
+        List<RoleRepresentation> granted = userRoles.listAll().stream()
+                .filter(role -> roleNames.contains(role.getName()))
+                .toList();
+        if (!granted.isEmpty()) {
+            userRoles.remove(granted);
+        }
+    }
+
     /** Revokes the role granted directly to the user, if granted. */
     public void revokeFromUser(String realm, String clientUuid, String userId, String roleName) {
         var userRoles = keycloak.realm(realm).users().get(userId).roles().clientLevel(clientUuid);

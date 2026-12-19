@@ -56,7 +56,7 @@ public interface OrgkeepConfig {
     enum Mode { ON_PREM, SAAS }
 
     interface Keycloak {
-        /** Client of the managed realm, with the role realm-management/realm-admin on its service account. */
+        /** Client of the managed realm, with the realm-management roles of RealmManagementRoles on its service account. */
         @WithDefault("orgkeep-admin")
         String clientId();
 

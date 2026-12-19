@@ -13,10 +13,13 @@ import org.keycloak.representations.info.ThemeInfoRepresentation;
 import org.keycloak.representations.userprofile.config.UPAttribute;
 import org.keycloak.representations.userprofile.config.UPConfig;
 
+import java.util.Collection;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
+import java.util.stream.Collectors;
 
 @ApplicationScoped
 @RequiredArgsConstructor
@@ -83,18 +86,53 @@ public class KeycloakRealms {
         return keycloak.realm(realm).toRepresentation().getDefaultRole().getName();
     }
 
+    /** Names of the composites of the realm role that are roles of the client clientId. */
+    public Set<String> clientRoleComposites(String realm, String realmRole, String clientId) {
+        RealmResource realmResource = keycloak.realm(realm);
+        return realmResource.roles().get(realmRole).getClientRoleComposites(clientUuid(realmResource, realm, clientId))
+                .stream()
+                .map(RoleRepresentation::getName)
+                .collect(Collectors.toSet());
+    }
+
     /**
-     * Adds the role clientRole of the client clientId to the composites of the realm role realmRole.
+     * Adds these roles of the client clientId to the composites of the realm role realmRole, in one call.
      * Idempotent: Keycloak ignores a composite already there.
      */
-    public void addClientRoleToComposite(String realm, String realmRole, String clientId, String clientRole) {
+    public void addClientRolesToComposite(String realm, String realmRole, String clientId, Collection<String> roleNames) {
+        if (roleNames.isEmpty()) {
+            return;
+        }
         RealmResource realmResource = keycloak.realm(realm);
-        String clientUuid = realmResource.clients().findByClientId(clientId).stream()
+        String clientUuid = clientUuid(realmResource, realm, clientId);
+        List<RoleRepresentation> roles = roleNames.stream()
+                .map(name -> realmResource.clients().get(clientUuid).roles().get(name).toRepresentation())
+                .toList();
+        realmResource.roles().get(realmRole).addComposites(roles);
+    }
+
+    /** Removes these roles of the client clientId from the composites of the realm role realmRole, in one call. */
+    public void removeClientRolesFromComposite(String realm, String realmRole, String clientId,
+                                               Collection<String> roleNames) {
+        if (roleNames.isEmpty()) {
+            return;
+        }
+        RealmResource realmResource = keycloak.realm(realm);
+        String clientUuid = clientUuid(realmResource, realm, clientId);
+        List<RoleRepresentation> roles = realmResource.roles().get(realmRole).getClientRoleComposites(clientUuid)
+                .stream()
+                .filter(role -> roleNames.contains(role.getName()))
+                .toList();
+        if (!roles.isEmpty()) {
+            realmResource.roles().get(realmRole).deleteComposites(roles);
+        }
+    }
+
+    private static String clientUuid(RealmResource realmResource, String realm, String clientId) {
+        return realmResource.clients().findByClientId(clientId).stream()
                 .findFirst()
                 .orElseThrow(() -> new IllegalStateException("No client '%s' in realm '%s'".formatted(clientId, realm)))
                 .getId();
-        RoleRepresentation role = realmResource.clients().get(clientUuid).roles().get(clientRole).toRepresentation();
-        realmResource.roles().get(realmRole).addComposites(List.of(role));
     }
 
     /**

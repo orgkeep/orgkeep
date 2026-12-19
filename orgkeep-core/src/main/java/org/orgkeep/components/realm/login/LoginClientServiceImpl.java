@@ -37,7 +37,7 @@ public class LoginClientServiceImpl implements LoginClientService {
     @Override
     public LoginClient get(String realm) {
         String clientUuid = loginClientUuid(realm);
-        // the console is open to the realm owner in ON_PREM only (realm-owner includes realm-management/realm-admin)
+        // the console is open to the realm owner in ON_PREM only (realm-owner includes the roles of RealmManagementRoles)
         String consoleUrl = config.mode() == OrgkeepConfig.Mode.ON_PREM ? keycloakUrls.console(realm) : null;
         return loginClientMapper.toLoginClient(clients.get(realm, clientUuid), keycloakUrls.issuer(realm), consoleUrl,
                 defaultCatalogs(realm, clientUuid));

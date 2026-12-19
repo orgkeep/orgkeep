@@ -12,6 +12,7 @@ import org.orgkeep.api.model.DashboardClientSettings;
 import org.orgkeep.api.model.LoginSecuritySettings;
 import org.orgkeep.api.model.OrgClients;
 import org.orgkeep.api.model.OrgkeepApiClient;
+import org.orgkeep.api.model.RealmManagementRoles;
 import org.orgkeep.api.model.RealmRole;
 import org.orgkeep.api.model.SmtpSettings;
 import org.orgkeep.api.model.Suspensions;
@@ -52,10 +53,6 @@ import java.util.function.Consumer;
 @ApplicationScoped
 @RequiredArgsConstructor
 public class RealmProvisionerImpl implements RealmProvisioner {
-    /** Client created by Keycloak in every realm, holding the roles of the admin console and API. */
-    private static final String REALM_MANAGEMENT = "realm-management";
-    /** Composite of all the roles of realm-management: full administration of the realm, and of this realm only. */
-    private static final String REALM_ADMIN = "realm-admin";
     /** Keycloak's built-in client scope whose native mapper puts the organisation's identity in the token. */
     private static final String ORGANIZATION_SCOPE = "organization";
     private static final String ORGANIZATION_MAPPER_TYPE = "oidc-organization-membership-mapper";
@@ -372,9 +369,68 @@ public class RealmProvisionerImpl implements RealmProvisioner {
     @Override
     public void grantConsoleAccess(String name) {
         // a realm role named realm-admin would not do: the console checks the roles of the realm-management client
-        realms.addClientRoleToComposite(name, RealmRole.REALM_OWNER.getRoleName(), REALM_MANAGEMENT, REALM_ADMIN);
-        log.info("Role '{}' of realm '{}' includes {}/{}: Keycloak console access",
-                RealmRole.REALM_OWNER.getRoleName(), name, REALM_MANAGEMENT, REALM_ADMIN);
+        String realmOwner = RealmRole.REALM_OWNER.getRoleName();
+        Set<String> current = realms.clientRoleComposites(name, realmOwner, RealmManagementRoles.CLIENT_ID);
+        List<String> missing = RealmManagementRoles.GRANTED.stream().filter(role -> !current.contains(role)).toList();
+        if (!missing.isEmpty()) {
+            realms.addClientRolesToComposite(name, realmOwner, RealmManagementRoles.CLIENT_ID, missing);
+            log.info("Role '{}' of realm '{}' includes the {} roles {}: Keycloak console access",
+                    realmOwner, name, RealmManagementRoles.CLIENT_ID, missing);
+        }
+        List<String> excess = current.stream().filter(role -> !RealmManagementRoles.GRANTED.contains(role)).sorted().toList();
+        if (!excess.isEmpty()) {
+            realms.removeClientRolesFromComposite(name, realmOwner, RealmManagementRoles.CLIENT_ID, excess);
+            logRemoved("Role '%s' of realm '%s'".formatted(realmOwner, name), excess);
+        }
+    }
+
+    @Override
+    public void enforceAdminRights(String name, String adminClientId) {
+        String clientUuid = clients.findUuid(name, adminClientId).orElseThrow(() ->
+                new IllegalStateException("No client '%s' in realm '%s'".formatted(adminClientId, name)));
+        String userId = clients.serviceAccountUser(name, clientUuid)
+                .orElseThrow(() -> new IllegalStateException(
+                        "Client '%s' of realm '%s' has no service account".formatted(adminClientId, name)))
+                .getId();
+        String managementUuid = clients.findUuid(name, RealmManagementRoles.CLIENT_ID).orElseThrow(() ->
+                new IllegalStateException("No client '%s' in realm '%s'".formatted(RealmManagementRoles.CLIENT_ID, name)));
+        Set<String> direct = clients.directRolesOf(name, managementUuid, userId);
+
+        // 1. the service account gets the roles of the set it lacks, while it still holds realm-admin
+        List<String> missing = RealmManagementRoles.GRANTED.stream().filter(role -> !direct.contains(role)).toList();
+        if (!missing.isEmpty()) {
+            clients.grantToUser(name, managementUuid, userId, missing);
+            log.info("Service account of client '{}' of realm '{}' gets the {} roles {}",
+                    adminClientId, name, RealmManagementRoles.CLIENT_ID, missing);
+        }
+        // 2. and 3. realm-owner gets the set, then loses the rest
+        grantConsoleAccess(name);
+        // 4. the service account loses the rest, in two calls: the order inside one call is Keycloak's listing order,
+        // and without realm-admin it could no longer remove the others
+        String holder = "Service account of client '%s' of realm '%s'".formatted(adminClientId, name);
+        List<String> others = direct.stream().filter(role -> !RealmManagementRoles.GRANTED.contains(role)
+                && !RealmManagementRoles.REALM_ADMIN.equals(role)).sorted().toList();
+        if (!others.isEmpty()) {
+            clients.revokeFromUser(name, managementUuid, userId, others);
+            logRemoved(holder, others);
+        }
+        if (direct.contains(RealmManagementRoles.REALM_ADMIN)) {
+            clients.revokeFromUser(name, managementUuid, userId, RealmManagementRoles.REALM_ADMIN);
+            logRemoved(holder, List.of(RealmManagementRoles.REALM_ADMIN));
+        }
+    }
+
+    /** INFO for realm-admin alone (the old format), WARN when other roles were added by hand: the configuration wins. */
+    private void logRemoved(String holder, List<String> removed) {
+        List<String> byHand = removed.stream().filter(role -> !RealmManagementRoles.REALM_ADMIN.equals(role)).toList();
+        if (removed.contains(RealmManagementRoles.REALM_ADMIN)) {
+            log.info("{} loses {}/{}: restricted to the roles Orgkeep needs, impersonation excluded",
+                    holder, RealmManagementRoles.CLIENT_ID, RealmManagementRoles.REALM_ADMIN);
+        }
+        if (!byHand.isEmpty()) {
+            log.warn("{} loses the {} roles {}, added outside Orgkeep: restricted to the roles Orgkeep needs",
+                    holder, RealmManagementRoles.CLIENT_ID, byHand);
+        }
     }
 
     @Override

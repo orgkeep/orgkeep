@@ -1,10 +1,14 @@
 package org.orgkeep.components.realm;
 
 import org.orgkeep.api.model.CreateRealmRequest;
+import org.orgkeep.api.model.RealmManagementRoles;
 import org.junit.jupiter.api.Test;
 import org.keycloak.representations.idm.CredentialRepresentation;
 import org.keycloak.representations.idm.RealmRepresentation;
 import org.keycloak.representations.idm.UserRepresentation;
+
+import java.util.Map;
+import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -27,7 +31,7 @@ class RealmMapperTest {
 
         assertTrue(realm.isInternationalizationEnabled());
         assertEquals("en", realm.getDefaultLocale());
-        assertEquals(java.util.Set.of("en", "fr"), realm.getSupportedLocales());
+        assertEquals(Set.of("en", "fr"), realm.getSupportedLocales());
     }
 
     @Test
@@ -57,5 +61,15 @@ class RealmMapperTest {
         assertEquals("Alice", user.getFirstName());
         assertEquals("Martin", user.getLastName());
         assertFalse(user.getCredentials().get(0).isTemporary());
+    }
+
+    @Test
+    void toAdminServiceAccount_givesTheGrantedRolesOnlyAndNotRealmAdmin() {
+        UserRepresentation user = mapper.toAdminServiceAccount("orgkeep-admin");
+
+        assertEquals(Map.of("realm-management", RealmManagementRoles.GRANTED), user.getClientRoles());
+        assertFalse(user.getClientRoles().get("realm-management").contains("realm-admin"));
+        assertEquals(18, RealmManagementRoles.GRANTED.size());
+        assertTrue(RealmManagementRoles.WITHHELD.stream().noneMatch(RealmManagementRoles.GRANTED::contains));
     }
 }

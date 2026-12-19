@@ -112,7 +112,7 @@ class OnPremiseBootstrapTest {
         bootstrap.onStart(null);
 
         verify(realmService).ensureDefaults("acme");
-        verify(realmService).grantConsoleAccess("acme");
+        verify(realmService).enforceAdminRights("acme", "orgkeep-admin");
         verifyNoInteractions(realmBootstrap);
     }
 
@@ -140,7 +140,7 @@ class OnPremiseBootstrapTest {
                 eq(new AdminClient("orgkeep-admin", "the-secret")), eq(MASTER));
         verify(adminAccess, org.mockito.Mockito.times(2)).probe();
         // the rest of the startup goes on
-        verify(realmService).grantConsoleAccess("acme");
+        verify(realmService).enforceAdminRights("acme", "orgkeep-admin");
         verify(realmService, never()).ensureDefaults("acme");
     }
 
@@ -153,7 +153,7 @@ class OnPremiseBootstrapTest {
         assertTrue(e.getMessage().contains("Realm 'acme' not found at http://keycloak:8080"), e.getMessage());
         assertTrue(e.getMessage().contains("KEYCLOAK_ADMIN_USER and KEYCLOAK_ADMIN_PASSWORD"), e.getMessage());
         verifyNoInteractions(realmBootstrap);
-        verify(realmService, never()).grantConsoleAccess("acme");
+        verify(realmService, never()).enforceAdminRights("acme", "orgkeep-admin");
         verify(sleeper, never()).sleep(any());
     }
 
@@ -183,7 +183,7 @@ class OnPremiseBootstrapTest {
         bootstrap.onStart(null);
 
         verify(realmService).ensureDefaults("acme");
-        verify(realmService).grantConsoleAccess("acme");
+        verify(realmService).enforceAdminRights("acme", "orgkeep-admin");
         verify(sleeper, atLeast(2)).sleep(any());
         verifyNoInteractions(realmBootstrap);
     }
@@ -245,7 +245,7 @@ class OnPremiseBootstrapTest {
         IllegalStateException e = assertThrows(IllegalStateException.class, () -> bootstrap.onStart(null));
 
         assertTrue(e.getMessage().contains("lacks rights on the admin API"), e.getMessage());
-        assertTrue(e.getMessage().contains("realm-management/realm-admin"), e.getMessage());
+        assertTrue(e.getMessage().contains("manage-realm") && e.getMessage().contains("query-organizations"), e.getMessage());
         assertTrue(e.getMessage().contains("Full scope allowed"), e.getMessage());
     }
 
@@ -258,7 +258,7 @@ class OnPremiseBootstrapTest {
         when(unauthorized.getStatus()).thenReturn(401);
         WebApplicationException refusal = mock(WebApplicationException.class);
         when(refusal.getResponse()).thenReturn(unauthorized);
-        org.mockito.Mockito.doThrow(refusal).when(realmService).grantConsoleAccess("acme");
+        org.mockito.Mockito.doThrow(refusal).when(realmService).enforceAdminRights("acme", "orgkeep-admin");
 
         IllegalStateException e = assertThrows(IllegalStateException.class, () -> bootstrap.onStart(null));
 
@@ -496,7 +496,7 @@ class OnPremiseBootstrapTest {
         bootstrap.onStart(null);
 
         InOrder order = inOrder(realmService);
-        order.verify(realmService).grantConsoleAccess("acme");
+        order.verify(realmService).enforceAdminRights("acme", "orgkeep-admin");
         order.verify(realmService).configureLoginSecurity("acme", settings);
     }
 

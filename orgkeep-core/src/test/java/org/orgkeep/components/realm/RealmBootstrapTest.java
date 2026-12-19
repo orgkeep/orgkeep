@@ -16,10 +16,12 @@ import org.keycloak.admin.client.KeycloakBuilder;
 import org.keycloak.admin.client.resource.RealmResource;
 import org.keycloak.representations.idm.ClientRepresentation;
 import org.keycloak.representations.idm.RoleRepresentation;
+import org.keycloak.representations.idm.RealmRepresentation;
 import org.keycloak.representations.idm.UserRepresentation;
 import org.orgkeep.api.exceptions.RealmAlreadyExistsException;
 import org.orgkeep.api.model.CreateRealmRequest;
 import org.orgkeep.api.model.CreateRealmResponse;
+import org.orgkeep.api.model.RealmManagementRoles;
 import org.orgkeep.api.model.OrgkeepApiClient;
 import org.orgkeep.repository.keycloak.KeycloakAdminAccess;
 
@@ -91,7 +93,7 @@ class RealmBootstrapTest {
     }
 
     @Test
-    void theServiceAccountHoldsRealmAdminOfItsRealm() {
+    void theServiceAccountHoldsTheGrantedRolesOfItsRealmAndNotRealmAdmin() {
         create();
 
         RealmResource realm = master.realm(realmName);
@@ -101,7 +103,7 @@ class RealmBootstrapTest {
 
         Set<String> roles = realm.users().get(serviceAccount.getId()).roles().clientLevel(realmManagement).listAll()
                 .stream().map(RoleRepresentation::getName).collect(Collectors.toSet());
-        assertEquals(Set.of("realm-admin"), roles);
+        assertEquals(Set.copyOf(RealmManagementRoles.GRANTED), roles);
     }
 
     // everything RealmProvisioner.create does is done as well: the owner, the defaults, the default catalog
@@ -226,8 +228,8 @@ class RealmBootstrapTest {
         }
     }
 
-    private static org.keycloak.representations.idm.RealmRepresentation realmRepresentation(String name) {
-        var realm = new org.keycloak.representations.idm.RealmRepresentation();
+    private static RealmRepresentation realmRepresentation(String name) {
+        var realm = new RealmRepresentation();
         realm.setRealm(name);
         realm.setEnabled(true);
         return realm;

@@ -16,6 +16,8 @@ import org.orgkeep.api.model.LoginSecuritySettings;
 import org.orgkeep.api.model.OrgkeepApiClient;
 import org.orgkeep.api.model.RealmRole;
 import org.orgkeep.api.model.SmtpSettings;
+import org.orgkeep.api.model.RealmManagementRoles;
+import org.orgkeep.repository.keycloak.KeycloakClients;
 import org.orgkeep.repository.keycloak.KeycloakRealms;
 import tools.jackson.core.JacksonException;
 import tools.jackson.databind.JsonNode;
@@ -58,6 +60,7 @@ import java.util.stream.Collectors;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyCollection;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.clearInvocations;
 import static org.mockito.Mockito.never;
@@ -84,6 +87,9 @@ class RealmProvisionerTest {
 
     @InjectSpy
     KeycloakRealms realmsSpy;
+
+    @InjectSpy
+    KeycloakClients clientsSpy;
 
     @ConfigProperty(name = "quarkus.keycloak.admin-client.server-url")
     String keycloakUrl;
@@ -176,7 +182,7 @@ class RealmProvisionerTest {
 
     // ON_PREM: the realm owner manages their realm in the Keycloak console, which checks the realm-management roles
     @Test
-    void grantConsoleAccessMakesRealmOwnerIncludeRealmAdmin() {
+    void grantConsoleAccessMakesRealmOwnerIncludeTheGrantedRolesOnly() {
         service.create(new CreateRealmRequest(realmName, "owner@acme.test", "s3cret"));
 
         service.grantConsoleAccess(realmName);
@@ -188,7 +194,7 @@ class RealmProvisionerTest {
                 .getClientRoleComposites(realmManagement).stream()
                 .map(RoleRepresentation::getName)
                 .collect(Collectors.toSet());
-        assertEquals(Set.of("realm-admin"), composites);
+        assertEquals(Set.copyOf(RealmManagementRoles.GRANTED), composites);
     }
 
     // white label: the theme of Orgkeep goes on one client (the dashboard), the realm keeps the login pages of Keycloak
@@ -748,12 +754,12 @@ class RealmProvisionerTest {
         String other = plainUser("other");
         giveOwnerRoles(other);
         String refreshToken = logIn("other").path("refresh_token").asText();
-        assertTrue(effectiveClientRoles(other, "realm-management").contains("realm-admin"));
+        assertTrue(effectiveClientRoles(other, "realm-management").contains("manage-realm"));
 
         service.enforceSingleOwner(realmName, Optional.empty(), OWNER);
 
         assertTrue(directRoles(other).stream().noneMatch(ownerRoles()::contains), directRoles(other).toString());
-        assertFalse(effectiveClientRoles(other, "realm-management").contains("realm-admin"));
+        assertFalse(effectiveClientRoles(other, "realm-management").contains("manage-realm"));
         assertEquals(400, refresh(refreshToken), "the sessions were closed");
         assertTrue(directRoles(response.ownerId()).containsAll(ownerRoles()));
     }
@@ -921,6 +927,121 @@ class RealmProvisionerTest {
         service.enforceSingleOwner(realmName, Optional.empty(), OWNER);
 
         assertTrue(effectiveClientRoles(admin, "realm-management").contains("realm-admin"));
+    }
+
+    // ---- enforceAdminRights: both accounts hold RealmManagementRoles.GRANTED and nothing else of realm-management ----
+
+    private static final String ADMIN_CLIENT = "test-admin";
+
+    /** A realm in the old format: the service account holds realm-admin, and so does realm-owner. Set up as master. */
+    private String oldFormatServiceAccount() {
+        service.create(new CreateRealmRequest(realmName, OWNER, "s3cret"));
+        ClientRepresentation client = new ClientRepresentation();
+        client.setClientId(ADMIN_CLIENT);
+        client.setServiceAccountsEnabled(true);
+        client.setPublicClient(false);
+        keycloak.realm(realmName).clients().create(client).close();
+        String clientUuid = keycloak.realm(realmName).clients().findByClientId(ADMIN_CLIENT).get(0).getId();
+        String userId = keycloak.realm(realmName).clients().get(clientUuid).getServiceAccountUser().getId();
+        grantManagementRole(userId, "realm-admin");
+        String management = managementUuid();
+        RoleRepresentation realmAdmin = keycloak.realm(realmName).clients().get(management).roles().get("realm-admin")
+                .toRepresentation();
+        keycloak.realm(realmName).roles().get(RealmRole.REALM_OWNER.getRoleName()).addComposites(List.of(realmAdmin));
+        return userId;
+    }
+
+    private String managementUuid() {
+        return keycloak.realm(realmName).clients().findByClientId("realm-management").get(0).getId();
+    }
+
+    private void grantManagementRole(String userId, String role) {
+        String management = managementUuid();
+        keycloak.realm(realmName).users().get(userId).roles().clientLevel(management)
+                .add(List.of(keycloak.realm(realmName).clients().get(management).roles().get(role).toRepresentation()));
+    }
+
+    private Set<String> directManagementRoles(String userId) {
+        return keycloak.realm(realmName).users().get(userId).roles().clientLevel(managementUuid()).listAll().stream()
+                .map(RoleRepresentation::getName)
+                .collect(Collectors.toSet());
+    }
+
+    private Set<String> realmOwnerManagementComposites() {
+        return keycloak.realm(realmName).roles().get(RealmRole.REALM_OWNER.getRoleName())
+                .getClientRoleComposites(managementUuid()).stream()
+                .map(RoleRepresentation::getName)
+                .collect(Collectors.toSet());
+    }
+
+    @Test
+    void enforceAdminRightsNarrowsBothAccountsToTheGrantedRoles() {
+        String serviceAccount = oldFormatServiceAccount();
+
+        service.enforceAdminRights(realmName, ADMIN_CLIENT);
+
+        assertEquals(Set.copyOf(RealmManagementRoles.GRANTED), directManagementRoles(serviceAccount));
+        assertEquals(Set.copyOf(RealmManagementRoles.GRANTED), realmOwnerManagementComposites());
+    }
+
+    @Test
+    void enforceAdminRightsWritesNothingOnAConformingRealm() {
+        oldFormatServiceAccount();
+        service.enforceAdminRights(realmName, ADMIN_CLIENT);
+        clearInvocations(realmsSpy, clientsSpy);
+
+        service.enforceAdminRights(realmName, ADMIN_CLIENT);
+
+        verify(realmsSpy, never()).addClientRolesToComposite(anyString(), anyString(), anyString(), any());
+        verify(realmsSpy, never()).removeClientRolesFromComposite(anyString(), anyString(), anyString(), any());
+        verify(clientsSpy, never()).grantToUser(anyString(), anyString(), anyString(), anyCollection());
+        verify(clientsSpy, never()).revokeFromUser(anyString(), anyString(), anyString(), anyCollection());
+    }
+
+    @Test
+    void enforceAdminRightsRemovesARoleAddedByHandFromBothAccounts() {
+        String serviceAccount = oldFormatServiceAccount();
+        service.enforceAdminRights(realmName, ADMIN_CLIENT);
+        // master (the test client) can still give impersonation by hand, which no narrowed account can
+        grantManagementRole(serviceAccount, "impersonation");
+        RoleRepresentation impersonation = keycloak.realm(realmName).clients().get(managementUuid()).roles()
+                .get("impersonation").toRepresentation();
+        keycloak.realm(realmName).roles().get(RealmRole.REALM_OWNER.getRoleName()).addComposites(List.of(impersonation));
+
+        service.enforceAdminRights(realmName, ADMIN_CLIENT);
+
+        assertEquals(Set.copyOf(RealmManagementRoles.GRANTED), directManagementRoles(serviceAccount));
+        assertEquals(Set.copyOf(RealmManagementRoles.GRANTED), realmOwnerManagementComposites());
+    }
+
+    @Test
+    void enforceAdminRightsKeepsTheCompositesOfOtherClientsAndOfRealmRoles() {
+        oldFormatServiceAccount();
+        String account = keycloak.realm(realmName).clients().findByClientId("account").get(0).getId();
+        RoleRepresentation viewProfile = keycloak.realm(realmName).clients().get(account).roles().get("view-profile")
+                .toRepresentation();
+        RoleRepresentation realmUser = keycloak.realm(realmName).roles().get(RealmRole.REALM_USER.getRoleName())
+                .toRepresentation();
+        keycloak.realm(realmName).roles().get(RealmRole.REALM_OWNER.getRoleName())
+                .addComposites(List.of(viewProfile, realmUser));
+
+        service.enforceAdminRights(realmName, ADMIN_CLIENT);
+
+        Set<String> accountComposites = keycloak.realm(realmName).roles().get(RealmRole.REALM_OWNER.getRoleName())
+                .getClientRoleComposites(account).stream().map(RoleRepresentation::getName).collect(Collectors.toSet());
+        assertTrue(accountComposites.contains("view-profile"), accountComposites.toString());
+        assertTrue(keycloak.realm(realmName).roles().get(RealmRole.REALM_OWNER.getRoleName()).getRoleComposites()
+                .stream().anyMatch(role -> RealmRole.REALM_USER.getRoleName().equals(role.getName())));
+    }
+
+    @Test
+    void enforceAdminRightsFailsForAnUnknownClient() {
+        service.create(new CreateRealmRequest(realmName, OWNER, "s3cret"));
+
+        IllegalStateException e = assertThrows(IllegalStateException.class,
+                () -> service.enforceAdminRights(realmName, "nope"));
+
+        assertTrue(e.getMessage().contains("nope"), e.getMessage());
     }
 
     private Set<String> effectiveRealmRoles(String userId) {

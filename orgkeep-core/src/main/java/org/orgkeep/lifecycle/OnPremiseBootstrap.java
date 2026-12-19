@@ -4,6 +4,7 @@ import org.orgkeep.api.RealmProvisioner;
 import org.orgkeep.api.model.CreateRealmRequest;
 import org.orgkeep.api.model.DashboardClientSettings;
 import org.orgkeep.api.model.LoginSecuritySettings;
+import org.orgkeep.api.model.RealmManagementRoles;
 import org.orgkeep.api.model.UpdateLoginClientRequest;
 import org.orgkeep.api.model.SmtpSettings;
 import org.orgkeep.components.realm.AdminClient;
@@ -115,7 +116,8 @@ public class OnPremiseBootstrap {
                 realmOwnerTwoFactorCheck.check(realmName, config.owner().username(), ownerEmail);
             }
             // at each startup: also repairs a realm created by an older version
-            realmService.grantConsoleAccess(realmName);
+            // (the service account narrows itself and realm-owner to RealmManagementRoles.GRANTED)
+            realmService.enforceAdminRights(realmName, clientId);
 
             // the configuration wins at each startup, a change made in the Keycloak console is overwritten (on a
             // new realm nothing differs yet: no write, no WARN)
@@ -129,9 +131,10 @@ public class OnPremiseBootstrap {
             int status = e.getResponse().getStatus();
             if (status == Response.Status.FORBIDDEN.getStatusCode()) {
                 throw new IllegalStateException(("The client '%s' of realm '%s' lacks rights on the admin API: its service "
-                        + "account needs the role realm-management/realm-admin, and the client must have Full scope "
+                        + "account needs the roles of realm-management listed in the configuration reference (%s; or "
+                        + "realm-admin, which Orgkeep narrows at the next startup), and the client must have Full scope "
                         + "allowed on (Clients > %s > Client scopes > Dedicated scope).")
-                        .formatted(clientId, realmName, clientId), e);
+                        .formatted(clientId, realmName, String.join(", ", RealmManagementRoles.GRANTED), clientId), e);
             }
             if (status == Response.Status.UNAUTHORIZED.getStatusCode()) {
                 throw refusedClient(realmName, clientId);
@@ -199,8 +202,9 @@ public class OnPremiseBootstrap {
                 + "ORGKEEP_KEYCLOAK_CLIENT_SECRET): wrong secret, or the client was deleted or disabled. Check "
                 + "Clients > %s > Credentials in the Keycloak console of the realm; its events (failed CLIENT_LOGIN) "
                 + "tell which one. A deleted client must be created again: confidential, service account enabled, "
-                + "Full scope allowed on, service account role realm-management/realm-admin.")
-                .formatted(clientId, realmName, clientId));
+                + "Full scope allowed on, service account with the roles of realm-management listed in the "
+                + "configuration reference (%s; or realm-admin, which Orgkeep narrows at the next startup).")
+                .formatted(clientId, realmName, clientId, String.join(", ", RealmManagementRoles.GRANTED)));
     }
 
     private void setDashboardLoginTheme(String realmName, String theme) {

@@ -2,6 +2,7 @@ package org.orgkeep.components.realm;
 
 import org.orgkeep.api.model.CreateRealmRequest;
 import org.orgkeep.api.model.OrgkeepApiClient;
+import org.orgkeep.api.model.RealmManagementRoles;
 import org.keycloak.representations.idm.ClientRepresentation;
 import org.keycloak.representations.idm.CredentialRepresentation;
 import org.keycloak.representations.idm.RealmRepresentation;
@@ -93,13 +94,13 @@ public interface RealmMapper {
         return client;
     }
 
-    /** The service account user of the admin client, with the role realm-management/realm-admin of its own realm. */
+    /** The service account user of the admin client, with the realm-management roles of {@link RealmManagementRoles#GRANTED}. */
     default UserRepresentation toAdminServiceAccount(String clientId) {
         UserRepresentation user = new UserRepresentation();
         user.setUsername("service-account-" + clientId.toLowerCase());
         user.setServiceAccountClientId(clientId);
         user.setEnabled(true);
-        user.setClientRoles(Map.of("realm-management", List.of("realm-admin")));
+        user.setClientRoles(Map.of(RealmManagementRoles.CLIENT_ID, RealmManagementRoles.GRANTED));
         return user;
     }
 

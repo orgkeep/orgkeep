@@ -32,14 +32,19 @@ secrets, health probes and the settings below that must never reach a real deplo
 ### How Orgkeep calls Keycloak
 
 At runtime, Orgkeep calls the Keycloak admin API as the service account of the client `orgkeep-admin` of **its own
-realm**, with the role `realm-management/realm-admin` of that realm only: a leak of its secret exposes that realm, not
-the whole Keycloak. The credentials of the `master` realm are never kept.
+realm**, with these 18 roles of `realm-management` of that realm only (`realm-admin` without `impersonation`,
+`manage-authorization` and `view-authorization`): `manage-realm`, `view-realm`, `query-realms`, `manage-clients`,
+`view-clients`, `query-clients`, `create-client`, `manage-users`, `view-users`, `query-users`, `query-groups`,
+`manage-identity-providers`, `view-identity-providers`, `manage-events`, `view-events`, `manage-organizations`,
+`view-organizations`, `query-organizations`. A leak of its secret exposes that realm, not the whole Keycloak, and does not
+allow impersonating a user. The realm role `realm-owner` includes the same roles in `on-prem` mode. At each startup,
+Orgkeep narrows both to this set, so a realm that still has `realm-admin` is reduced at its first startup. Regenerating
+the secret in the Keycloak console stops Orgkeep until `ORGKEEP_KEYCLOAK_CLIENT_SECRET` is updated and Orgkeep
+restarted. The credentials of the `master` realm are never kept.
 
-This role, with *Full scope allowed*, lets Orgkeep do everything in that realm (users, clients and their secrets, roles,
-groups, flows, realm settings, impersonation) and nothing in other realms or in `master`. The smallest set of rights
-Orgkeep needs has not been established yet: reducing them is planned for 0.5
-([#123](https://github.com/orgkeep/orgkeep/issues/123)). The details are in
-[Privileges](../../concepts/architecture/#privileges).
+With *Full scope allowed*, these roles let Orgkeep manage that realm, impersonation excepted, and nothing in other
+realms or in `master`. Only the roles mapped directly to the service account are narrowed at startup. The details are
+in [Privileges](../../concepts/architecture/#privileges).
 
 - **First startup**: the realm does not exist yet. With `KEYCLOAK_ADMIN_USER` and `KEYCLOAK_ADMIN_PASSWORD`, Orgkeep
   creates, in one call to Keycloak, the realm, the client `orgkeep-admin` (with the secret `ORGKEEP_KEYCLOAK_CLIENT_SECRET`)
@@ -56,8 +61,8 @@ say what to check:
 | Message | Cause |
 |---|---|
 | `Realm '...' not found at ...` | The realm does not exist and `KEYCLOAK_ADMIN_USER` / `KEYCLOAK_ADMIN_PASSWORD` are not set. Set them for the first startup, and check `KEYCLOAK_URL` and `ORGKEEP_REALM_NAME` |
-| `Keycloak refused the client '...'` | Wrong `ORGKEEP_KEYCLOAK_CLIENT_SECRET`, or the client was deleted or disabled (see Clients > `orgkeep-admin` > Credentials; if the admin events are on in the realm, they tell which). A deleted client is created again: confidential, service account enabled, *Full scope allowed* on, service account role `realm-management/realm-admin` |
-| `The client '...' lacks rights on the admin API` | The service account lost `realm-management/realm-admin`, or *Full scope allowed* is off (Clients > `orgkeep-admin` > Client scopes > Dedicated scope) |
+| `Keycloak refused the client '...'` | Wrong `ORGKEEP_KEYCLOAK_CLIENT_SECRET`, or the client was deleted or disabled (see Clients > `orgkeep-admin` > Credentials; if the admin events are on in the realm, they tell which). A deleted client is created again: confidential, service account enabled, *Full scope allowed* on, service account with the 18 roles of `realm-management` above (`realm-admin` is fine too: Orgkeep narrows it at the next startup) |
+| `The client '...' lacks rights on the admin API` | The service account lost one of the 18 roles of `realm-management` listed above (give them back, or `realm-admin`, as a realm admin or in the master realm; give the roles directly to the service account, not through a group or a composite role), or *Full scope allowed* is off (Clients > `orgkeep-admin` > Client scopes > Dedicated scope) |
 | `Keycloak refused KEYCLOAK_ADMIN_USER / KEYCLOAK_ADMIN_PASSWORD` | The admin of `master` was refused at the first startup |
 
 A realm created by a version before this one has no `orgkeep-admin` client (there is no upgrade path in 0.x): create

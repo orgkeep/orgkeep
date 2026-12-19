@@ -85,22 +85,22 @@ owner). Treat the logs of Orgkeep as personal data too.
 
 What each account can do in Keycloak, exactly:
 
-- **`orgkeep-admin`.** The service account of this client holds the role `realm-management/realm-admin` of its own
-  realm, and the client has *Full scope allowed*. It can do everything in that realm (users, clients and their secrets,
-  roles, groups, authentication flows, realm settings, impersonation), and nothing in other realms or in `master`.
-  The reason is that Orgkeep writes clients, roles, groups, users, organisations, authentication flows and realm
-  settings (two-factor policy, password policy, brute force protection, SMTP server, login client), and the smallest
-  set of rights it needs has not been established yet. Reducing them is planned for 0.5
-  ([#123](https://github.com/orgkeep/orgkeep/issues/123)).
+- **`orgkeep-admin`.** The service account of this client holds 18 roles of `realm-management` in its own realm (the
+  list is in the [configuration reference](../../reference/configuration/)): everything `realm-admin` includes except
+  impersonation and the authorization roles. The client has *Full scope allowed*. It can manage users, clients and their
+  secrets, roles, groups, authentication flows, organisations, realm settings and events in that realm, and nothing in
+  other realms or in `master`. It cannot impersonate a user, nor give itself that right.
 - **The realm owner**, in `on-prem` mode (`ORGKEEP_MODE`, the default). The realm role `realm-owner` includes the same
-  `realm-management/realm-admin`, which gives access to the Keycloak console, confined to the realm. So the realm owner
-  can also read or regenerate the secret of `orgkeep-admin` and impersonate the users of the realm. In `saas` mode the
-  role does not include it.
+  18 roles, which give access to the Keycloak console, confined to the realm. The two accounts hold the same set on
+  purpose: the realm owner can read or regenerate the secret of `orgkeep-admin`, and the service account can give the
+  realm owner's role to a user, so each reaches the other's rights. The realm owner cannot impersonate the users of the
+  realm. In `saas` mode the role does not include them.
+- A realm created by an earlier version, where both accounts hold `realm-admin`, is narrowed at the first startup.
 - **Org owners, org admins and org users** have no administration role in Keycloak: their rights are checked by
   Orgkeep, from their client roles of `org-<org>`.
-- **Two-factor authentication of the realm owner** is not required yet. Turn it on for this account (in the Keycloak
-  console, add the required action "Configure OTP" to the user). Requiring it by default is planned for 0.5
-  ([#124](https://github.com/orgkeep/orgkeep/issues/124)).
+- **Two-factor authentication of the realm owner** is not required by default. Turn it on for this account (in the
+  Keycloak console, add the required action "Configure OTP" to the user): Orgkeep logs a warning at startup on a
+  production-like deployment where the realm owner has no second factor.
 
 ## Availability and scale
 

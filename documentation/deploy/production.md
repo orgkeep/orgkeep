@@ -44,7 +44,7 @@ encrypts it again towards Keycloak or Orgkeep (a proxy that only passes the TLS 
 needs is stored in Keycloak.
 
 Why not stop TLS at the proxy: the hops behind it carry the passwords of the users, their session cookies and tokens,
-the secret of the `orgkeep-admin` client (which administers the whole realm) and the password of the database. Anyone who
+the secret of the `orgkeep-admin` client (which administers the realm, impersonation aside) and the password of the database. Anyone who
 can listen on the internal network would read them. The one reasonable exception is a deployment on a single machine
 (see [the box at the end](#everything-on-a-single-machine)).
 
@@ -228,7 +228,7 @@ The management port **9000** (health) is not proxied either; see "Health" below.
 
 | Secret | Notes |
 |---|---|
-| `ORGKEEP_KEYCLOAK_CLIENT_SECRET` | The secret of the `orgkeep-admin` client Orgkeep calls the Keycloak admin API with. Keep it as a managed secret, not a plain environment variable in a compose file or manifest checked into a repository |
+| `ORGKEEP_KEYCLOAK_CLIENT_SECRET` | The secret of the `orgkeep-admin` client Orgkeep calls the Keycloak admin API with. Keep it as a managed secret, not a plain environment variable in a compose file or manifest checked into a repository. Regenerating it in the Keycloak console stops Orgkeep until this variable is updated and Orgkeep restarted: to rotate it, regenerate, update, restart |
 | `KEYCLOAK_ADMIN_USER` / `KEYCLOAK_ADMIN_PASSWORD` | Only needed for the very **first startup** (realm creation). **Remove them afterwards**: Orgkeep logs a WARN at every later startup if they are still set, and never uses them again |
 | `ORGKEEP_OWNER_PASSWORD` | The realm owner's initial password, only required when the realm is created; the owner changes it at the first login |
 | `ORGKEEP_SMTP_PASSWORD` | SMTP authentication, if `ORGKEEP_SMTP_USERNAME` is set |

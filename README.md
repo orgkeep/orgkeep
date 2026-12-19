@@ -33,9 +33,6 @@ To try it without building anything: the demo stack of
 
 - 1.0 is the first production-ready version. From 1.0 on, each change of format comes with its migration, so that
   you can upgrade from one version to the next, unlike 0.x.
-- Planned for 0.5: least privilege for the Keycloak rights of `orgkeep-admin` and of the realm owner
-  ([#123](https://github.com/orgkeep/orgkeep/issues/123)), and two-factor authentication required for the realm owner
-  by default ([#124](https://github.com/orgkeep/orgkeep/issues/124)).
 - The rest is on the [roadmap](https://github.com/orgs/orgkeep/projects/3).
 
 ## What is in this repository

@@ -3075,6 +3075,91 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/organisations/{org}/realign": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Realign the teams of the organisation
+         * @description Brings the teams of the organisation, and the groups above them, back to what Orgkeep writes: roles and attributes added by hand (in the Keycloak console, for example) are removed, those removed by hand are written again. Memberships are not touched, nor are the groups under a team (reported as warnings). With dryRun=true nothing is written and no lock is taken: the report shows what would change. The report lists role and attribute names, never attribute values.
+         */
+        post: {
+            parameters: {
+                query?: {
+                    dryRun?: boolean;
+                };
+                header?: never;
+                path: {
+                    org: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description What was changed, or what would be (applied is false for a dry run) */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["RealignReport"];
+                    };
+                };
+                /** @description The organisation name is not a valid name */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Not Authorized */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Not Allowed */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Unknown organisation, or an organisation without its root group */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description A change is in progress on the organisation, try again later (never for a dry run) */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Keycloak failed in the middle of an apply: what was done stays, repeat the call to finish */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/admin/organisations/{org}/seats": {
         parameters: {
             query?: never;
@@ -6398,12 +6483,36 @@ export interface components {
         QuotaCycle: "DAILY" | "MONTHLY" | "YEARLY";
         /** @enum {string} */
         QuotaLimit: "HARD" | "SOFT";
+        RealignReport: {
+            organisation: string;
+            applied: boolean;
+            groups: components["schemas"]["RealignedGroup"][];
+            warnings: components["schemas"]["RealignWarning"][];
+        };
+        RealignWarning: {
+            path: string;
+            code: components["schemas"]["RealignWarningCode"];
+            role: components["schemas"]["RoleRef"] | null;
+        };
+        /** @enum {string} */
+        RealignWarningCode: "SUBGROUP" | "ROLE_NOT_REMOVABLE" | "CATALOG_UNREADABLE";
+        RealignedGroup: {
+            path: string;
+            rolesGranted: components["schemas"]["RoleRef"][];
+            rolesRevoked: components["schemas"]["RoleRef"][];
+            attributesWritten: string[];
+            attributesRemoved: string[];
+        };
         RoleHolder: {
             userId: string;
             username: string;
             email: string | null;
             serviceAccount: string | null;
             org: string | null;
+        };
+        RoleRef: {
+            client: string | null;
+            role: string;
         };
         SeatCount: {
             /** Format: int64 */

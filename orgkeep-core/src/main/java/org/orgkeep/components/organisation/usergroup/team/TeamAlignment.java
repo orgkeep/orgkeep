@@ -1,11 +1,8 @@
 package org.orgkeep.components.organisation.usergroup.team;
 
 import org.orgkeep.api.model.CatalogRoles;
-import org.orgkeep.api.model.FeatureQuota;
 import org.orgkeep.api.model.OrgGroups;
 import org.orgkeep.api.model.OrgProduct;
-import org.orgkeep.api.model.ParamDefinition;
-import org.orgkeep.api.model.QuotaLimit;
 import org.orgkeep.api.model.TeamGrants;
 import org.orgkeep.components.catalog.CatalogSetup;
 import org.orgkeep.components.catalog.product.ProductMapper;
@@ -49,6 +46,7 @@ public class TeamAlignment {
     private final CatalogSetup catalogSetup;
     private final ProductMapper productMapper;
     private final TeamMapper teamMapper;
+    private final TeamDerivation derivation;
 
     /**
      * Realigns every team of the org giving the product with its assignment (quota, bought features, parameters).
@@ -85,15 +83,10 @@ public class TeamAlignment {
         }
 
         OrgProduct orgProduct = productMapper.toOrgProduct(catalog, assignment.get());
-        // one call for every role of the catalog: the representations to grant, and the parameter schema
+        // one call for every role of the catalog: the representations to grant, and the shape of the product
         List<RoleRepresentation> catalogRoles = clients.listRoles(realm, ids.clientUuid());
-        List<ParamDefinition> schema = catalogRoles.stream()
-                .filter(role -> product.equals(role.getName()) && productMapper.isProduct(role))
-                .findFirst()
-                .map(role -> productMapper.params(role.getAttributes()))
-                .orElse(List.of());
-        boolean metered = productMapper.isMetered(catalogRoles, product);
-        teams.forEach(team -> apply(realm, ids.clientUuid(), catalogRoles, metered, schema, orgProduct, team));
+        TeamDerivation.ProductShape shape = derivation.shape(catalogRoles, product);
+        teams.forEach(team -> apply(realm, ids.clientUuid(), catalogRoles, shape, orgProduct, team));
         log.info("{} team(s) of organisation '{}' realigned on product '{}' of catalog '{}' in realm '{}'",
                 teams.size(), orgName, product, catalog, realm);
     }
@@ -185,19 +178,14 @@ public class TeamAlignment {
     }
 
     private void apply(String realm, String clientUuid, List<RoleRepresentation> catalogRoles,
-                       boolean metered, List<ParamDefinition> schema, OrgProduct orgProduct, GroupRepresentation team) {
+                       TeamDerivation.ProductShape shape, OrgProduct orgProduct, GroupRepresentation team) {
         String catalog = orgProduct.catalog();
         String product = orgProduct.product();
         Map<String, List<String>> attributes = attributes(team);
-        List<String> given = teamMapper.givenFeatures(attributes, catalog, product, orgProduct.boughtFeatures());
+        TeamDerivation.Derived derived = derivation.derive(orgProduct, shape, team.getName(), attributes);
 
-        // role mappings: only those of this product are touched. A metered product has no access role: the API checks
-        // the feature a call needs
-        Set<String> wanted = new HashSet<>();
-        if (!metered) {
-            wanted.add(product);
-        }
-        given.forEach(feature -> wanted.add(CatalogRoles.feature(product, feature)));
+        // role mappings: only those of this product are touched
+        Set<String> wanted = derived.roles();
         List<RoleRepresentation> current = clients.rolesOfGroup(realm, clientUuid, team.getId()).stream()
                 .filter(role -> isOfProduct(role.getName(), product))
                 .toList();
@@ -214,63 +202,10 @@ public class TeamAlignment {
         // its pools
         Map<String, List<String>> updated = new HashMap<>(attributes);
         updated.keySet().removeIf(attribute -> CatalogRoles.isClaimOf(attribute, catalog, product));
-        Map<String, List<String>> quotas = metered ? featurePools(orgProduct, team, given) : productPools(orgProduct, team);
-        quotas.forEach((attribute, pools) -> TeamMapper.putOrRemove(updated, attribute, pools));
-        // a metered product whose features given are no longer bought gives nothing: no parameters either. The choices
-        // stay, they take effect again if the org buys the features again
-        String params = metered && given.isEmpty() ? null : TeamClaims.params(schema, orgProduct.params());
-        if (params != null) {
-            updated.put(CatalogRoles.paramsAttribute(catalog, product), List.of(params));
-        }
+        updated.putAll(derived.attributes());
         if (!updated.equals(attributes)) {
             groups.replaceAttributes(realm, team, updated);
         }
-    }
-
-    /** Simple product, attribute → pools: the pool of the org, plus the pool of the team if it has a quota. */
-    private Map<String, List<String>> productPools(OrgProduct orgProduct, GroupRepresentation team) {
-        String catalog = orgProduct.catalog();
-        String product = orgProduct.product();
-        Map<String, List<String>> attributes = attributes(team);
-        List<String> pools = new ArrayList<>();
-        if (orgProduct.quota() != null && orgProduct.cycle() != null) {
-            pools.add(TeamClaims.pool(TeamGrants.ORG_POOL, orgProduct.quota(), orgProduct.limit(), orgProduct.cycle()));
-        }
-        Long teamQuota = teamMapper.quota(attributes, catalog, product);
-        if (teamQuota != null) {
-            // a quota of team without cycle (changed outside of Orgkeep) takes the cycle of the org
-            var cycle = Optional.ofNullable(teamMapper.quotaCycle(attributes, catalog, product)).orElse(orgProduct.cycle());
-            if (cycle != null) {
-                pools.add(TeamClaims.pool(TeamGrants.teamPool(team.getName()), teamQuota, QuotaLimit.HARD, cycle));
-            }
-        }
-        return Map.of(CatalogRoles.quotasAttribute(catalog, product), pools);
-    }
-
-    /**
-     * Metered product, attribute → pools: for each metered feature the team gives, its own attribute with the pool of
-     * the org, plus the pool of the team if it has a quota for this feature.
-     */
-    private Map<String, List<String>> featurePools(OrgProduct orgProduct, GroupRepresentation team, List<String> given) {
-        Map<String, FeatureQuota> teamQuotas = teamMapper.featureQuotas(attributes(team), orgProduct.catalog(), orgProduct.product());
-        Map<String, List<String>> quotas = new HashMap<>();
-        given.forEach(feature -> {
-            // the org quota only exists for a metered feature: a feature that is not metered has no pool at all
-            FeatureQuota orgQuota = orgProduct.featureQuotas().get(feature);
-            if (orgQuota == null) {
-                return;
-            }
-            List<String> pools = new ArrayList<>();
-            pools.add(TeamClaims.pool(TeamGrants.ORG_POOL, orgQuota.quota(), orgQuota.limit(), orgQuota.cycle()));
-            FeatureQuota teamQuota = teamQuotas.get(feature);
-            if (teamQuota != null) {
-                // a quota of team without cycle (changed outside of Orgkeep) takes the cycle of the org
-                var cycle = Optional.ofNullable(teamQuota.cycle()).orElse(orgQuota.cycle());
-                pools.add(TeamClaims.pool(TeamGrants.teamPool(team.getName()), teamQuota.quota(), QuotaLimit.HARD, cycle));
-            }
-            quotas.put(CatalogRoles.featureQuotasAttribute(orgProduct.catalog(), orgProduct.product(), feature), pools);
-        });
-        return quotas;
     }
 
     /** The product itself, or one of its features ("shop-repository:search"). */

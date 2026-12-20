@@ -123,5 +123,6 @@ If it happens anyway, the realm owner can repair an organisation with
 `POST /api/admin/organisations/{org}/realign`. It brings the teams of the organisation, and the groups above them, back
 to what Orgkeep writes: roles and attributes added by hand are removed, those removed by hand are written again. Add
 `?dryRun=true` to see the changes first without writing anything. Memberships are not touched, and a group created
-under a team is only reported, never deleted.
+under a team is only reported, never deleted. In the dashboard, the same is done with the **Realign teams** button of the
+page of the organisation (see [The dashboard](../../guides/dashboard/#realigning-the-teams-of-an-organisation)).
 :::

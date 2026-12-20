@@ -17,6 +17,7 @@ import org.keycloak.representations.idm.RoleRepresentation;
 import org.keycloak.representations.idm.UserRepresentation;
 
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -280,6 +281,38 @@ public class KeycloakGroups {
             });
         }
         return roles;
+    }
+
+    /**
+     * The roles of one client mapped directly to a group.
+     *
+     * @param clientUuid needed to remove them, see {@link KeycloakClients#revokeFromGroup}
+     */
+    public record ClientRoleMappings(String clientId, String clientUuid, List<RoleRepresentation> roles) { }
+
+    /** Every role mapped directly to a group: the realm roles and, by client, the client roles. */
+    public record RoleMappings(List<RoleRepresentation> realm, List<ClientRoleMappings> clients) { }
+
+    /**
+     * Every role mapped directly to the group (not those it inherits from its parents), realm roles and client roles
+     * of every client, in one call.
+     */
+    public RoleMappings roleMappings(String realm, String groupId) {
+        var all = keycloak.realm(realm).groups().group(groupId).roles().getAll();
+        List<RoleRepresentation> realmRoles = all.getRealmMappings() == null ? List.of() : all.getRealmMappings();
+        List<ClientRoleMappings> clients = new ArrayList<>();
+        if (all.getClientMappings() != null) {
+            all.getClientMappings().forEach((clientId, mappings) -> clients.add(new ClientRoleMappings(clientId,
+                    mappings.getId(), mappings.getMappings() == null ? List.of() : mappings.getMappings())));
+        }
+        return new RoleMappings(realmRoles, clients);
+    }
+
+    /** Removes these realm roles mapped to the group in one call. @param roles representations read from Keycloak */
+    public void removeRealmRoles(String realm, String groupId, Collection<RoleRepresentation> roles) {
+        if (!roles.isEmpty()) {
+            keycloak.realm(realm).groups().group(groupId).roles().realmLevel().remove(List.copyOf(roles));
+        }
     }
 
     /** The names of the realm roles mapped directly to the group (not those it inherits from its parents). */

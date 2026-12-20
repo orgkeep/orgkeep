@@ -291,7 +291,8 @@
         "keyDescription": "Lettres minuscules, chiffres et underscores, commençant par une lettre (snake_case). Ne peut pas être modifiée ensuite.",
         "value": "Valeur"
       }
-    }
+    },
+    "realign": "Réaligner les teams"
   },
   "catalogs": {
     "title": "Catalogues",
@@ -954,6 +955,35 @@
       "editTitle": "Modifier l'account id de {{target}}",
       "description": "Votre propre référence pour ce compte, unique dans le realm. Pas d'espace, pas de slash, pas de guillemet.",
       "fieldLabel": "Account id"
+    }
+  },
+  "realign": {
+    "title": "Réaligner les teams de {{org}}",
+    "loading": "Vérification des teams…",
+    "aligned": "Tout est aligné.",
+    "applied": "Les teams ont été réalignées.",
+    "explanation": "Ces changements ont été faits en dehors d'Orgkeep, par exemple dans la console Keycloak. Réaligner remet ce qu'Orgkeep avait écrit.",
+    "warnings": "Avertissements",
+    "apply": "Appliquer",
+    "close": "Fermer",
+    "retry": "Réessayer",
+    "realmRole": "realm",
+    "todo": {
+      "rolesGranted": "Rôles à donner",
+      "rolesRevoked": "Rôles à retirer",
+      "attributesWritten": "Attributs à écrire",
+      "attributesRemoved": "Attributs à retirer"
+    },
+    "done": {
+      "rolesGranted": "Rôles donnés",
+      "rolesRevoked": "Rôles retirés",
+      "attributesWritten": "Attributs écrits",
+      "attributesRemoved": "Attributs retirés"
+    },
+    "warning": {
+      "SUBGROUP": "Sous-groupe créé en dehors d'Orgkeep : ses membres reçoivent les droits de la team. Non modifié.",
+      "ROLE_NOT_REMOVABLE": "Keycloak a refusé de retirer ce rôle : un administrateur du realm master doit le retirer dans la console Keycloak.",
+      "CATALOG_UNREADABLE": "Les assignations de ce catalogue n'ont pas pu être lues : ses rôles et attributs sur les teams n'ont pas été touchés. Corrigez le catalogue, puis réalignez à nouveau."
     }
   }
 }

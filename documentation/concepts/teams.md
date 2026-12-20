@@ -118,4 +118,10 @@ can see it for any member with the **Token preview** of the dashboard (see [The 
 :::caution
 Because the rights are written on the groups, a change made by hand in the Keycloak console on a team of an
 organisation is not seen by Orgkeep. Change teams through Orgkeep only.
+
+If it happens anyway, the realm owner can repair an organisation with
+`POST /api/admin/organisations/{org}/realign`. It brings the teams of the organisation, and the groups above them, back
+to what Orgkeep writes: roles and attributes added by hand are removed, those removed by hand are written again. Add
+`?dryRun=true` to see the changes first without writing anything. Memberships are not touched, and a group created
+under a team is only reported, never deleted.
 :::

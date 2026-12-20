@@ -291,7 +291,8 @@
         "keyDescription": "Lowercase letters, digits and underscores, starting with a letter (snake_case). Cannot be changed afterwards.",
         "value": "Value"
       }
-    }
+    },
+    "realign": "Realign teams"
   },
   "catalogs": {
     "title": "Catalogs",
@@ -954,6 +955,35 @@
       "editTitle": "Edit the account id of {{target}}",
       "description": "Your own reference for this account, unique in the realm. No space, no slash, no quote.",
       "fieldLabel": "Account id"
+    }
+  },
+  "realign": {
+    "title": "Realign the teams of {{org}}",
+    "loading": "Checking the teams…",
+    "aligned": "Everything is aligned.",
+    "applied": "The teams were realigned.",
+    "explanation": "These changes were made outside Orgkeep, for example in the Keycloak console. Realigning sets back what Orgkeep wrote.",
+    "warnings": "Warnings",
+    "apply": "Apply",
+    "close": "Close",
+    "retry": "Try again",
+    "realmRole": "realm",
+    "todo": {
+      "rolesGranted": "Roles to grant",
+      "rolesRevoked": "Roles to remove",
+      "attributesWritten": "Attributes to write",
+      "attributesRemoved": "Attributes to remove"
+    },
+    "done": {
+      "rolesGranted": "Roles granted",
+      "rolesRevoked": "Roles removed",
+      "attributesWritten": "Attributes written",
+      "attributesRemoved": "Attributes removed"
+    },
+    "warning": {
+      "SUBGROUP": "Subgroup created outside Orgkeep: its members get the team's rights. Not changed.",
+      "ROLE_NOT_REMOVABLE": "Keycloak refused to remove this role: an administrator of the master realm must remove it in the Keycloak console.",
+      "CATALOG_UNREADABLE": "The assignments of this catalog could not be read: its roles and attributes on the teams were left untouched. Fix the catalog, then realign again."
     }
   }
 }

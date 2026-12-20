@@ -47,6 +47,7 @@ import {
   useUnassignProduct,
 } from '../api/organisations';
 import { type OrgAttribute, useDeleteOrgAttribute, useOrgAttributes } from '../api/attributes';
+import RealignTeamsModal from '../components/RealignTeamsModal';
 import { useCurrentUser } from '../api/currentUser';
 import { useRemoveMemberAccountId, useSetMemberAccountId } from '../api/accounts';
 import { type Product, productKey, useProducts } from '../api/products';
@@ -229,12 +230,14 @@ function OrgOperationPanel({ details }: { details: OrgDetails }) {
 }
 
 // Name, status, domains, owners, org client, and the delete button
-function OrgHeader({ details, locked }: { details: OrgDetails; locked: boolean }) {
+// Exported for its test only
+export function OrgHeader({ details, locked }: { details: OrgDetails; locked: boolean }) {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const deleteOrg = useDeleteOrganisation();
   const [confirmOpened, { open: openConfirm, close: closeConfirm }] = useDisclosure();
+  const [realignOpened, { open: openRealign, close: closeRealign }] = useDisclosure();
 
   // When a job ends, the members changed status: refresh what the page shows (members, lists) once.
   // The ref remembers whether the previous render had a running job.
@@ -288,11 +291,16 @@ function OrgHeader({ details, locked }: { details: OrgDetails; locked: boolean }
       </Stack>
 
       <Group gap="sm">
+        <Button variant="default" disabled={locked} onClick={openRealign}>
+          {t('orgDetail.realign')}
+        </Button>
         <StatusButton details={details} locked={locked} />
         <Button color="red" variant="outline" disabled={locked} onClick={openConfirm}>
           {t('orgDetail.delete.button')}
         </Button>
       </Group>
+
+      <RealignTeamsModal org={details.name} opened={realignOpened} onClose={closeRealign} />
 
       <ConfirmModal
         opened={confirmOpened}

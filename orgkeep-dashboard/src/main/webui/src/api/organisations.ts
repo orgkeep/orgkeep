@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { keepPreviousData, type QueryClient, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { deleteJson, deleteRequest, getJson, postJson, postRequest, putJson, putRequest } from './http';
-import { SEATS_KEY, SERVICE_ACCOUNTS_KEY } from './queryKeys';
+import { SEATS_KEY, SERVICE_ACCOUNTS_KEY, TEAMS_KEY } from './queryKeys';
 import type { components } from './schema';
 
 // The organisations endpoints of the API of the core (OrganisationsResource, OrgProductsResource,
@@ -533,6 +533,30 @@ export function useUnassignProduct(org: string) {
       void queryClient.invalidateQueries({ queryKey: ['products'] });
       // the core also changes the service accounts of the org (default catalogs) and the catalogs it offers
       void queryClient.invalidateQueries({ queryKey: [SERVICE_ACCOUNTS_KEY, org] });
+      return queryClient.invalidateQueries({ queryKey: [ORGANISATIONS_KEY] });
+    },
+  });
+}
+
+export type RealignReport = Schemas['RealignReport'];
+export type RealignedGroup = Schemas['RealignedGroup'];
+export type RealignWarning = Schemas['RealignWarning'];
+export type RoleRef = Schemas['RoleRef'];
+
+// Realm owner only. Brings the teams of the org (and the groups above them) back to what Orgkeep writes. With
+// dryRun=true nothing is written: the report shows what would change. The core answers 409 while another change of
+// the org is in progress. The report lists names, never attribute values.
+export function useRealignOrganisation(org: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ dryRun }: { dryRun: boolean }) =>
+      postJson<RealignReport>(`${orgUrl(org)}/realign?dryRun=${dryRun}`, undefined),
+    onSuccess: (_report, { dryRun }) => {
+      if (dryRun) {
+        return;
+      }
+      // an apply changes the teams, and what the token preview of the members shows (both under ORGANISATIONS_KEY)
+      void queryClient.invalidateQueries({ queryKey: [TEAMS_KEY, org] });
       return queryClient.invalidateQueries({ queryKey: [ORGANISATIONS_KEY] });
     },
   });

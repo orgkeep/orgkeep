@@ -26,6 +26,15 @@ API. The pages are described with the concepts: [Organisations](../../concepts/o
 [Catalogs, products and features](../../concepts/catalogs/), [Teams](../../concepts/teams/) and the
 [token preview](../../concepts/token/) (the **Members** tab of an organisation, or the page of a team).
 
+## Realigning the teams of an organisation
+
+On the page of an organisation, the realm owner has a **Realign teams** button. The rights of a team are written by
+Orgkeep on its groups; if someone changes them in the Keycloak console (a role added, an attribute removed), the tokens
+no longer match what the teams say. The button opens a window that first shows, without changing anything, what a
+realign would do group by group: roles to grant or remove, attribute names to write or remove (never their values).
+**Apply** then sets back what Orgkeep wrote. Memberships are not touched, and a subgroup created under a team is only
+reported as a warning. The button is greyed while another change of the organisation is in progress.
+
 ## The Configuration page
 
 Realm owner only. It has five tabs, and the tab is in the address (`?tab=tokens`), so a link opens it.

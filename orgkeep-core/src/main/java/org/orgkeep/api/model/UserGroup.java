@@ -11,6 +11,8 @@ import java.util.Set;
  * @param predefined   true for the groups created with the organisation (admin, users): they cannot be deleted
  * @param memberIds    Keycloak ids of the direct members who are people (not the service accounts)
  * @param serviceAccounts names of the service accounts of the org that are direct members, sorted
+ * @param managerIds   Keycloak ids of the users who manage the team (hold its manager role directly); empty for
+ *                     admin and users, or when nobody was ever named
  * @param products     products given by the group, sorted by catalog then product
  * @param catalogRoles catalog roles given by the group, sorted by catalog then role
  */
@@ -20,5 +22,6 @@ public record UserGroup(
     boolean predefined,
     Set<String> memberIds,
     List<String> serviceAccounts,
+    Set<String> managerIds,
     List<TeamProduct> products,
     List<TeamCatalogRole> catalogRoles){ }

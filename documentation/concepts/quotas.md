@@ -95,7 +95,8 @@ way for a person and for a service account: the claim `organization`, an array w
 in every full token, in lightweight tokens too, and in the introspection answer.
 
 A person also has the key `org-<org>` of `resource_access` (`org-acme`, with the roles `org-user`, `org-admin` or
-`org-owner`); no catalog can be named with the prefix `org-`, so such a key is always an organisation. A service account
+`org-owner`; the roles of the [team managers](../teams/#team-managers) are never in a login client token); no catalog
+can be named with the prefix `org-`, so such a key is always an organisation. A service account
 has no such key: its own client holds no role (see [The token](../token/#a-service-account)). The claim `organization` is
 therefore the one to key the counters on.
 

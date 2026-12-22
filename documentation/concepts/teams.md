@@ -27,6 +27,32 @@ To give something to **every** member, configure the team `users`: there is no s
 demo, `users` gives `products/billing`, which is why `org-user` gets it. Remember that the owners are not in `users`: to
 give something to them too, put them in a team that gives it as well.
 
+## Team managers
+
+In an organisation with hundreds of people, one org admin managing every team is a bottleneck. An org admin (or an
+owner, or the realm owner) can name **managers** of a team. A manager adds members of the organisation to the team and
+removes them, **without being an org admin**. A manager never changes what the team gives (products, features, quotas,
+catalog roles), never names other managers, and never sees another team: the other teams stay hidden, their names too.
+
+- Only an org admin names managers: `PUT /api/organisations/{org}/user-groups/{team}/managers/{userId}` and the same
+  with `DELETE`, both idempotent. The user must be a person who is a member of the organisation (not a service
+  account), and does not have to be in the team. The predefined teams `admin` and `users` have no manager (`409`): a
+  manager of `admin` would be an org admin.
+- On the teams they manage, a manager reads the team (with what it gives, read-only), lists its members, searches the
+  members of the organisation who are not in it (`GET .../candidates?search=`, the search is required) and adds or
+  removes a member, themselves included. The other endpoints of a team stay for the org admins and answer `403` to a
+  manager.
+- `GET /api/organisations/{org}/managed-teams` returns the names of the teams the caller manages.
+- The team's `managerIds` (in `GET .../user-groups` and `GET .../user-groups/{team}`) lists the managers.
+
+The mark is a client role per team on the organisation client, `team-manager:<team>` (for example `org-acme` /
+`team-manager:ops`), given directly to the user. It is part of the format frozen for 1.0. It is in the tokens of
+`orgkeep-api` (the client that calls Orgkeep's own API), and **never in the tokens of the login client**: your
+applications see the three roles `org-owner`, `org-admin` and `org-user` of an organisation, nothing else.
+
+Removing a member from the organisation removes their manager roles, and deleting a team deletes its role. Like
+`org-admin`, a revoked manager keeps their rights until their access token expires.
+
 ## What a team gives
 
 An org admin gives a team two kinds of things.

@@ -4493,6 +4493,47 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/organisations/{org}/managed-teams": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The teams the caller manages
+         * @description Sorted by name. Read from the caller's token: an org admin who manages no team gets an empty list (they have the list of the teams).
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    org: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The names of the teams */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": string[];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/organisations/{org}/members": {
         parameters: {
             query?: never;
@@ -5724,7 +5765,40 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        /**
+         * Read a user group
+         * @description With its members, its managers and what it gives (read-only for a manager).
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    group: string;
+                    org: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The user group */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["UserGroup"];
+                    };
+                };
+                /** @description Unknown organisation or user group */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
         put?: never;
         post?: never;
         /**
@@ -5766,6 +5840,66 @@ export interface paths {
                 };
             };
         };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/organisations/{org}/user-groups/{group}/candidates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Search the members of the organisation who are not in a user group
+         * @description Paginated, sorted by username. The search (username, email or first name) is required.
+         */
+        get: {
+            parameters: {
+                query?: {
+                    first?: number;
+                    max?: number;
+                    search?: string;
+                };
+                header?: never;
+                path: {
+                    group: string;
+                    org: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description A page of the members matching the search who are not in the group */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PageTeamMember"];
+                    };
+                };
+                /** @description No search */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Unknown organisation or user group */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -5862,6 +5996,149 @@ export interface paths {
                 };
             };
         };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/organisations/{org}/user-groups/{group}/managers/{userId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Name a manager of a user group
+         * @description A manager adds members of the organisation to the team and removes them, and reads the team. They change nothing else. They do not have to be in the team. Not for the groups admin and users.
+         */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    group: string;
+                    org: string;
+                    userId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Member is a manager of the group */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Unknown organisation or user group, or not a member of the organisation (a service account is not one) */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description The groups admin and users have no manager, or a change is in progress on the organisation, the group or the user (try again later) */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        post?: never;
+        /**
+         * Take a manager away from a user group
+         * @description The user stays in the team if they were in it. Nothing happens if they were not a manager.
+         */
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    group: string;
+                    org: string;
+                    userId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description User is not a manager of the group */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Unknown organisation or user group */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description The groups admin and users have no manager, or a change is in progress on the organisation, the group or the user (try again later) */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/organisations/{org}/user-groups/{group}/members": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the people in a user group
+         * @description Sorted by username. Service accounts are left out.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    group: string;
+                    org: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The people in the group */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["TeamMember"][];
+                    };
+                };
+                /** @description Unknown organisation or user group */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -6458,6 +6735,11 @@ export interface components {
             postLogoutRedirectUris: string[];
             webOrigins: string[];
         };
+        PageTeamMember: {
+            items: components["schemas"]["TeamMember"][];
+            /** Format: int64 */
+            total: number;
+        };
         ParamDefinition: {
             name: string;
             type: components["schemas"]["ParamType"];
@@ -6580,6 +6862,14 @@ export interface components {
             /** Format: int64 */
             quota: number;
             cycle?: components["schemas"]["QuotaCycle"] | null;
+        };
+        TeamMember: {
+            id: string;
+            username: string;
+            email: string | null;
+            firstName: string | null;
+            lastName: string | null;
+            enabled: boolean;
         };
         TeamProduct: {
             catalog: string;
@@ -6711,6 +7001,7 @@ export interface components {
             predefined: boolean;
             memberIds: string[];
             serviceAccounts: string[];
+            managerIds: string[];
             products: components["schemas"]["TeamProduct"][];
             catalogRoles: components["schemas"]["TeamCatalogRole"][];
         };

@@ -184,7 +184,9 @@ public class DemoSeeder {
                     : features("stats", "search"));
         }
 
-        addToTeam(realm, demoUser(PAUL, PAUL_EMAIL, "Paul", "Lefebvre"), SALES);
+        String paulId = addToTeam(realm, demoUser(PAUL, PAUL_EMAIL, "Paul", "Lefebvre"), SALES);
+        // Paul also manages sales (not an org admin): "My teams" can be tried by hand with his account
+        userGroupService.addManager(realm, ORG, SALES, paulId);
         addToTeam(realm, demoUser(EMMA, EMMA_EMAIL, "Emma", "Roux"), ACCOUNTING);
         log.info("Demo catalogs '{}' and '{}' created in realm '{}', members '{}' ({}) and '{}' ({}), password '{}'",
                 PROD, SANDBOX, realm, PAUL, SALES, EMMA, ACCOUNTING, PASSWORD);
@@ -203,13 +205,14 @@ public class DemoSeeder {
     }
 
     /** Created first with a password, like the owner: OrgMemberService reuses the user and sends no invitation. */
-    private void addToTeam(String realm, UserRepresentation user, String team) {
+    private String addToTeam(String realm, UserRepresentation user, String team) {
         String userId = users.findIdByEmail(realm, user.getEmail())
                 .orElseGet(() -> users.create(realm, user));
         if (orgs.organisationsOf(realm, userId).isEmpty()) {
             memberService.add(realm, ORG, new AddMemberRequest(user.getEmail(), user.getFirstName(), user.getLastName()));
         }
         userGroupService.addMember(realm, ORG, team, userId);
+        return userId;
     }
 
     private static FeatureQuota daily(long quota) {

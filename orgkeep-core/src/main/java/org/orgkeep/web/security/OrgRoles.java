@@ -23,7 +23,12 @@ public final class OrgRoles {
     }
 
     public static String qualified(String orgName, OrgRole role) {
-        return OrgClients.clientId(orgName) + SEPARATOR + role.getRoleName();
+        return qualified(orgName, role.getRoleName());
+    }
+
+    /** For a role of the org client that is not an OrgRole, e.g. "org-acme:team-manager:ops". */
+    public static String qualified(String orgName, String roleName) {
+        return OrgClients.clientId(orgName) + SEPARATOR + roleName;
     }
 
     /**

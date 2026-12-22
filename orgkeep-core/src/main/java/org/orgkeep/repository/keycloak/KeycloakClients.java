@@ -502,14 +502,27 @@ public class KeycloakClients {
         }
     }
 
-    /** Revokes the role granted directly to the user, if granted. */
-    public void revokeFromUser(String realm, String clientUuid, String userId, String roleName) {
+    /** Revokes the role granted directly to the user, if granted. Returns whether a role was actually removed. */
+    public boolean revokeFromUser(String realm, String clientUuid, String userId, String roleName) {
         var userRoles = keycloak.realm(realm).users().get(userId).roles().clientLevel(clientUuid);
         List<RoleRepresentation> granted = userRoles.listAll().stream()
                 .filter(role -> roleName.equals(role.getName()))
                 .toList();
         if (!granted.isEmpty()) {
             userRoles.remove(granted);
+        }
+        return !granted.isEmpty();
+    }
+
+    /** Same, but an unknown user is no error. Returns whether a role was actually removed (false for an unknown user). */
+    public boolean revokeFromUserIfUserExists(String realm, String clientUuid, String userId, String roleName) {
+        try {
+            return revokeFromUser(realm, clientUuid, userId, roleName);
+        } catch (WebApplicationException e) {
+            if (!KeycloakErrors.isNotFound(e)) {
+                throw e;
+            }
+            return false;
         }
     }
 
@@ -542,6 +555,40 @@ public class KeycloakClients {
             first += PAGE_SIZE;
         } while (page.size() == PAGE_SIZE);
         return holders;
+    }
+
+    /**
+     * Ids of the users holding the role directly, every page; empty when the client has no such role (a team nobody
+     * ever managed has no manager role yet).
+     */
+    public Set<String> userIdsWithRoleIfExists(String realm, String clientUuid, String roleName) {
+        Set<String> ids = new HashSet<>();
+        int first = 0;
+        List<UserRepresentation> page;
+        try {
+            do {
+                page = roles(realm, clientUuid).get(roleName).getUserMembers(true, first, PAGE_SIZE);
+                page.forEach(user -> ids.add(user.getId()));
+                first += PAGE_SIZE;
+            } while (page.size() == PAGE_SIZE);
+        } catch (WebApplicationException e) {
+            if (!KeycloakErrors.isNotFound(e)) {
+                throw e;
+            }
+            return Set.of();
+        }
+        return ids;
+    }
+
+    /** Deletes the role and its mappings (users, groups, scopes); nothing happens if the client has no such role. */
+    public void deleteRoleIfExists(String realm, String clientUuid, String roleName) {
+        try {
+            roles(realm, clientUuid).deleteRole(roleName);
+        } catch (WebApplicationException e) {
+            if (!KeycloakErrors.isNotFound(e)) {
+                throw e;
+            }
+        }
     }
 
     /** Ids of the groups holding the role directly. */

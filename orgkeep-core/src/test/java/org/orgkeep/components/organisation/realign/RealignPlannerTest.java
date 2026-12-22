@@ -194,6 +194,18 @@ class RealignPlannerTest {
         assertEquals(List.of(new RoleRef("org-acme", "org-owner")), changed(snapshot, "/acme/user-groups/ops").rolesRevoked());
     }
 
+    // the manager role of a team is a role of the org client like org-admin: on a team group it would make every member
+    // a manager, so it is revoked like any other org role the team should not hold
+    @Test
+    void aManagerRoleMappedOnATeamGroupIsRevoked() {
+        OrgSnapshot snapshot = snapshot(team("admin", Map.of(), client("org-acme", "org-admin")),
+                team("users", Map.of(), client("org-acme", "org-user")),
+                team("ops", opsAttributes(), prod("shop", "shop:search"), client("org-acme", "team-manager:ops")));
+
+        assertEquals(List.of(new RoleRef("org-acme", "team-manager:ops")),
+                changed(snapshot, "/acme/user-groups/ops").rolesRevoked());
+    }
+
     @Test
     void foreignRolesAreRevokedRealmRolesFirst() {
         RealignedGroup ops = changed(snapshot(team("ops", opsAttributes(), prod("shop", "shop:search"),

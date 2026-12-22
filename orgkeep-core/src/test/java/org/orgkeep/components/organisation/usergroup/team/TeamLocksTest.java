@@ -1,12 +1,18 @@
 package org.orgkeep.components.organisation.usergroup.team;
 
 import org.orgkeep.api.CatalogService;
+import org.orgkeep.api.OrgMemberService;
 import org.orgkeep.api.OrgService;
 import org.orgkeep.api.ProductService;
 import org.orgkeep.api.TeamService;
 import org.orgkeep.api.UserGroupService;
+import org.orgkeep.api.exceptions.MemberNotFoundException;
 import org.orgkeep.api.exceptions.OrgNotFoundException;
 import org.orgkeep.api.exceptions.ResourceBusyException;
+import org.orgkeep.api.exceptions.UserGroupNotFoundException;
+import org.orgkeep.api.model.AddMemberRequest;
+import org.orgkeep.api.model.OrgClients;
+import org.orgkeep.api.model.TeamManagerRoles;
 import org.orgkeep.api.model.AssignProductRequest;
 import org.orgkeep.api.model.CreateCatalogRequest;
 import org.orgkeep.api.model.CreateOrgRequest;
@@ -20,7 +26,9 @@ import org.orgkeep.components.lock.LockMode;
 import org.orgkeep.components.lock.LockRequest;
 import org.orgkeep.components.lock.ResourceLocks;
 import org.orgkeep.fixtures.TestRealm;
+import org.orgkeep.repository.keycloak.KeycloakClients;
 import org.orgkeep.repository.keycloak.KeycloakGroups;
+import org.orgkeep.repository.keycloak.KeycloakOrgs;
 import io.quarkus.test.junit.QuarkusTest;
 import io.quarkus.test.junit.mockito.InjectSpy;
 import jakarta.inject.Inject;
@@ -40,6 +48,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
@@ -50,6 +59,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrowsExactly;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
@@ -77,6 +87,9 @@ class TeamLocksTest {
     @Inject ProductService productService;
     @Inject TeamService teamService;
     @Inject UserGroupService userGroupService;
+    @Inject OrgMemberService memberService;
+    @InjectSpy KeycloakOrgs orgs;
+    @Inject KeycloakClients clients;
     @Inject ResourceLocks locks;
     @Inject OrgkeepConfig config;
     @InjectSpy KeycloakGroups groups;
@@ -325,6 +338,51 @@ class TeamLocksTest {
 
     private long maxWaitMillis() {
         return config.locks().maxWait().toMillis();
+    }
+
+    // naming a manager waits for the team lock like the other short writes: the team deleted while it waits answers 404
+    // (the group is deleted straight in Keycloak: the deletion of the service holds the lock itself)
+    @Test
+    void addManagerWaitsForATeamDeletionAndAnswers404() throws Exception {
+        String userId = memberService.add(realm(), ORG, new AddMemberRequest("bob@acme.test", "Bob", "Smith")).id();
+        ExecutorService executor = Executors.newFixedThreadPool(2);
+        try (LockHolder holder = new LockHolder(executor, LockRequest.team(realm(), ORG, "ops", LockMode.EXCLUSIVE))) {
+            Future<?> naming = executor.submit(() -> userGroupService.addManager(realm(), ORG, "ops", userId));
+            testRealm.resource().groups().group(testRealm.resource().getGroupByPath("/acme/user-groups/ops").getId()).remove();
+            holder.close();
+            ExecutionException failure = assertThrowsExactly(ExecutionException.class, () -> naming.get(30, TimeUnit.SECONDS));
+            assertInstanceOf(UserGroupNotFoundException.class, failure.getCause());
+        } finally {
+            executor.shutdownNow();
+        }
+    }
+
+    // the member leaves the org while the naming waits for the user lock: under the lock the membership is read
+    // again, so the role never ends up on a user who is no longer a member (the removal revoked what they held)
+    @Test
+    void addManagerConcurrentWithTheRemovalFromTheOrgNeverLeavesTheRoleOnANonMember() throws Exception {
+        String userId = memberService.add(realm(), ORG, new AddMemberRequest("bob@acme.test", "Bob", "Smith")).id();
+        ExecutorService executor = Executors.newFixedThreadPool(2);
+        try (LockHolder holder = new LockHolder(executor, LockRequest.userById(realm(), userId, LockMode.EXCLUSIVE))) {
+            // the first membership read is the naming's cheap check: once it ran, the thread goes on to wait for the lock
+            CountDownLatch pastCheapChecks = new CountDownLatch(1);
+            Mockito.doAnswer(invocation -> {
+                Object result = invocation.callRealMethod();
+                pastCheapChecks.countDown();
+                return result;
+            }).doCallRealMethod().when(orgs).isMember(anyString(), anyString(), anyString());
+            Future<?> naming = executor.submit(() -> userGroupService.addManager(realm(), ORG, "ops", userId));
+            assertTrue(pastCheapChecks.await(30, TimeUnit.SECONDS));
+            orgs.removeMember(realm(), orgs.getByName(realm(), ORG).getId(), userId);
+            holder.close();
+            ExecutionException failure = assertThrowsExactly(ExecutionException.class, () -> naming.get(30, TimeUnit.SECONDS));
+            assertInstanceOf(MemberNotFoundException.class, failure.getCause());
+        } finally {
+            executor.shutdownNow();
+        }
+        String clientUuid = clients.findUuid(realm(), OrgClients.clientId(ORG)).orElseThrow();
+        assertTrue(clients.directRolesOf(realm(), clientUuid, userId)
+                .stream().noneMatch(role -> role.startsWith(TeamManagerRoles.PREFIX)));
     }
 
     private String realm() {

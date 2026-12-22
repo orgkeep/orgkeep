@@ -238,6 +238,26 @@ class RealignServiceTest {
                 .map(JsonNode::asText).collect(Collectors.toSet()));
     }
 
+    // a manager role is on the user, which the realign never reads: it survives. The same role mapped on a team group
+    // (the console) would make every member of the team a manager: it is revoked and reported
+    @Test
+    void aManagerRoleOnATeamGroupIsRevokedAndTheManagersOfTheUsersAreKept() {
+        String paulId = testRealm.resource().users().search("paul").get(0).getId();
+        userGroupService.addManager(realm(), ORG, "sales", paulId);
+        mapClientRole(SALES, "org-" + ORG, "team-manager:sales");
+        assertEquals(Set.of("prod/shop-repository", "prod/shop-repository:search", "org-acme/team-manager:sales"), roles(SALES));
+
+        RealignReport report = realignService.realign(realm(), ORG, false);
+
+        RealignedGroup sales = report.groups().stream().filter(group -> SALES.equals(group.path())).findFirst().orElseThrow();
+        assertEquals(List.of(new RoleRef("org-" + ORG, "team-manager:sales")), sales.rolesRevoked());
+        assertFalse(roles(SALES).contains("org-acme/team-manager:sales"));
+        assertEquals(Set.of("team-manager:sales"), testRealm.resource().users().get(paulId).roles()
+                .clientLevel(clientUuid("org-" + ORG)).listAll().stream().map(RoleRepresentation::getName)
+                .filter(name -> name.startsWith("team-manager:")).collect(Collectors.toSet()));
+        assertTrue(realignService.realign(realm(), ORG, false).groups().isEmpty());
+    }
+
     // the test client of Keycloak is an admin of master and can remove anything: Keycloak's refusal (spike, 403 for
     // realm-admin and impersonation, whole call refused) is simulated on the revoke of realm-admin
     @Test

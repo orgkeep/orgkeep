@@ -75,20 +75,6 @@ public class UserGroupsResource {
         userGroupService.delete(currentRealm.name(), org, group);
     }
 
-    // PUT on the membership itself: putting a member twice in a group is not an error
-    @PUT
-    @Path("/{group}/members/{userId}")
-    @Operation(summary = "Put a member in a user group",
-            description = "The member gets the products of the group. In the group admin, the member becomes org admin.")
-    @APIResponse(responseCode = "204", description = "Member in the group")
-    @APIResponse(responseCode = "404", description = "Unknown organisation or user group, or not a member of the organisation")
-    @APIResponse(responseCode = "409", description = "A change is in progress on the organisation, the group or "
-            + "the user, try again later")
-    public void addMember(@PathParam("org") @Slug String org, @PathParam("group") @Slug String group,
-                          @PathParam("userId") String userId){
-        userGroupService.addMember(currentRealm.name(), org, group, userId);
-    }
-
     // by name, like the service account endpoints
     @PUT
     @Path("/{group}/service-accounts/{sa}")
@@ -119,16 +105,33 @@ public class UserGroupsResource {
         userGroupService.removeServiceAccount(currentRealm.name(), org, group, sa);
     }
 
-    @DELETE
-    @Path("/{group}/members/{userId}")
-    @Operation(summary = "Take a member out of a user group",
-            description = "The member loses the products of the group, unless another group grants them.")
-    @APIResponse(responseCode = "204", description = "Member out of the group")
-    @APIResponse(responseCode = "404", description = "Unknown organisation or user group")
-    @APIResponse(responseCode = "409", description = "Group users: every member stays in it, or a change is in "
+    // PUT on the manager mark itself: naming a manager twice is not an error. Only the org admins name managers: the
+    // endpoints a manager reaches are in ManagedTeamResource
+    @PUT
+    @Path("/{group}/managers/{userId}")
+    @Operation(summary = "Name a manager of a user group",
+            description = "A manager adds members of the organisation to the team and removes them, and reads the team. "
+                    + "They change nothing else. They do not have to be in the team. Not for the groups admin and users.")
+    @APIResponse(responseCode = "204", description = "Member is a manager of the group")
+    @APIResponse(responseCode = "404", description = "Unknown organisation or user group, or not a member of the "
+            + "organisation (a service account is not one)")
+    @APIResponse(responseCode = "409", description = "The groups admin and users have no manager, or a change is in "
             + "progress on the organisation, the group or the user (try again later)")
-    public void removeMember(@PathParam("org") @Slug String org, @PathParam("group") @Slug String group,
-                             @PathParam("userId") String userId){
-        userGroupService.removeMember(currentRealm.name(), org, group, userId);
+    public void addManager(@PathParam("org") @Slug String org, @PathParam("group") @Slug String group,
+                           @PathParam("userId") String userId){
+        userGroupService.addManager(currentRealm.name(), org, group, userId);
+    }
+
+    @DELETE
+    @Path("/{group}/managers/{userId}")
+    @Operation(summary = "Take a manager away from a user group",
+            description = "The user stays in the team if they were in it. Nothing happens if they were not a manager.")
+    @APIResponse(responseCode = "204", description = "User is not a manager of the group")
+    @APIResponse(responseCode = "404", description = "Unknown organisation or user group")
+    @APIResponse(responseCode = "409", description = "The groups admin and users have no manager, or a change is in "
+            + "progress on the organisation, the group or the user (try again later)")
+    public void removeManager(@PathParam("org") @Slug String org, @PathParam("group") @Slug String group,
+                              @PathParam("userId") String userId){
+        userGroupService.removeManager(currentRealm.name(), org, group, userId);
     }
 }

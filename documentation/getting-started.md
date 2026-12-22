@@ -51,7 +51,7 @@ The realm is `demo`, and every password is `password`.
 | `realm-owner` | The realm owner | The dashboard: organisations, catalogs, products, Configuration |
 | `org-owner` | Owner of the organisation `acme` | The dashboard: members and teams of `acme` |
 | `org-user` | A plain member of `acme` | Gets the product `billing` of the catalog `products` |
-| `paul` | Member of the team `sales` of `acme` | Tokens for the demo APIs: catalogs `prod` and `sandbox` |
+| `paul` | Member and manager of the team `sales` of `acme` | Tokens for the demo APIs: catalogs `prod` and `sandbox` |
 | `emma` | Member of the team `accounting` of `acme` | Every feature of `billing` |
 
 ## First steps

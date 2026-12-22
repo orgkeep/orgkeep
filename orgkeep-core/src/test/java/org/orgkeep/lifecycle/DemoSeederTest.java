@@ -139,6 +139,24 @@ class DemoSeederTest {
         assertTrue(claims.at("/resource_access/sandbox").isMissingNode(), claims.toString());
     }
 
+    // Paul is not an org admin, but manages sales: the role of the team is on his user, so "My teams" can be tried
+    // with his account. It reaches the tokens of the client of the API of Orgkeep, never those of the login client
+    @Test
+    void paulManagesTheTeamSales() throws Exception {
+        RealmResource realm = keycloak.realm(REALM);
+        String userId = realm.users().searchByUsername(DemoSeeder.PAUL, true).get(0).getId();
+        String clientUuid = realm.clients().findByClientId("org-" + DemoSeeder.ORG).get(0).getId();
+        Set<String> roles = realm.users().get(userId).roles().clientLevel(clientUuid).listAll().stream()
+                .map(RoleRepresentation::getName)
+                .collect(Collectors.toSet());
+        assertEquals(Set.of("team-manager:sales"), roles);
+
+        // the token of the login client: no manager role, and no org-admin either
+        JsonNode orgRoles = logIn(DemoSeeder.PAUL).path("resource_access").path("org-" + DemoSeeder.ORG).path("roles");
+        assertFalse(contains(orgRoles, "team-manager:sales"), orgRoles.toString());
+        assertFalse(contains(orgRoles, "org-admin"), orgRoles.toString());
+    }
+
     // Emma, team accounting: every feature of billing, a pool per engine; the sandbox has its own, larger quotas
     @Test
     void emmaGetsEveryFeatureOfBilling() throws Exception {

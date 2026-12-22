@@ -389,6 +389,33 @@ class RealmProvisionerTest {
         assertEquals(Set.of("org-owner", "org-admin", "org-user"), orgRolesInScope(loginClient.getId(), "acme"));
     }
 
+    // a role of the org client that is not an OrgRole (a team manager role) must never reach the tokens of the realm
+    // owner's apps: the catch-up of the login client maps the three OrgRole roles only, the client of the API of
+    // Orgkeep keeps every role of the org client
+    @Test
+    void catchUpMapsOnlyTheOrgRolesOnTheLoginClientAndEveryRoleOnTheApiClient() {
+        service.create(new CreateRealmRequest(realmName, "owner@acme.test", "s3cret"));
+        orgService.create(realmName, new CreateOrgRequest("acme", Set.of(), null, null));
+        ClientRepresentation loginClient = keycloak.realm(realmName).clients().findByClientId(realmName).get(0);
+        ClientRepresentation apiClient = keycloak.realm(realmName).clients().findByClientId(OrgkeepApiClient.CLIENT_ID).get(0);
+        String orgClientUuid = keycloak.realm(realmName).clients().findByClientId("org-acme").get(0).getId();
+        keycloak.realm(realmName).clients().get(orgClientUuid).roles()
+                .create(new RoleRepresentation("team-manager:ops", "Manager of team ops", false));
+        // both clients are switched back, as if they predated the rule
+        for (ClientRepresentation client : List.of(loginClient, apiClient)) {
+            var orgMappings = keycloak.realm(realmName).clients().get(client.getId()).getScopeMappings().clientLevel(orgClientUuid);
+            orgMappings.remove(orgMappings.listAll());
+            client.setFullScopeAllowed(true);
+            keycloak.realm(realmName).clients().get(client.getId()).update(client);
+        }
+
+        service.ensureDefaults(realmName);
+
+        assertEquals(Set.of("org-owner", "org-admin", "org-user"), orgRolesInScope(loginClient.getId(), "acme"));
+        assertEquals(Set.of("org-owner", "org-admin", "org-user", "team-manager:ops"),
+                orgRolesInScope(apiClient.getId(), "acme"));
+    }
+
     private Set<String> realmRolesInScope(String clientUuid) {
         return keycloak.realm(realmName).clients().get(clientUuid).getScopeMappings().realmLevel().listAll().stream()
                 .map(RoleRepresentation::getName)

@@ -375,6 +375,19 @@ public class KeycloakClients {
         }
     }
 
+    /**
+     * Scope mappings of the client for these roles of another client (roleClientUuid), by name. A role the client does
+     * not have is skipped. Idempotent.
+     */
+    public void addClientRolesToScope(String realm, String clientUuid, String roleClientUuid, Collection<String> roleNames) {
+        List<RoleRepresentation> roles = roles(realm, roleClientUuid).list(true).stream()
+                .filter(role -> roleNames.contains(role.getName()))
+                .toList();
+        if (!roles.isEmpty()) {
+            keycloak.realm(realm).clients().get(clientUuid).getScopeMappings().clientLevel(roleClientUuid).add(roles);
+        }
+    }
+
     /** @return false if the client already has a role with this name */
     public boolean createRole(String realm, String clientUuid, RoleRepresentation role) {
         try {

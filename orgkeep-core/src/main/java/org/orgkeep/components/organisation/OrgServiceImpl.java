@@ -56,6 +56,7 @@ import org.orgkeep.util.LogSafe;
 
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
@@ -404,10 +405,12 @@ public class OrgServiceImpl implements OrgService {
         // the login client and the client of the API of Orgkeep only put the roles of their scope in their tokens
         // (fullScopeAllowed=false, see RealmProvisioner.ensureDefaults): the core API reads these roles. Deleting the
         // org client removes the mappings
-        for (String clientId : List.of(realm, OrgkeepApiClient.CLIENT_ID)) {
-            clients.findUuid(realm, clientId)
-                    .ifPresent(scopedClientUuid -> clients.addClientRolesToScope(realm, scopedClientUuid, clientUuid));
-        }
+        // the login client (the realm owner's apps) only gets the three OrgRole roles: the roles of the team managers
+        // never reach its tokens. The client of the API of Orgkeep gets every role of the org client
+        clients.findUuid(realm, realm).ifPresent(loginClientUuid -> clients.addClientRolesToScope(realm, loginClientUuid,
+                clientUuid, Arrays.stream(OrgRole.values()).map(OrgRole::getRoleName).toList()));
+        clients.findUuid(realm, OrgkeepApiClient.CLIENT_ID)
+                .ifPresent(apiClientUuid -> clients.addClientRolesToScope(realm, apiClientUuid, clientUuid));
         return clientUuid;
     }
 

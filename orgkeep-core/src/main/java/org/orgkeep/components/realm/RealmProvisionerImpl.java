@@ -11,6 +11,7 @@ import org.orgkeep.api.exceptions.InvalidRequestException;
 import org.orgkeep.api.model.DashboardClientSettings;
 import org.orgkeep.api.model.LoginSecuritySettings;
 import org.orgkeep.api.model.OrgClients;
+import org.orgkeep.api.model.OrgRole;
 import org.orgkeep.api.model.OrgkeepApiClient;
 import org.orgkeep.api.model.RealmManagementRoles;
 import org.orgkeep.api.model.RealmRole;
@@ -297,7 +298,7 @@ public class RealmProvisionerImpl implements RealmProvisioner {
         if (existing.isPresent()) {
             repairSecuritySettings(name, name, loginClientUuid, config.demo().enabled());
         }
-        restrictScope(name, loginClientUuid, existing.isEmpty());
+        restrictScope(name, loginClientUuid, existing.isEmpty(), true);
 
         // the client of the API of Orgkeep, for the screens of an integrator: the roles Orgkeep reads, no catalog
         Optional<String> existingApiClient = clients.findUuid(name, OrgkeepApiClient.CLIENT_ID);
@@ -314,7 +315,7 @@ public class RealmProvisionerImpl implements RealmProvisioner {
         if (existingApiClient.isPresent()) {
             repairSecuritySettings(name, OrgkeepApiClient.CLIENT_ID, apiClientUuid, false);
         }
-        restrictScope(name, apiClientUuid, existingApiClient.isEmpty());
+        restrictScope(name, apiClientUuid, existingApiClient.isEmpty(), false);
     }
 
     /**
@@ -345,8 +346,11 @@ public class RealmProvisionerImpl implements RealmProvisioner {
      *
      * @param created the client was just created: like a client switching to fullScopeAllowed=false, it has
      *                none of the org mappings yet
+     * @param loginClient the login client only maps the three OrgRole roles of each org: the tokens of the realm owner's
+     *                apps carry no other role of the org client (a team manager role, token size and white label).
+     *                The client of the API of Orgkeep maps every role of the org client.
      */
-    private void restrictScope(String realm, String clientUuid, boolean created) {
+    private void restrictScope(String realm, String clientUuid, boolean created, boolean loginClient) {
         List<String> realmRoles = new ArrayList<>(Arrays.stream(RealmRole.values()).map(RealmRole::getRoleName).toList());
         // composite of offline_access, uma_authorization and the roles of the account client
         realmRoles.add(realms.defaultRoleName(realm));
@@ -355,8 +359,15 @@ public class RealmProvisionerImpl implements RealmProvisioner {
         ClientRepresentation client = clients.get(realm, clientUuid);
         if (created || client.isFullScopeAllowed()) {
             // once, not at every start: one call per org
+            List<String> loginRoles = Arrays.stream(OrgRole.values()).map(OrgRole::getRoleName).toList();
             orgs.names(realm).forEach(org -> clients.findUuid(realm, OrgClients.clientId(org))
-                    .ifPresent(orgClientUuid -> clients.addClientRolesToScope(realm, clientUuid, orgClientUuid)));
+                    .ifPresent(orgClientUuid -> {
+                        if (loginClient) {
+                            clients.addClientRolesToScope(realm, clientUuid, orgClientUuid, loginRoles);
+                        } else {
+                            clients.addClientRolesToScope(realm, clientUuid, orgClientUuid);
+                        }
+                    }));
         }
         if (client.isFullScopeAllowed()) {
             client.setFullScopeAllowed(false);

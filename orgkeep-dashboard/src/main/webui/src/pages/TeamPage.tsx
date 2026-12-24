@@ -42,6 +42,7 @@ import ConfirmModal from '../components/ConfirmModal';
 import OrgOperationNotice from '../components/OrgOperationNotice';
 import TokenPreviewModal from '../components/TokenPreviewModal';
 import GrantProductModal from './GrantProductModal';
+import ManagersSection from './ManagersSection';
 import { personName } from './personName';
 
 interface TeamPageProps {
@@ -115,7 +116,8 @@ export default function TeamPage({ realmOwner = false }: TeamPageProps) {
       </Stack>
 
       <MembersSection org={org} team={team} realmOwner={realmOwner} locked={locked} />
-      {/* admin and users take no service account (the core answers 409): no section there */}
+      {/* admin and users take no manager and no service account (the core answers 409): no section there */}
+      {!team.predefined && <ManagersSection org={org} team={team} locked={locked} />}
       {!team.predefined && <ServiceAccountsSection org={org} team={team} locked={locked} />}
       <ProductsSection org={org} team={team} locked={locked} />
       <CatalogRolesSection org={org} team={team} locked={locked} />

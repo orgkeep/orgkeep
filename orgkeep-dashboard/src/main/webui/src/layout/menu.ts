@@ -1,6 +1,6 @@
 import type { TFunction } from 'i18next';
 import type { CurrentUser } from '../api/currentUser';
-import { administeredOrgs, isRealmOwner } from '../auth/roles';
+import { administeredOrgs, isRealmOwner, managedOrgs } from '../auth/roles';
 
 export interface MenuItem {
   label: string;
@@ -38,6 +38,15 @@ export function buildMenu(user: CurrentUser, t: TFunction): MenuSection[] {
         { label: t('menu.teams'), path: `/orgs/${org}/teams` },
         { label: t('menu.serviceAccounts'), path: `/orgs/${org}/service-accounts` },
       ],
+    });
+  }
+
+  // An org admin already has Teams: "My teams" is for the people who only manage some teams
+  const administered = administeredOrgs(user);
+  for (const org of managedOrgs(user).filter((name) => !administered.includes(name))) {
+    sections.push({
+      title: t('menu.organisation', { org }),
+      items: [{ label: t('menu.myTeams'), path: `/orgs/${org}/my-teams` }],
     });
   }
 

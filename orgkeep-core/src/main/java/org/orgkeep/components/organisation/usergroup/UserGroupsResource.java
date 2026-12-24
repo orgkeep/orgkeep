@@ -3,6 +3,7 @@ package org.orgkeep.components.organisation.usergroup;
 import org.orgkeep.api.UserGroupService;
 import org.orgkeep.api.model.Slug;
 import org.orgkeep.api.model.CreateUserGroupRequest;
+import org.orgkeep.api.model.TeamMember;
 import org.orgkeep.api.model.UserGroup;
 import org.orgkeep.web.CurrentRealm;
 import org.orgkeep.web.security.OrgPermissions;
@@ -103,6 +104,17 @@ public class UserGroupsResource {
     public void removeServiceAccount(@PathParam("org") @Slug String org, @PathParam("group") @Slug String group,
                                      @PathParam("sa") @Slug String sa){
         userGroupService.removeServiceAccount(currentRealm.name(), org, group, sa);
+    }
+
+    @GET
+    @Path("/{group}/managers")
+    @Operation(summary = "List the managers of a user group", description = "Sorted by username. Empty for the groups "
+            + "admin and users. Not for the managers themselves.")
+    @APIResponse(responseCode = "200", description = "The managers",
+            content = @Content(mediaType = "application/json", schema = @Schema(type = SchemaType.ARRAY, implementation = TeamMember.class)))
+    @APIResponse(responseCode = "404", description = "Unknown organisation or user group")
+    public List<TeamMember> managers(@PathParam("org") @Slug String org, @PathParam("group") @Slug String group){
+        return userGroupService.managers(currentRealm.name(), org, group);
     }
 
     // PUT on the manager mark itself: naming a manager twice is not an error. Only the org admins name managers: the

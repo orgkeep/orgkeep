@@ -95,6 +95,13 @@ public interface UserGroupService {
     void removeManager(String realm, String orgName, String groupName, String userId);
 
     /**
+     * The managers of the team, sorted by username. Empty for admin and users, and for a team nobody ever managed.
+     *
+     * @throws org.orgkeep.api.exceptions.UserGroupNotFoundException if the org has no group with this name
+     */
+    List<TeamMember> managers(String realm, String orgName, String groupName);
+
+    /**
      * The people in the team (service accounts left out), sorted by username.
      *
      * @throws org.orgkeep.api.exceptions.UserGroupNotFoundException if the org has no group with this name

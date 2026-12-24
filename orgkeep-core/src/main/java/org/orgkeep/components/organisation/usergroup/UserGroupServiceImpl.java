@@ -249,6 +249,21 @@ public class UserGroupServiceImpl implements UserGroupService {
     }
 
     @Override
+    public List<TeamMember> managers(String realm, String orgName, String groupName) {
+        orgs.getByName(realm, orgName);
+        groupId(realm, orgName, groupName);
+        if (OrgGroups.isPredefined(groupName)) {
+            return List.of();
+        }
+        return clients.findUuid(realm, OrgClients.clientId(orgName))
+                .map(uuid -> clients.listUsersWithRoleFullIfExists(realm, uuid, TeamManagerRoles.roleName(groupName)))
+                .orElse(List.of()).stream()
+                .map(userGroupMapper::toTeamMember)
+                .sorted(Comparator.comparing(TeamMember::username))
+                .toList();
+    }
+
+    @Override
     public List<TeamMember> members(String realm, String orgName, String groupName) {
         orgs.getByName(realm, orgName);
         String groupId = groupId(realm, orgName, groupName);

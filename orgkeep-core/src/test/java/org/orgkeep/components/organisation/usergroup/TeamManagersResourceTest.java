@@ -28,6 +28,7 @@ import java.util.Set;
 
 import static io.restassured.RestAssured.given;
 import static org.hamcrest.Matchers.contains;
+import static org.hamcrest.Matchers.containsInAnyOrder;
 import static org.hamcrest.Matchers.empty;
 import static org.hamcrest.Matchers.equalTo;
 import static org.hamcrest.Matchers.hasItem;
@@ -57,6 +58,7 @@ import static org.hamcrest.Matchers.nullValue;
 class TeamManagersResourceTest {
     private static final String TEAM = "/api/organisations/{org}/user-groups/{group}";
     private static final String MANAGER = TEAM + "/managers/{userId}";
+    private static final String MANAGER_LIST = TEAM + "/managers";
     private static final String MEMBER = TEAM + "/members/{userId}";
     private static final String MANAGER_OF_OPS = "org-acme:team-manager:ops";
 
@@ -140,6 +142,49 @@ class TeamManagersResourceTest {
         given().when().delete(MANAGER, "acme", "ops", erinId).then().statusCode(204);
         given().when().delete(MANAGER, "acme", "ops", erinId).then().statusCode(204);
         given().when().get(TEAM, "acme", "ops").then().body("managerIds", empty());
+    }
+
+    @Test
+    @TestSecurity(user = "bob", roles = "org-acme:org-admin")
+    void anOrgAdminListsTheManagersSortedWithTheTeamMemberShape() {
+        given().when().put(MANAGER, "acme", "ops", erinId).then().statusCode(204);
+        given().when().put(MANAGER, "acme", "ops", paulId).then().statusCode(204);
+
+        given().when().get(MANAGER_LIST, "acme", "ops")
+                .then().statusCode(200)
+                .body("username", contains("erin@acme.test", "paul@acme.test"))
+                .body("[0].id", equalTo(erinId))
+                .body("[0].firstName", equalTo("Erin"))
+                .body("[0].enabled", equalTo(true))
+                .body("[0].keySet()", containsInAnyOrder("id", "username", "email", "firstName", "lastName", "enabled"));
+    }
+
+    @Test
+    @TestSecurity(user = "alice", roles = "realm-owner")
+    void theRealmOwnerListsTheManagersAndGetsNothingForPredefinedOrUnmanagedTeams() {
+        given().when().get(MANAGER_LIST, "acme", "ops").then().statusCode(200).body("$", empty());
+        given().when().get(MANAGER_LIST, "acme", "admin").then().statusCode(200).body("$", empty());
+        given().when().get(MANAGER_LIST, "acme", "users").then().statusCode(200).body("$", empty());
+        given().when().get(MANAGER_LIST, "acme", "nope").then().statusCode(404);
+        given().when().get(MANAGER_LIST, "nope", "ops").then().statusCode(404);
+    }
+
+    @Test
+    @TestSecurity(user = "paul", roles = {"org-acme:org-user", MANAGER_OF_OPS})
+    void aManagerCannotListTheManagers() {
+        given().when().get(MANAGER_LIST, "acme", "ops").then().statusCode(403);
+    }
+
+    @Test
+    @TestSecurity(user = "carol", roles = "org-acme:org-user")
+    void anOrgUserCannotListTheManagers() {
+        given().when().get(MANAGER_LIST, "acme", "ops").then().statusCode(403);
+    }
+
+    @Test
+    @TestSecurity(user = "mallory", roles = "org-globex:org-admin")
+    void anAdminOfAnotherOrgCannotListTheManagers() {
+        given().when().get(MANAGER_LIST, "acme", "ops").then().statusCode(403);
     }
 
     @Test

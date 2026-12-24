@@ -20,6 +20,11 @@ export type TeamCatalogRole = Schemas['TeamCatalogRole'];
 
 export type UserGroup = Schemas['UserGroup'];
 
+// What a team manager sees of a person: enough to recognise them (TeamMember in the core)
+export type TeamMember = Schemas['TeamMember'];
+
+export type TeamMemberPage = Schemas['PageTeamMember'];
+
 // A feature the org bought, as the org admin sees it
 export type AvailableFeature = Schemas['AvailableFeature'];
 
@@ -185,5 +190,61 @@ export function useRevokeCatalogRole(org: string, team: string) {
     mutationFn: ({ catalog, role }: { catalog: string; role: string }) =>
       deleteRequest(teamRoleUrl(org, team, catalog, role)),
     onSuccess: invalidate,
+  });
+}
+
+// The managers of a team, as people (GET .../managers, org admins and realm owner only): they need not be in the team
+export function useTeamManagers(org: string, team: string) {
+  return useQuery({
+    queryKey: [TEAMS_KEY, org, 'managers', team],
+    queryFn: () => getJson<TeamMember[]>(`${teamUrl(org, team)}/managers`),
+  });
+}
+
+// Naming and removing the managers of a team: org admins, owners and the realm owner only (UserGroupsResource).
+// Both calls are idempotent, and the core answers 409 on admin and users
+export function useAddTeamManager(org: string, team: string) {
+  const invalidate = useInvalidateTeams(org);
+  return useMutation({
+    mutationFn: (userId: string) => putRequest(`${teamUrl(org, team)}/managers/${encodeURIComponent(userId)}`),
+    onSuccess: invalidate,
+  });
+}
+
+export function useRemoveTeamManager(org: string, team: string) {
+  const invalidate = useInvalidateTeams(org);
+  return useMutation({
+    mutationFn: (userId: string) => deleteRequest(`${teamUrl(org, team)}/managers/${encodeURIComponent(userId)}`),
+    onSuccess: invalidate,
+  });
+}
+
+// What a manager of a team may call (ManagedTeamResource in the core): read the team, list its members, search
+// the members of the org who are not in it. Adding and removing a member use useAddTeamMember and
+// useRemoveTeamMember above (same paths, the core allows the managers there). All of them are under [TEAMS_KEY, org],
+// so every change of a team refreshes them.
+export function useManagedTeam(org: string, team: string) {
+  return useQuery({
+    queryKey: [TEAMS_KEY, org, 'managed', team],
+    queryFn: () => getJson<UserGroup>(teamUrl(org, team)),
+  });
+}
+
+export function useManagedTeamMembers(org: string, team: string) {
+  return useQuery({
+    queryKey: [TEAMS_KEY, org, 'managed', team, 'members'],
+    queryFn: () => getJson<TeamMember[]>(`${teamUrl(org, team)}/members`),
+  });
+}
+
+// The search is required by the core (400 without it): the caller only enables the query for a non empty search
+export function useTeamCandidates(org: string, team: string, search: string) {
+  return useQuery({
+    queryKey: [TEAMS_KEY, org, 'managed', team, 'candidates', search],
+    queryFn: () => {
+      const params = new URLSearchParams({ search, first: '0', max: '20' });
+      return getJson<TeamMemberPage>(`${teamUrl(org, team)}/candidates?${params}`);
+    },
+    enabled: search !== '',
   });
 }

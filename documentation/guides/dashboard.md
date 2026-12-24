@@ -18,6 +18,7 @@ The left menu depends on the roles of the user, and a user who has none of them 
 | Everyone | **Home** | The name, the realm roles and the organisations of the user. An org admin also sees the exposed attributes of its organisation (see [Managing accounts](../accounts/#attributes-of-an-organisation)) |
 | The realm owner | **Organisations**, **Catalogs**, **Configuration** | The organisations (create, assign products, seats, attributes, owners, suspensions, disable), the catalogs and their products, and the settings of the realm |
 | An org admin (and an owner) | One group per organisation it administers: **Members**, **Teams**, **Service accounts** | Invite and manage its members, its teams and its service accounts, turn the second factor on or off |
+| A team manager (not an org admin) | **My teams**, under its organisation | The teams it manages: add people of the organisation to them and take them out |
 
 The realm owner can open every organisation, with the tabs **Members**, **Products**, **Teams**, **Service accounts**
 and **Attributes**. Its **Members** tab is not the member screen of an org admin: it manages the owners, the suspensions
@@ -25,6 +26,21 @@ and the account ids. Adding, disabling or removing a member is done on the scree
 API. The pages are described with the concepts: [Organisations](../../concepts/organisations/),
 [Catalogs, products and features](../../concepts/catalogs/), [Teams](../../concepts/teams/) and the
 [token preview](../../concepts/token/) (the **Members** tab of an organisation, or the page of a team).
+
+## Team managers
+
+On the page of a team, an org admin (or the realm owner) has a **Managers** section: the members of the organisation who
+manage the team. **Name a manager** searches the members of the organisation, **Remove** takes the role back. The
+predefined teams `admin` and `users` have no managers, so the section is not shown there. A manager need not be a member
+of the team.
+
+A manager sees **My teams** in the menu. Each team opens its own page: what the team gives (products, features, quotas
+and catalog roles) is shown read only, the members can be removed (the manager too), and people are added by typing a
+search: the page lists the members of the organisation who are not in the team and match it. A manager changes nothing
+else: no service account, no product, no catalog role, no other team.
+
+The menu follows the session: a newly named manager sees **My teams**, and a removed one loses it, after logging in again
+or reloading the page (the dashboard then refreshes the session).
 
 ## Realigning the teams of an organisation
 

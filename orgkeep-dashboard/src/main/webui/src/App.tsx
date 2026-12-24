@@ -4,13 +4,15 @@ import { useTranslation } from 'react-i18next';
 import { Route, Routes } from 'react-router';
 import { useCurrentUser } from './api/currentUser';
 import { loginUrl } from './auth/login';
-import { administeredOrgs, isRealmOwner } from './auth/roles';
+import { administeredOrgs, isRealmOwner, managedOrgs } from './auth/roles';
 import AppLayout from './layout/AppLayout';
 import CatalogPage from './pages/CatalogPage';
 import CatalogRolePage from './pages/CatalogRolePage';
 import CatalogsPage from './pages/CatalogsPage';
 import ConfigurationPage from './pages/ConfigurationPage';
 import HomePage from './pages/HomePage';
+import ManagedTeamPage from './pages/ManagedTeamPage';
+import MyTeamsPage from './pages/MyTeamsPage';
 import NotFoundPage from './pages/NotFoundPage';
 import OrganisationPage from './pages/OrganisationPage';
 import OrganisationsPage from './pages/OrganisationsPage';
@@ -88,6 +90,8 @@ export default function App() {
         {administeredOrgs(user).length > 0 && (
           <Route path="/orgs/:org/service-accounts" element={<OrgServiceAccountsPage />} />
         )}
+        {managedOrgs(user).length > 0 && <Route path="/orgs/:org/my-teams" element={<MyTeamsPage user={user} />} />}
+        {managedOrgs(user).length > 0 && <Route path="/orgs/:org/my-teams/:team" element={<ManagedTeamPage />} />}
         <Route path="*" element={<NotFoundPage />} />
       </Routes>
     </AppLayout>

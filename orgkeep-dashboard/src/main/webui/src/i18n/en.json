@@ -28,7 +28,8 @@
     "organisation": "Organisation {{org}}",
     "members": "Members",
     "teams": "Teams",
-    "serviceAccounts": "Service accounts"
+    "serviceAccounts": "Service accounts",
+    "myTeams": "My teams"
   },
   "home": {
     "welcome": "Welcome {{name}}",
@@ -715,8 +716,30 @@
       "confirm": "Lift suspension"
     }
   },
+  "myTeams": {
+    "title": "My teams in {{org}}",
+    "subtitle": "The teams you manage: you add people of the organisation to them and take them out.",
+    "none": "You do not manage any team in this organisation.",
+    "refreshHint": "The list follows your session: a newly named manager sees it after logging in again or reloading the page.",
+    "back": "Back to my teams",
+    "loadError": "Cannot load the team {{team}}",
+    "hint": "You manage the members of this team. What it gives is set by the org admins.",
+    "searchPlaceholder": "Search a member of the organisation to add (name, email)",
+    "noCandidate": "No member of the organisation outside this team matches.",
+    "refineSearch": "{{shown}} of {{total}} shown: refine the search to find the others.",
+    "addMember": "Add",
+    "gives": "What this team gives"
+  },
   "team": {
     "softSuffix": " (soft)",
+    "managers": {
+      "title": "Managers ({{count}})",
+      "hint": "A manager adds people of the organisation to this team and takes them out. They change nothing else, and need not be members of the team.",
+      "add": "Name a manager",
+      "empty": "No manager for this team.",
+      "removeTitle": "Stop {{member}} managing {{team}}?",
+      "removeMessage": "They can no longer add or remove members of this team, once their session is refreshed."
+    },
     "notFound": "No team {{team}}",
     "backToTeams": "Back to the teams",
     "hint": "What this team gives reaches the tokens of its members at their next login or token refresh.",

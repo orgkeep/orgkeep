@@ -28,7 +28,8 @@
     "organisation": "Organisation {{org}}",
     "members": "Membres",
     "teams": "Teams",
-    "serviceAccounts": "Service accounts"
+    "serviceAccounts": "Service accounts",
+    "myTeams": "Mes teams"
   },
   "home": {
     "welcome": "Bienvenue {{name}}",
@@ -715,7 +716,29 @@
       "confirm": "Lever la suspension"
     }
   },
+  "myTeams": {
+    "title": "Mes teams dans {{org}}",
+    "subtitle": "Les teams que vous gérez : vous y ajoutez des personnes de l'organisation et vous les en sortez.",
+    "none": "Vous ne gérez aucune team dans cette organisation.",
+    "refreshHint": "La liste suit votre session : un manager nommé à l'instant la voit après une nouvelle connexion ou un rechargement de la page.",
+    "back": "Retour à mes teams",
+    "loadError": "Impossible de charger la team {{team}}",
+    "hint": "Vous gérez les membres de cette team. Ce qu'elle donne est réglé par les org admins.",
+    "searchPlaceholder": "Chercher un membre de l'organisation à ajouter (nom, email)",
+    "noCandidate": "Aucun membre de l'organisation hors de cette team ne correspond.",
+    "refineSearch": "{{shown}} sur {{total}} affichés : précisez la recherche pour trouver les autres.",
+    "addMember": "Ajouter",
+    "gives": "Ce que donne cette team"
+  },
   "team": {
+    "managers": {
+      "title": "Managers ({{count}})",
+      "hint": "Un manager ajoute des personnes de l'organisation à cette team et les en sort. Il ne change rien d'autre, et n'a pas besoin d'être membre de la team.",
+      "add": "Nommer un manager",
+      "empty": "Aucun manager pour cette team.",
+      "removeTitle": "{{member}} ne gère plus {{team}} ?",
+      "removeMessage": "Il ne peut plus ajouter ni retirer de membres de cette team, une fois sa session rafraîchie."
+    },
     "softSuffix": " (souple)",
     "notFound": "Pas de team {{team}}",
     "backToTeams": "Retour aux teams",

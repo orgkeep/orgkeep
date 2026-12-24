@@ -580,6 +580,20 @@ public class KeycloakClients {
         return ids;
     }
 
+    /**
+     * The users holding the role directly, full representations, every page; empty when the client has no such role.
+     */
+    public List<UserRepresentation> listUsersWithRoleFullIfExists(String realm, String clientUuid, String roleName) {
+        try {
+            return listUsersWithRoleFull(realm, clientUuid, roleName);
+        } catch (WebApplicationException e) {
+            if (!KeycloakErrors.isNotFound(e)) {
+                throw e;
+            }
+            return List.of();
+        }
+    }
+
     /** Deletes the role and its mappings (users, groups, scopes); nothing happens if the client has no such role. */
     public void deleteRoleIfExists(String realm, String clientUuid, String roleName) {
         try {

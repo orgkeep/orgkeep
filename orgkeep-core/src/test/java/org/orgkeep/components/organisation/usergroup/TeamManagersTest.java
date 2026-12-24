@@ -258,6 +258,19 @@ class TeamManagersTest {
     // --- members and candidates
 
     @Test
+    void managersAreSortedByUsernameAndEmptyWithoutRoleOrForThePredefinedTeams() {
+        assertEquals(List.of(), userGroupService.managers(testRealm.name(), ORG, "ops"));
+
+        userGroupService.addManager(testRealm.name(), ORG, "ops", ownerId);
+        userGroupService.addManager(testRealm.name(), ORG, "ops", erinId);
+
+        assertEquals(List.of("erin@acme.test", "olivia@acme.test"),
+                userGroupService.managers(testRealm.name(), ORG, "ops").stream().map(TeamMember::username).toList());
+        assertEquals(List.of(), userGroupService.managers(testRealm.name(), ORG, "admin"));
+        assertThrows(UserGroupNotFoundException.class, () -> userGroupService.managers(testRealm.name(), ORG, "nope"));
+    }
+
+    @Test
     void membersAreThePeopleOfTheTeamSortedByUsernameWithoutServiceAccounts() {
         userGroupService.addMember(testRealm.name(), ORG, "ops", erinId);
         userGroupService.addServiceAccount(testRealm.name(), ORG, "ops", "batch");
